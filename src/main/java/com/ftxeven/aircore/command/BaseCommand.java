@@ -40,6 +40,62 @@ public abstract class BaseCommand implements CommandHandler {
             Scopes scopes
     ) {}
 
+    /**
+     * The optional enable/disable argument of toggle commands, which forces a state instead of flipping it
+     */
+    public enum ForcedState {
+
+        TOGGLE, ENABLE, DISABLE;
+
+        private static final String ENABLE_WORD = "enable";
+        private static final String DISABLE_WORD = "disable";
+        private static final List<String> WORDS = List.of(ENABLE_WORD, DISABLE_WORD);
+
+        public boolean resolve(boolean current) {
+            return switch (this) {
+                case TOGGLE -> !current;
+                case ENABLE -> true;
+                case DISABLE -> false;
+            };
+        }
+
+        public static boolean available(CommandSender sender) {
+            return !(sender instanceof Player);
+        }
+
+        // how many arguments this adds to the command's maximum for the sender
+        public static int extraArgs(CommandSender sender) {
+            return available(sender) ? 1 : 0;
+        }
+
+        public static String usage(CommandSender sender, String usage) {
+            return available(sender) ? usage + " [" + String.join("|", WORDS) + "]" : usage;
+        }
+
+        /** what the sender asked for at {@code index}; empty when the console typed something that isn't enable/disable */
+        public static Optional<ForcedState> parse(CommandSender sender, String[] args, int index) {
+            if (!available(sender) || args.length <= index) {
+                return Optional.of(TOGGLE);
+            }
+            String typed = args[index];
+            if (typed.equalsIgnoreCase(ENABLE_WORD)) {
+                return Optional.of(ENABLE);
+            }
+            if (typed.equalsIgnoreCase(DISABLE_WORD)) {
+                return Optional.of(DISABLE);
+            }
+            return Optional.empty();
+        }
+
+        /** suggestions while the argument at {@code index} is being typed; empty when it doesn't exist for the sender */
+        public static Optional<List<String>> suggest(CommandSender sender, String[] args, int index) {
+            if (!available(sender) || args.length != index + 1) {
+                return Optional.empty();
+            }
+            return Optional.of(CommandDispatcher.filterPrefix(WORDS, args[index]));
+        }
+    }
+
     protected final Context ctx;
     private final String key;
 

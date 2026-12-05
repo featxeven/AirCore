@@ -398,6 +398,15 @@ permissions:
   aircore.command.repairall.all:
     description: Repair the entire inventory of all online players.
     default: op
+  aircore.command.condense:
+    description: Use /condense.
+    default: op
+  aircore.command.condense.others:
+    description: Condense another player's inventory.
+    default: op
+  aircore.command.condense.all:
+    description: Condense every online player's inventory.
+    default: op
   aircore.command.clearinventory:
     description: Use /clearinventory.
     default: op
@@ -648,6 +657,9 @@ permissions:
       aircore.command.repairall: true
       aircore.command.repairall.others: true
       aircore.command.repairall.all: true
+      aircore.command.condense: true
+      aircore.command.condense.others: true
+      aircore.command.condense.all: true
       aircore.command.clearinventory: true
       aircore.command.clearinventory.others: true
       aircore.command.clearinventory.all: true

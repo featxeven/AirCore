@@ -152,6 +152,7 @@ public final class CommandManager {
         register(new HatCommand(ctx));
         register(new ItemnameCommand(ctx));
         register(new ItemloreCommand(ctx));
+        register(new CondenseCommand(ctx));
     }
 
     private void register(CommandHandler command) {

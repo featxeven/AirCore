@@ -10,7 +10,9 @@ import com.ftxeven.aircore.permission.Permissions;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 public final class GodCommand extends BaseCommand {
 
@@ -31,26 +33,37 @@ public final class GodCommand extends BaseCommand {
 
     @Override
     public int maxArgs(CommandSender sender) {
-        return CommandDispatch.maxArgs(0, Availability.ofPermission(sender, ACCESS.others()));
+        return CommandDispatch.maxArgs(0, Availability.ofPermission(sender, ACCESS.others())) + ForcedState.extraArgs(sender);
     }
 
     @Override
     public String usage(CommandSender sender) {
-        return CommandDispatch.usage(config(), sender.hasPermission(ACCESS.others()));
+        return ForcedState.usage(sender, CommandDispatch.usage(config(), sender.hasPermission(ACCESS.others())));
+    }
+
+    @Override
+    public List<String> tabComplete(CommandSender sender, String[] args) {
+        return ForcedState.suggest(sender, args, 1).orElseGet(() -> super.tabComplete(sender, args));
     }
 
     @Override
     public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+        Optional<ForcedState> forced = ForcedState.parse(sender, args, 1);
+        if (forced.isEmpty()) {
+            sendUsageError(sender, label, subLabel);
+            return;
+        }
+
         String typed = args.length > 0 ? args[0] : null;
         resolveScope(sender, typed, ACCESS, scope -> {
             if (scope instanceof Scope.Single single) {
-                apply(sender, single, args);
+                apply(sender, single, forced.get(), args);
             }
         });
     }
 
-    private void apply(CommandSender sender, Scope.Single target, String[] args) {
-        boolean enabled = !target.profile().godMode();
+    private void apply(CommandSender sender, Scope.Single target, ForcedState forced, String[] args) {
+        boolean enabled = forced.resolve(target.profile().godMode());
         runOnOwner(target, online -> {
             if (enabled && online.isPresent()
                     && blockedByWorldRestriction(sender, online.get(), target.self(), MainConfig.RestrictedFeature.GOD)) {

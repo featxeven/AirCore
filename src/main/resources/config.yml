@@ -50,7 +50,7 @@ formatting:
   # E, dd MMM      -> Sun, 08 Mar
   date: "dd/MM/yy"
 
-  # Zone both 'clock' and 'date' above are computed against, so timestamps
+  # Zone both 'time' and 'date' above are computed against, so timestamps
   # stay consistent regardless of the JVM's default zone.
   # Use a valid IANA zone id (https://timeapi.io/documentation/iana-timezones),
   # or "system" to use the JVM's default zone.

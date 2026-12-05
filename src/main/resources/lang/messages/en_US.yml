@@ -30,7 +30,7 @@ general:
       - "  <yellow>/aircore announcement <dark_gray>- <gray>Manage plugin announcements"
       - "  <yellow>/aircore placeholder <dark_gray>- <gray>Manage plugin placeholders"
       - "  <yellow>/aircore migrate <dark_gray>- <gray>Migrate database from other plugins"
-      - "  <yellow>/aircore backend <dark_gray>- <gray>Move all data to another storage backend"
+      - "  <yellow>/aircore transfer <dark_gray>- <gray>Move all data to another storage backend"
 
     reload:
       - "<ref:prefix> <green>Configuration reloaded successfully in <white>%time%ms</white>."
@@ -1167,6 +1167,18 @@ utilities:
       too-long: "<ref:prefix> <red>Lore line too long. <dark_gray>(<gray><white>%length%<gray>/<white>%max%<dark_gray>)"
       invalid: "<ref:prefix> <red>Invalid lore line: <white>%text%</white>."
       profanity: "<ref:prefix> <red>Your lore line contains disallowed words."
+
+  # --------------------------------------------------
+  # UTILITIES - ITEM LORE
+  # --------------------------------------------------
+  condense:
+    self: "<ref:prefix> <green>Condensed your items into blocks."
+    other: "<ref:prefix> <green>Condensed <white>%target%</white>'s items into blocks."
+    by: "<ref:prefix> <green>Your items were condensed into blocks by <white>%player%</white>."
+    all: "<ref:prefix> <green>Condensed every online player's items into blocks."
+    errors:
+      nothing: "<ref:prefix> <red>There is nothing to condense."
+      no-space: "<ref:prefix> <red>You don't have enough inventory space to condense."
 
 # --------------------------------------------------
 # DEATH MESSAGES

@@ -19,17 +19,17 @@ public final class SubTransfer extends DataTaskCommand {
             .toList();
 
     public SubTransfer(AirCore plugin) {
-        super(plugin, "backend");
+        super(plugin, "transfer");
     }
 
     @Override
-    public String name() { return "backend"; }
+    public String name() { return "transfer"; }
 
     @Override
     public int minArgs() { return 2; }
 
     @Override
-    public String usage() { return "/aircore backend <from> <to> [flags]"; }
+    public String usage() { return "/aircore transfer <from> <to> [flags]"; }
 
     @Override
     protected String onlineConsequence() { return "Their data can still change while it is copied."; }

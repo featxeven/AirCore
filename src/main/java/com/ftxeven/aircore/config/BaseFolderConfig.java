@@ -38,7 +38,7 @@ public abstract class BaseFolderConfig implements LoadableConfig {
     }
 
     @Override
-    public final Runnable prepare() {
+    public final Runnable load() {
         File dir = new File(plugin.getDataFolder(), folder);
         boolean fresh = sharedFreshness != null ? sharedFreshness : bundledDefaults.isFresh(folder, EXTENSION, Set.of());
         bundledDefaults.extract(fresh, folder + "/", EXTENSION, Set.of(), BundledDefaults.ALWAYS_PROTECTED);

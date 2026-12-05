@@ -82,7 +82,7 @@ public final class ConfigManager {
         boolean parsed = true;
         for (LoadableConfig config : configs) {
             try {
-                prepared.put(config, config.prepare());
+                prepared.put(config, config.load());
             } catch (Exception e) {
                 plugin.getLogger().severe("Failed to load " + config.fileName() + ": " + e.getMessage());
                 parsed = false;

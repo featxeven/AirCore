@@ -29,7 +29,7 @@ public abstract class BaseConfig implements LoadableConfig {
     }
 
     @Override
-    public final Runnable prepare() {
+    public final Runnable load() {
         File file = new File(plugin.getDataFolder(), fileName);
         if (!file.exists()) {
             plugin.saveResource(fileName, false);

@@ -2,7 +2,7 @@ package com.ftxeven.aircore.config;
 
 public interface LoadableConfig {
 
-    Runnable prepare();
+    Runnable load();
 
     String fileName();
 }

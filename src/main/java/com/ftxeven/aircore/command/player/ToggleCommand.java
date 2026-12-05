@@ -9,7 +9,9 @@ import com.ftxeven.aircore.model.PlayerProfile;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 public final class ToggleCommand extends BaseCommand {
 
@@ -32,27 +34,38 @@ public final class ToggleCommand extends BaseCommand {
 
     @Override
     public int maxArgs(CommandSender sender) {
-        return CommandDispatch.maxArgs(0, Availability.ofPermission(sender, toggle.othersPermission()));
+        return CommandDispatch.maxArgs(0, Availability.ofPermission(sender, toggle.othersPermission())) + ForcedState.extraArgs(sender);
     }
 
     @Override
     public String usage(CommandSender sender) {
-        return CommandDispatch.usage(config(), sender.hasPermission(toggle.othersPermission()));
+        return ForcedState.usage(sender, CommandDispatch.usage(config(), sender.hasPermission(toggle.othersPermission())));
+    }
+
+    @Override
+    public List<String> tabComplete(CommandSender sender, String[] args) {
+        return ForcedState.suggest(sender, args, 1).orElseGet(() -> super.tabComplete(sender, args));
     }
 
     @Override
     public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+        Optional<ForcedState> forced = ForcedState.parse(sender, args, 1);
+        if (forced.isEmpty()) {
+            sendUsageError(sender, label, subLabel);
+            return;
+        }
+
         String typed = args.length > 0 ? args[0] : null;
         resolveScope(sender, typed, access, scope -> {
             if (scope instanceof Scope.Single single) {
-                apply(sender, single, args);
+                apply(sender, single, forced.get(), args);
             }
         });
     }
 
-    private void apply(CommandSender sender, Scope.Single target, String[] args) {
+    private void apply(CommandSender sender, Scope.Single target, ForcedState forced, String[] args) {
         PlayerProfile.Toggles current = target.profile().toggles();
-        PlayerProfile.Toggles updated = toggle.with(current, !toggle.get(current));
+        PlayerProfile.Toggles updated = toggle.with(current, forced.resolve(toggle.get(current)));
         services().players().updateToggles(target.uuid(), updated);
         completeCooldown(sender, args);
 
