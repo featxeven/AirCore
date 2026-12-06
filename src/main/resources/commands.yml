@@ -1078,7 +1078,7 @@ commands:
             - sources: [1, 2, 3, 4, 5]
               conditions:
                 - "%arg_1% == remove"
-                -
+
       condense:
         enabled: true
         name: "condense"
