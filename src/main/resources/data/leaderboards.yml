@@ -16,6 +16,13 @@ leaderboards:
     refresh-interval: 60       # Seconds between ranking refreshes
     min-value: 0               # Players below this value are left off the leaderboard
 
+  playtime:
+    source: playtime
+    order: DESC
+    max-entries: 1000
+    refresh-interval: 60
+    min-value: 1               # seconds played; players below this are left off
+
 #  # Most kills, backed by the "kills" variable in modules/variables.
 #  kills:
 #    source: variable:kills
