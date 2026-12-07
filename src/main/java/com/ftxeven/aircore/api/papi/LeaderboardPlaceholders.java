@@ -62,7 +62,7 @@ final class LeaderboardPlaceholders {
         Snapshot snapshot = leaderboards.snapshot(boardId);
         Map<String, String> placeholders = new HashMap<>();
         if (rank <= snapshot.size()) {
-            GuiPlaceholders.formatEntry(placeholders, snapshot.entries().get(rank - 1), players, economy);
+            GuiPlaceholders.formatEntry(placeholders, snapshot.entries().get(rank - 1), players, configs, economy);
         } else {
             GuiPlaceholders.formatVacant(placeholders, rank, configs);
         }

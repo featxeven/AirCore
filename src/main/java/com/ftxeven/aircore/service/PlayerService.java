@@ -20,9 +20,11 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.IntSupplier;
@@ -37,6 +39,7 @@ public final class PlayerService {
     private final DatabaseManager database;
     private final ConfigManager configs;
     private final WriteBehind writes;
+    private final Map<UUID, Instant> sessions = new ConcurrentHashMap<>();
 
     public PlayerService(CacheManager cache, DatabaseManager database, ConfigManager configs) {
         this.cache = cache;
@@ -103,6 +106,12 @@ public final class PlayerService {
         return ranked;
     }
 
+    public List<PlayerRepository.PlaytimeEntry> topPlaytimes(boolean descending, int limit, long minSeconds) {
+        List<PlayerRepository.PlaytimeEntry> ranked = database.players().topPlaytimes(descending, limit, minSeconds);
+        cache.players().admitIdentities(ranked.stream().map(PlayerRepository.PlaytimeEntry::holder).toList());
+        return ranked;
+    }
+
     public Optional<PlayerRepository.Identity> identity(UUID uuid) {
         return cache.players().identity(uuid);
     }
@@ -128,7 +137,9 @@ public final class PlayerService {
         double defaultBalance = configs.economy().balance().defaultBalance();
         PlayerProfile.Toggles defaultToggles = defaultToggles();
 
-        cache.cooldowns().warm(uuid, Instant.now());
+        Instant joinedAt = Instant.now();
+        cache.cooldowns().warm(uuid, joinedAt);
+        sessions.put(uuid, joinedAt);
         Scheduler.runAsync(() -> {
             PlayerRepository.JoinResult result = database.players()
                     .upsert(uuid, name, skin, defaultToggles, defaultBalance);
@@ -143,8 +154,10 @@ public final class PlayerService {
     public void handleQuit(Player player) {
         UUID uuid = player.getUniqueId();
         Position lastLocation = Positions.of(player.getLocation());
-        updateLastSeen(uuid, Instant.now());
+        Instant now = Instant.now();
+        updateLastSeen(uuid, now);
         updateLastLocation(uuid, lastLocation);
+        endSession(uuid, now);
         cache.players().invalidate(uuid);
         cache.cooldowns().invalidate(uuid);
     }
@@ -216,6 +229,26 @@ public final class PlayerService {
 
     private boolean impliesFlight(GameMode gameMode) {
         return gameMode == GameMode.CREATIVE || gameMode == GameMode.SPECTATOR;
+    }
+
+    // Playtime
+
+    public long playtimeSeconds(PlayerProfile profile) {
+        Instant startedAt = sessions.get(profile.uuid());
+        long running = startedAt != null ? Math.max(0, Duration.between(startedAt, Instant.now()).getSeconds()) : 0;
+        return profile.playtimeSeconds() + running;
+    }
+
+    private void endSession(UUID uuid, Instant endedAt) {
+        Instant startedAt = sessions.remove(uuid);
+        if (startedAt == null) {
+            return;
+        }
+        long seconds = Duration.between(startedAt, endedAt).getSeconds();
+        if (seconds > 0) {
+            accumulate(uuid, p -> p.withPlaytimeSeconds(p.playtimeSeconds() + seconds),
+                    () -> database.players().addPlaytime(uuid, seconds));
+        }
     }
 
     // World restrictions

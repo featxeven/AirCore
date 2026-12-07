@@ -12,6 +12,7 @@ import java.util.Optional;
 public final class LeaderboardsConfig extends BaseConfig {
 
     private static final String BALANCE = "balance";
+    private static final String PLAYTIME = "playtime";
     private static final String VARIABLE_PREFIX = "variable:";
 
     private volatile Map<String, Leaderboard> leaderboards;
@@ -85,6 +86,9 @@ public final class LeaderboardsConfig extends BaseConfig {
         if (raw.equalsIgnoreCase(BALANCE)) {
             return new Source.Balance();
         }
+        if (raw.equalsIgnoreCase(PLAYTIME)) {
+            return new Source.Playtime();
+        }
         if (raw.regionMatches(true, 0, VARIABLE_PREFIX, 0, VARIABLE_PREFIX.length())) {
             String variable = raw.substring(VARIABLE_PREFIX.length()).trim();
             if (!variable.isEmpty()) {
@@ -100,6 +104,8 @@ public final class LeaderboardsConfig extends BaseConfig {
 
     public sealed interface Source {
         record Balance() implements Source {}
+
+        record Playtime() implements Source {}
 
         record Variable(String id) implements Source {}
     }

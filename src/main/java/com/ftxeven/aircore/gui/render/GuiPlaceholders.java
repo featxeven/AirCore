@@ -2,6 +2,7 @@ package com.ftxeven.aircore.gui.render;
 
 import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.config.FilterConfig;
+import com.ftxeven.aircore.config.LeaderboardsConfig;
 import com.ftxeven.aircore.config.MainConfig;
 import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.model.Home;
@@ -101,10 +102,11 @@ public final class GuiPlaceholders {
 
     // Leaderboards
 
-    public static void formatEntry(Map<String, String> placeholders, Entry entry, PlayerService players, EconomyModule economy) {
+    public static void formatEntry(Map<String, String> placeholders, Entry entry, PlayerService players,
+                                   ConfigManager configs, EconomyModule economy) {
         placeholders.put("rank", String.valueOf(entry.rank()));
         players.formatDisplayName(placeholders, "holder", entry.holder());
-        putValue(placeholders, "value", entry, economy);
+        putValue(placeholders, "value", entry, configs, economy);
     }
 
     public static void formatVacant(Map<String, String> placeholders, int rank, ConfigManager configs) {
@@ -129,15 +131,29 @@ public final class GuiPlaceholders {
             return;
         }
         placeholders.put("viewer_rank", String.valueOf(own.rank()));
-        putValue(placeholders, "viewer_value", own, economy);
+        putValue(placeholders, "viewer_value", own, configs, economy);
     }
 
-    private static void putValue(Map<String, String> placeholders, String key, Entry entry, EconomyModule economy) {
+    private static void putValue(Map<String, String> placeholders, String key, Entry entry,
+                                 ConfigManager configs, EconomyModule economy) {
+        if (entry.source() instanceof LeaderboardsConfig.Source.Playtime) {
+            putPlaytime(placeholders, key, entry.score(), configs);
+            return;
+        }
         if (entry.value() == null) {
             economy.formatter().formatInto(placeholders, key, entry.score());
             return;
         }
         putText(placeholders, key, entry.value(), entry.value());
+    }
+
+    private static void putPlaytime(Map<String, String> placeholders, String key, double seconds, ConfigManager configs) {
+        String formatted = TimeFormatter.duration(seconds, configs.main().formatting(), configs.lang());
+        String total = String.valueOf((long) seconds);
+        placeholders.put(key, formatted);
+        placeholders.put(key + "_plain", MiniText.plain(formatted));
+        placeholders.put(key + "_number", total);
+        placeholders.put(key + "_raw", total);
     }
 
     private static void putText(Map<String, String> placeholders, String key, String styled, String plain) {

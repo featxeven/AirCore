@@ -75,6 +75,11 @@ final class PlayerPlaceholders {
                     ? ONLINE
                     : String.valueOf(Math.max(0, Duration.between(profile.lastSeenAt(), Instant.now()).getSeconds()));
             case "join_number" -> String.valueOf(profile.joinNumber());
+            case "playtime" -> TimeFormatter.duration(playtime(profile), configs.main().formatting(), configs.lang());
+            case "playtime_days" -> String.valueOf(playtime(profile).toDays());
+            case "playtime_hours" -> String.valueOf(playtime(profile).toHours());
+            case "playtime_minutes" -> String.valueOf(playtime(profile).toMinutes());
+            case "playtime_raw" -> String.valueOf(playtime(profile).getSeconds());
             case "chat_channel" -> viewer.isOnline()
                     ? channelMembership.current(viewer.getPlayer())
                     : (profile.chatChannel() != null ? profile.chatChannel() : "");
@@ -100,6 +105,11 @@ final class PlayerPlaceholders {
             case "tpconfirm" -> String.valueOf(toggles.tpConfirm());
             default -> null;
         };
+    }
+
+    // Total time online: stored sessions plus the one in progress
+    private Duration playtime(PlayerProfile profile) {
+        return Duration.ofSeconds(players.playtimeSeconds(profile));
     }
 
     // Block list - own count/limit/available, and this pair's relationship with a named player

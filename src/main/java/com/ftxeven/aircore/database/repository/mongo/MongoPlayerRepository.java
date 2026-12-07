@@ -116,6 +116,7 @@ public final class MongoPlayerRepository implements PlayerRepository {
                 .append("joinNumber", joinNumber)
                 .append("firstJoinAt", Date.from(now))
                 .append("lastSeenAt", Date.from(now))
+                .append("playtime", 0L)
                 .append("lastLocation", null)
                 .append("chatChannel", null)
                 .append("gameMode", GameMode.SURVIVAL.name())
@@ -137,6 +138,11 @@ public final class MongoPlayerRepository implements PlayerRepository {
     @Override
     public void updateLastSeen(UUID uuid, Instant lastSeenAt) {
         set(uuid, "lastSeenAt", Date.from(lastSeenAt));
+    }
+
+    @Override
+    public void addPlaytime(UUID uuid, long seconds) {
+        players.updateOne(eq("_id", uuid.toString()), Updates.inc("playtime", seconds));
     }
 
     @Override
@@ -244,6 +250,23 @@ public final class MongoPlayerRepository implements PlayerRepository {
     }
 
     @Override
+    public List<PlaytimeEntry> topPlaytimes(boolean descending, int limit, long minSeconds) {
+        Bson sort = descending ? Sorts.descending("playtime", "_id") : Sorts.ascending("playtime", "_id");
+        FindIterable<Document> find = players.find(Filters.gte("playtime", minSeconds))
+                .projection(Projections.include("name", "nickname", "playtime", "skinValue", "skinSignature"))
+                .sort(sort);
+        if (limit > 0) {
+            find = find.limit(limit);
+        }
+        List<PlaytimeEntry> ranked = new ArrayList<>();
+        for (Document doc : find) {
+            Number playtime = doc.get("playtime", Number.class);
+            ranked.add(new PlaytimeEntry(mapIdentity(doc), playtime != null ? playtime.longValue() : 0L));
+        }
+        return ranked;
+    }
+
+    @Override
     public int deleteAll(Collection<UUID> uuids) {
         if (uuids.isEmpty()) {
             return 0;
@@ -265,6 +288,7 @@ public final class MongoPlayerRepository implements PlayerRepository {
                 .append("joinNumber", profile.joinNumber())
                 .append("firstJoinAt", Date.from(profile.firstJoinAt()))
                 .append("lastSeenAt", Date.from(profile.lastSeenAt()))
+                .append("playtime", profile.playtimeSeconds())
                 .append("lastLocation", profile.lastLocation() != null ? positionDoc(profile.lastLocation()) : null)
                 .append("chatChannel", profile.chatChannel())
                 .append("gameMode", profile.gameMode().name())
@@ -355,6 +379,7 @@ public final class MongoPlayerRepository implements PlayerRepository {
         String weatherRaw = doc.getString("playerWeather");
         Number pendingPayment = doc.get("pendingPayment", Number.class);
         Number balance = doc.get("balance", Number.class);
+        Number playtime = doc.get("playtime", Number.class);
 
         return new PlayerProfile(
                 UUID.fromString(doc.getString("_id")),
@@ -364,6 +389,7 @@ public final class MongoPlayerRepository implements PlayerRepository {
                 doc.getInteger("joinNumber"),
                 doc.getDate("firstJoinAt").toInstant(),
                 doc.getDate("lastSeenAt").toInstant(),
+                playtime != null ? playtime.longValue() : 0L,
                 loc != null ? new Position(loc.getString("world"),
                         loc.get("x", Number.class).doubleValue(), loc.get("y", Number.class).doubleValue(), loc.get("z", Number.class).doubleValue(),
                         loc.get("yaw", Number.class).floatValue(), loc.get("pitch", Number.class).floatValue()) : null,

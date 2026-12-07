@@ -1,0 +1,10 @@
+{
+  "collections": [
+    {
+      "name": "{prefix}players",
+      "indexes": [
+        { "keys": { "playtime": 1, "_id": 1 }, "options": { "name": "idx_playtime" } }
+      ]
+    }
+  ]
+}

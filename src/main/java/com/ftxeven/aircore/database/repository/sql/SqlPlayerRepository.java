@@ -23,7 +23,7 @@ public final class SqlPlayerRepository implements PlayerRepository {
 
     private static final List<String> PROFILE_COLUMNS = List.of(
             "name", "nickname", "nickname_normalized", "skin_value", "skin_signature", "join_number",
-            "first_join_at", "last_seen_at", "last_world", "last_x", "last_y", "last_z", "last_yaw", "last_pitch",
+            "first_join_at", "last_seen_at", "playtime", "last_world", "last_x", "last_y", "last_z", "last_yaw", "last_pitch",
             "chat_channel", "game_mode", "god_mode", "allow_flight", "flying", "walk_speed", "fly_speed",
             "player_time", "player_weather", "toggles", "pending_payment", "balance");
     private static final String PROFILE_ASSIGNMENTS = PROFILE_COLUMNS.stream()
@@ -199,7 +199,7 @@ public final class SqlPlayerRepository implements PlayerRepository {
             statement.executeUpdate();
         }
         return new PlayerProfile(current.uuid(), name, current.nickname(), skin, current.joinNumber(),
-                current.firstJoinAt(), current.lastSeenAt(), current.lastLocation(), current.chatChannel(),
+                current.firstJoinAt(), current.lastSeenAt(), current.playtimeSeconds(), current.lastLocation(), current.chatChannel(),
                 current.gameMode(), current.godMode(), current.flight(), current.walkSpeed(), current.flySpeed(),
                 current.playerTime(), current.playerWeather(), current.toggles(), current.pendingPayment(), current.balance());
     }
@@ -207,7 +207,7 @@ public final class SqlPlayerRepository implements PlayerRepository {
     private PlayerProfile insertNew(Connection connection, UUID uuid, String name, PlayerProfile.Skin skin, PlayerProfile.Toggles toggles, double defaultBalance) throws SQLException {
         int joinNumber = SqlSequence.next(connection, sequences, JOIN_SEQUENCE);
         Instant now = Instant.now();
-        PlayerProfile profile = new PlayerProfile(uuid, name, null, skin, joinNumber, now, now, null, null,
+        PlayerProfile profile = new PlayerProfile(uuid, name, null, skin, joinNumber, now, now, 0L, null, null,
                 GameMode.SURVIVAL, false, PlayerProfile.Flight.GROUNDED, 0.2f, 0.1f, null, null, toggles, 0d, defaultBalance);
 
         String sql = "INSERT INTO " + table
@@ -238,6 +238,11 @@ public final class SqlPlayerRepository implements PlayerRepository {
     @Override
     public void updateLastSeen(UUID uuid, Instant lastSeenAt) {
         update(uuid, "last_seen_at = ?", statement -> statement.setLong(1, lastSeenAt.toEpochMilli()));
+    }
+
+    @Override
+    public void addPlaytime(UUID uuid, long seconds) {
+        update(uuid, "playtime = playtime + ?", statement -> statement.setLong(1, seconds));
     }
 
     @Override
@@ -389,6 +394,33 @@ public final class SqlPlayerRepository implements PlayerRepository {
     }
 
     @Override
+    public List<PlaytimeEntry> topPlaytimes(boolean descending, int limit, long minSeconds) {
+        String direction = descending ? "DESC" : "ASC";
+        String sql = "SELECT uuid, name, nickname, skin_value, skin_signature, playtime " +
+                "FROM " + table + " " +
+                "WHERE playtime >= ? " +
+                "ORDER BY playtime " + direction + ", uuid " + direction +
+                (limit > 0 ? " LIMIT ?" : "");
+
+        List<PlaytimeEntry> ranked = new ArrayList<>();
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, minSeconds);
+            if (limit > 0) {
+                statement.setInt(2, limit);
+            }
+            try (ResultSet rs = statement.executeQuery()) {
+                while (rs.next()) {
+                    ranked.add(new PlaytimeEntry(mapIdentity(rs), rs.getLong("playtime")));
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Could not load top playtimes", e);
+        }
+        return ranked;
+    }
+
+    @Override
     public int deleteAll(Collection<UUID> uuids) {
         if (uuids.isEmpty()) {
             return 0;
@@ -458,6 +490,7 @@ public final class SqlPlayerRepository implements PlayerRepository {
         statement.setInt(i++, profile.joinNumber());
         statement.setLong(i++, profile.firstJoinAt().toEpochMilli());
         statement.setLong(i++, profile.lastSeenAt().toEpochMilli());
+        statement.setLong(i++, profile.playtimeSeconds());
 
         Position last = profile.lastLocation();
         if (last != null) {
@@ -572,6 +605,7 @@ public final class SqlPlayerRepository implements PlayerRepository {
                 rs.getInt("join_number"),
                 Instant.ofEpochMilli(rs.getLong("first_join_at")),
                 Instant.ofEpochMilli(rs.getLong("last_seen_at")),
+                rs.getLong("playtime"),
                 mapLocation(rs),
                 rs.getString("chat_channel"),
                 GameMode.valueOf(rs.getString("game_mode")),

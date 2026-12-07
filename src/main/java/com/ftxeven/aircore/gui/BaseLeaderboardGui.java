@@ -93,7 +93,7 @@ public abstract class BaseLeaderboardGui implements GuiRenderer.DynamicRenderer 
         List<RenderEntry> rendered = new ArrayList<>(pageItems.size());
         for (Entry entry : pageItems) {
             Map<String, String> specific = new LinkedHashMap<>();
-            GuiPlaceholders.formatEntry(specific, entry, services.players(), economy.get());
+            GuiPlaceholders.formatEntry(specific, entry, services.players(), configs, economy.get());
             rendered.add(new RenderEntry(base, null, entryPlaceholders(session, specific),
                     GuiFlags.builder(viewer).self(entry.holder().uuid()).build(),
                     entry.holder().uuid().toString()));

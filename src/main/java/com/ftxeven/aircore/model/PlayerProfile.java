@@ -15,6 +15,7 @@ public record PlayerProfile(
         int joinNumber, // this player's position in join order, backs %unique%
         Instant firstJoinAt,
         Instant lastSeenAt,
+        long playtimeSeconds, // total time online, excludes the session in progress
         @Nullable Position lastLocation,
         @Nullable String chatChannel,
         GameMode gameMode,
@@ -33,6 +34,10 @@ public record PlayerProfile(
 
     public PlayerProfile withLastLocation(@Nullable Position lastLocation) {
         return toBuilder().lastLocation(lastLocation).build();
+    }
+
+    public PlayerProfile withPlaytimeSeconds(long playtimeSeconds) {
+        return toBuilder().playtimeSeconds(playtimeSeconds).build();
     }
 
     public PlayerProfile withNickname(@Nullable String nickname) {
@@ -95,6 +100,7 @@ public record PlayerProfile(
         private int joinNumber;
         private Instant firstJoinAt;
         private Instant lastSeenAt;
+        private long playtimeSeconds;
         private @Nullable Position lastLocation;
         private @Nullable String chatChannel;
         private GameMode gameMode;
@@ -116,6 +122,7 @@ public record PlayerProfile(
             this.joinNumber = source.joinNumber;
             this.firstJoinAt = source.firstJoinAt;
             this.lastSeenAt = source.lastSeenAt;
+            this.playtimeSeconds = source.playtimeSeconds;
             this.lastLocation = source.lastLocation;
             this.chatChannel = source.chatChannel;
             this.gameMode = source.gameMode;
@@ -137,6 +144,7 @@ public record PlayerProfile(
         public Builder joinNumber(int joinNumber) { this.joinNumber = joinNumber; return this; }
         public Builder firstJoinAt(Instant firstJoinAt) { this.firstJoinAt = firstJoinAt; return this; }
         public Builder lastSeenAt(Instant lastSeenAt) { this.lastSeenAt = lastSeenAt; return this; }
+        public Builder playtimeSeconds(long playtimeSeconds) { this.playtimeSeconds = playtimeSeconds; return this; }
         public Builder lastLocation(@Nullable Position lastLocation) { this.lastLocation = lastLocation; return this; }
         public Builder chatChannel(@Nullable String chatChannel) { this.chatChannel = chatChannel; return this; }
         public Builder gameMode(GameMode gameMode) { this.gameMode = gameMode; return this; }
@@ -151,9 +159,9 @@ public record PlayerProfile(
         public Builder balance(double balance) { this.balance = balance; return this; }
 
         public PlayerProfile build() {
-            return new PlayerProfile(uuid, name, nickname, skin, joinNumber, firstJoinAt, lastSeenAt, lastLocation,
-                    chatChannel, gameMode, godMode, flight, walkSpeed, flySpeed, playerTime, playerWeather, toggles,
-                    pendingPayment, balance);
+            return new PlayerProfile(uuid, name, nickname, skin, joinNumber, firstJoinAt, lastSeenAt, playtimeSeconds,
+                    lastLocation, chatChannel, gameMode, godMode, flight, walkSpeed, flySpeed, playerTime, playerWeather,
+                    toggles, pendingPayment, balance);
         }
     }
 

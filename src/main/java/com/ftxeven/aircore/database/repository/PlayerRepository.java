@@ -23,6 +23,8 @@ public interface PlayerRepository {
 
     record BalanceEntry(Identity holder, double balance) {}
 
+    record PlaytimeEntry(Identity holder, long seconds) {}
+
     Optional<PlayerProfile> find(UUID uuid);
 
     Optional<PlayerProfile> findByName(String name);
@@ -43,6 +45,8 @@ public interface PlayerRepository {
     void syncJoinSequence();
 
     void updateLastSeen(UUID uuid, Instant lastSeenAt);
+
+    void addPlaytime(UUID uuid, long seconds);
 
     void updateLastLocation(UUID uuid, Position location);
 
@@ -77,6 +81,8 @@ public interface PlayerRepository {
     double totalBalance();
 
     List<BalanceEntry> topBalances(boolean descending, int limit, double minValue);
+
+    List<PlaytimeEntry> topPlaytimes(boolean descending, int limit, long minSeconds);
 
     int deleteAll(Collection<UUID> uuids);
 

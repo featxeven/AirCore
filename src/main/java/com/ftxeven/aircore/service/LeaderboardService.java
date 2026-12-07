@@ -36,8 +36,9 @@ public final class LeaderboardService {
     // how long a refresh waits on the variables io thread before giving up, so a stuck query can't freeze a board
     private static final long RANK_TIMEOUT_SECONDS = 30L;
 
-    // value is the stored text of a variable row, null for balance rows (formatted from score at render time)
-    public record Entry(int rank, PlayerRepository.Identity holder, double score, @Nullable String value) {}
+    // value is the stored text of a variable row, null for balance and playtime rows (formatted from score at render
+    // time, score is the balance or the total seconds played). source tells the renderer which of those it is
+    public record Entry(int rank, PlayerRepository.Identity holder, double score, @Nullable String value, Source source) {}
 
     // computedAt stays null until the first successful refresh
     public record Snapshot(List<Entry> entries, Map<UUID, Entry> byHolder, @Nullable Instant computedAt) {
@@ -211,6 +212,7 @@ public final class LeaderboardService {
         boolean descending = board.order() == LeaderboardsConfig.Order.DESC;
         return Snapshot.of(switch (board.source()) {
             case Source.Balance ignored -> rankBalances(board, descending);
+            case Source.Playtime ignored -> rankPlaytime(board, descending);
             case Source.Variable variable -> rankVariable(variable, board, descending);
         });
     }
@@ -219,7 +221,17 @@ public final class LeaderboardService {
         List<PlayerRepository.BalanceEntry> rows = players.topBalances(descending, board.maxEntries(), board.minValue());
         List<Entry> entries = new ArrayList<>(rows.size());
         for (PlayerRepository.BalanceEntry row : rows) {
-            entries.add(new Entry(entries.size() + 1, row.holder(), row.balance(), null));
+            entries.add(new Entry(entries.size() + 1, row.holder(), row.balance(), null, board.source()));
+        }
+        return entries;
+    }
+
+    private List<Entry> rankPlaytime(Leaderboard board, boolean descending) {
+        long minSeconds = (long) Math.ceil(board.minValue());
+        List<PlayerRepository.PlaytimeEntry> rows = players.topPlaytimes(descending, board.maxEntries(), minSeconds);
+        List<Entry> entries = new ArrayList<>(rows.size());
+        for (PlayerRepository.PlaytimeEntry row : rows) {
+            entries.add(new Entry(entries.size() + 1, row.holder(), row.seconds(), null, board.source()));
         }
         return entries;
     }
@@ -242,7 +254,7 @@ public final class LeaderboardService {
         for (Variable row : rows) {
             PlayerRepository.Identity holder = identities.get(row.owner());
             if (holder != null) {
-                entries.add(new Entry(entries.size() + 1, holder, row.score(), row.value()));
+                entries.add(new Entry(entries.size() + 1, holder, row.score(), row.value(), source));
             }
         }
         return entries;
