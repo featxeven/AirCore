@@ -153,13 +153,21 @@ public final class PlayerService {
 
     public void handleQuit(Player player) {
         UUID uuid = player.getUniqueId();
-        Position lastLocation = Positions.of(player.getLocation());
-        Instant now = Instant.now();
-        updateLastSeen(uuid, now);
-        updateLastLocation(uuid, lastLocation);
-        endSession(uuid, now);
+        saveSession(player);
         cache.players().invalidate(uuid);
         cache.cooldowns().invalidate(uuid);
+    }
+
+    public void handleShutdown() {
+        Bukkit.getOnlinePlayers().forEach(this::saveSession);
+    }
+
+    private void saveSession(Player player) {
+        UUID uuid = player.getUniqueId();
+        Instant now = Instant.now();
+        updateLastSeen(uuid, now);
+        updateLastLocation(uuid, Positions.of(player.getLocation()));
+        endSession(uuid, now);
     }
 
     private PlayerProfile.Skin captureSkin(Player player) {

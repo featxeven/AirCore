@@ -49,4 +49,10 @@ public final class ServiceManager {
     public void reload() {
         load();
     }
+
+    public void stop() {
+        if (players != null) {
+            players.handleShutdown();
+        }
+    }
 }

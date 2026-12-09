@@ -137,6 +137,9 @@ public final class AirCore extends JavaPlugin {
         if (modules != null) {
             modules.stop();
         }
+        if (services != null) {
+            services.stop();
+        }
         if (cache != null) {
             cache.close();
         }
