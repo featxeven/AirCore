@@ -32,11 +32,18 @@ public final class ClearinventoryCommand extends LiveActionCommand {
         return clear(target);
     }
 
-    public static Optional<String> clear(Player player) {
+    public static boolean isInventoryEmpty(Player player) {
         PlayerInventory inventory = player.getInventory();
-        if (isEmpty(inventory.getStorageContents()) && isEmpty(inventory.getArmorContents()) && isAir(inventory.getItemInOffHand())) {
+        return isEmpty(inventory.getStorageContents())
+                && isEmpty(inventory.getArmorContents())
+                && isAir(inventory.getItemInOffHand());
+    }
+
+    public static Optional<String> clear(Player player) {
+        if (isInventoryEmpty(player)) {
             return Optional.of("already-empty");
         }
+        PlayerInventory inventory = player.getInventory();
         inventory.setStorageContents(new ItemStack[inventory.getStorageContents().length]);
         inventory.setArmorContents(new ItemStack[inventory.getArmorContents().length]);
         inventory.setItemInOffHand(null);
@@ -59,6 +66,12 @@ public final class ClearinventoryCommand extends LiveActionCommand {
 
     private void confirmOne(Player viewer, LiveScope.Single single, String[] args) {
         Player target = single.player();
+
+        if (isInventoryEmpty(target)) {
+            act(viewer, single, args);
+            return;
+        }
+
         UUID targetUuid = target.getUniqueId();
         Map<String, Object> attributes = single.self() ? Map.of() : Map.of("target", target.getName());
 
