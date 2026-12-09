@@ -28,6 +28,10 @@ dependencies:
       required: false
       load: BEFORE
       join-classpath: true
+    packetevents:
+      required: false
+      load: BEFORE
+      join-classpath: true
 
 permissions:
   aircore.admin:

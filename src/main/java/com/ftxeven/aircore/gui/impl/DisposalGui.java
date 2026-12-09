@@ -16,8 +16,21 @@ public final class DisposalGui extends BaseHoldingGui {
     public static final String ROLE = "disposal";
     public static final String CONFIRM_ROLE = "disposal-confirm";
 
-    public DisposalGui(ServiceManager services, PluginGuiManager guis) {
+    private final boolean titleInPlace;
+
+    private DisposalGui(ServiceManager services, PluginGuiManager guis, boolean titleInPlace) {
         super(services, guis, HoldingKind.DISPOSAL);
+        this.titleInPlace = titleInPlace;
+    }
+
+    // the disposal menu itself
+    public static DisposalGui menu(ServiceManager services, PluginGuiManager guis) {
+        return new DisposalGui(services, guis, true);
+    }
+
+    // the confirm screens
+    public static DisposalGui confirmation(ServiceManager services, PluginGuiManager guis) {
+        return new DisposalGui(services, guis, false);
     }
 
     @Override
@@ -30,6 +43,11 @@ public final class DisposalGui extends BaseHoldingGui {
     public void render(Player viewer, GuiSession session) {
         LayoutConfig layout = guis.layouts().layout(session.definition());
         attachSlots(viewer, session, layout.disposalSlots());
+    }
+
+    @Override
+    public boolean updatesTitleInPlace() {
+        return titleInPlace;
     }
 
     private void writeAmounts(Player viewer, Map<String, String> placeholders) {

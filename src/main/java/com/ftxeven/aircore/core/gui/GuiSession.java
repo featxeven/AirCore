@@ -7,6 +7,7 @@ import com.ftxeven.aircore.core.gui.nav.ScreenKey;
 import com.ftxeven.aircore.core.gui.render.ItemResolver;
 import com.ftxeven.aircore.util.Cooldowns;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
+import net.kyori.adventure.text.Component;
 import org.bukkit.inventory.Inventory;
 import org.jetbrains.annotations.Nullable;
 
@@ -19,6 +20,7 @@ public final class GuiSession {
     public static final String ATTR_TOTAL_PAGES = "core:total-pages";
     public static final String ATTR_TARGET = "core:target";
     public static final String ATTR_NAV_BACK = "core:nav-back";
+    public static final String ATTR_TITLE = "core:title";
     private static final int MAX_ANCESTOR_CHAIN = 6;
 
     private final UUID viewer;
@@ -58,8 +60,9 @@ public final class GuiSession {
         this.inventory = inventory;
     }
 
-    public void dynamicSlot(int slot, String key, Map<String, String> placeholders, ItemResolver.ResolvedFields resolved, @Nullable String entryId) {
-        dynamicSlots.put(slot, new DynamicSlot(key, placeholders, resolved, entryId));
+    public void dynamicSlot(int slot, String key, Map<String, String> placeholders, ItemResolver.ResolvedFields resolved,
+                            @Nullable String entryId, @Nullable String kind) {
+        dynamicSlots.put(slot, new DynamicSlot(key, placeholders, resolved, entryId, kind));
     }
 
     public @Nullable DynamicSlot dynamicSlot(int slot) {
@@ -70,7 +73,8 @@ public final class GuiSession {
         dynamicSlots.clear();
     }
 
-    public record DynamicSlot(String key, Map<String, String> placeholders, ItemResolver.ResolvedFields resolved, @Nullable String entryId) {}
+    public record DynamicSlot(String key, Map<String, String> placeholders, ItemResolver.ResolvedFields resolved,
+                              @Nullable String entryId, @Nullable String kind) {}
 
     public void claim(int slot) {
         claimedSlots.add(slot);
@@ -205,6 +209,17 @@ public final class GuiSession {
 
     public void totalPages(int totalPages) {
         attribute(ATTR_TOTAL_PAGES, Math.max(1, totalPages));
+    }
+
+    // Title
+
+    // the title the client is showing, as last rendered by the manager
+    public @Nullable Component title() {
+        return attribute(ATTR_TITLE, Component.class);
+    }
+
+    public void title(Component title) {
+        attribute(ATTR_TITLE, title);
     }
 
     // Screen identity / navigation

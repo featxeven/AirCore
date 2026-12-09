@@ -23,11 +23,26 @@ public final class SellGui extends BaseHoldingGui {
 
     private final ConfigManager configs;
     private final Supplier<EconomyModule> economy;
+    private final boolean titleInPlace;
 
-    public SellGui(ConfigManager configs, ServiceManager services, Supplier<EconomyModule> economy, PluginGuiManager guis) {
+    private SellGui(ConfigManager configs, ServiceManager services, Supplier<EconomyModule> economy,
+                    PluginGuiManager guis, boolean titleInPlace) {
         super(services, guis, HoldingKind.SELL);
         this.configs = configs;
         this.economy = economy;
+        this.titleInPlace = titleInPlace;
+    }
+
+    // the sell menu itself
+    public static SellGui menu(ConfigManager configs, ServiceManager services,
+                               Supplier<EconomyModule> economy, PluginGuiManager guis) {
+        return new SellGui(configs, services, economy, guis, true);
+    }
+
+    // the confirm screens
+    public static SellGui confirmation(ConfigManager configs, ServiceManager services,
+                                       Supplier<EconomyModule> economy, PluginGuiManager guis) {
+        return new SellGui(configs, services, economy, guis, false);
     }
 
     @Override
@@ -50,5 +65,10 @@ public final class SellGui extends BaseHoldingGui {
     public void render(Player viewer, GuiSession session) {
         LayoutConfig layout = guis.layouts().layout(session.definition());
         attachSlots(viewer, session, layout.sellSlots());
+    }
+
+    @Override
+    public boolean updatesTitleInPlace() {
+        return titleInPlace;
     }
 }

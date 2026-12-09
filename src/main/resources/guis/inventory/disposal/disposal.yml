@@ -10,6 +10,9 @@ role: disposal
 settings:
   title: "<gradient:#5AD1F2:#736EFE><bold>Disposal</bold></gradient>"
   rows: 6
+  # Set to true to show live placeholders in the title (e.g. %amount%, %amount_all%).
+  # Only enable this with the PacketEvents plugin installed, which updates the title in place.
+  # Without it the GUI is reopened on every refresh, which causes flicker.
   force-reopen: false
   refresh-interval: 20 # For placeholders to update
 

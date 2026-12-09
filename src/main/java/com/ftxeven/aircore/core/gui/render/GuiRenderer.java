@@ -33,6 +33,12 @@ public final class GuiRenderer {
         return this;
     }
 
+    // whether this session's GUI wants force-reopen to update its title on the open window instead of reopening it
+    public boolean updatesTitleInPlace(GuiSession session) {
+        DynamicRenderer dynamic = dynamicRenderers.get(session.definition().id());
+        return dynamic != null && dynamic.updatesTitleInPlace();
+    }
+
     public void prepare(Player viewer, GuiSession session) {
         DynamicRenderer dynamic = dynamicRenderers.get(session.definition().id());
         if (dynamic != null) {
@@ -137,7 +143,7 @@ public final class GuiRenderer {
                 session.definition().settings().trimLore(), session.definition().id(), session.openTick(), entry.baseItem());
 
         session.inventory().setItem(slot, resolvedItem.stack());
-        session.dynamicSlot(slot, key, entry.placeholders(), resolvedFields, entry.entryId());
+        session.dynamicSlot(slot, key, entry.placeholders(), resolvedFields, entry.entryId(), entry.kind());
     }
 
     private void rescheduleAnimationTicker(Player viewer, GuiSession session, List<ItemConfig> animated, int minInterval) {
@@ -168,5 +174,8 @@ public final class GuiRenderer {
     public interface DynamicRenderer {
         void render(Player viewer, GuiSession session);
         default void prepare(Player viewer, GuiSession session) {}
+
+        // with force-reopen, refresh the title on the open window instead of reopening the GUI
+        default boolean updatesTitleInPlace() { return false; }
     }
 }

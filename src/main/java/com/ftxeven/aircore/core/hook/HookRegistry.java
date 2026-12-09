@@ -1,9 +1,11 @@
 package com.ftxeven.aircore.core.hook;
 
+import com.ftxeven.aircore.core.gui.GuiManager;
 import com.ftxeven.aircore.core.gui.render.MaterialResolver;
 import com.ftxeven.aircore.core.hook.impl.CraftEngineHook;
 import com.ftxeven.aircore.core.hook.impl.ItemsAdderHook;
 import com.ftxeven.aircore.core.hook.impl.NexoHook;
+import com.ftxeven.aircore.core.hook.impl.PacketEventsHook;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.Nullable;
@@ -17,10 +19,12 @@ import java.util.function.Supplier;
 public final class HookRegistry implements MaterialResolver.HookResolver {
 
     private final JavaPlugin plugin;
+    private final GuiManager.TitleUpdater titles;
     private volatile Map<String, ItemHook> hooks = Map.of();
 
     public HookRegistry(JavaPlugin plugin) {
         this.plugin = plugin;
+        this.titles = hookTitles();
         reload();
     }
 
@@ -32,8 +36,16 @@ public final class HookRegistry implements MaterialResolver.HookResolver {
         hooks = Collections.unmodifiableMap(found);
     }
 
+    public void close() {
+        titles.close();
+    }
+
     public Map<String, ItemHook> hooks() {
         return hooks;
+    }
+
+    public GuiManager.TitleUpdater titles() {
+        return titles;
     }
 
     public @Nullable ItemStack resolve(String id) {
@@ -76,6 +88,18 @@ public final class HookRegistry implements MaterialResolver.HookResolver {
             target.put(hook.prefix(), hook);
         } catch (Throwable e) {
             plugin.getLogger().warning("Failed to hook into " + pluginName + ": " + e.getMessage());
+        }
+    }
+
+    private GuiManager.TitleUpdater hookTitles() {
+        if (!plugin.getServer().getPluginManager().isPluginEnabled("packetevents")) {
+            return GuiManager.TitleUpdater.NONE;
+        }
+        try {
+            return new PacketEventsHook(plugin.getLogger());
+        } catch (Throwable e) {
+            plugin.getLogger().warning("Failed to hook into packetevents: " + e.getMessage());
+            return GuiManager.TitleUpdater.NONE;
         }
     }
 }

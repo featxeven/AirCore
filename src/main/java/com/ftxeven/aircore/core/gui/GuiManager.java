@@ -19,6 +19,7 @@ import com.ftxeven.aircore.util.Messenger;
 import com.ftxeven.aircore.util.Placeholders;
 import com.ftxeven.aircore.util.Scheduler;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
@@ -55,6 +56,7 @@ public final class GuiManager {
     private final AnimationManager animations;
     private final PlayerNameResolver players;
     private final CooldownFormatter cooldownFormatter;
+    private final TitleUpdater titles;
 
     private final Map<UUID, GuiSession> sessions = new ConcurrentHashMap<>();
     private final ScreenContextStore context = new ScreenContextStore();
@@ -63,7 +65,7 @@ public final class GuiManager {
 
     private GuiManager(JavaPlugin plugin, GuiRegistry registry, InputRegistry input, Messenger messenger,
                        MaterialResolver.HookResolver hooks, MaterialResolver.HeadResolver heads, PlayerNameResolver players,
-                       AnimationManager animations, CooldownFormatter cooldownFormatter) {
+                       AnimationManager animations, CooldownFormatter cooldownFormatter, TitleUpdater titles) {
         this.logger = plugin.getLogger();
         this.registry = registry;
         this.input = input;
@@ -71,6 +73,7 @@ public final class GuiManager {
         this.animations = animations;
         this.players = players;
         this.cooldownFormatter = cooldownFormatter;
+        this.titles = titles;
 
         this.conditions = new ConditionEvaluator(logger::warning);
         this.flags = new FlagGate();
@@ -96,6 +99,7 @@ public final class GuiManager {
         private MaterialResolver.HeadResolver heads = MaterialResolver.HeadResolver.NONE;
         private PlayerNameResolver players = PlayerNameResolver.NONE;
         private CooldownFormatter cooldownFormatter = CooldownFormatter.NONE;
+        private TitleUpdater titles = TitleUpdater.NONE;
         private Set<String> reservedPaths = Set.of();
         private Set<String> layoutReplaceKeys = Set.of();
 
@@ -125,6 +129,11 @@ public final class GuiManager {
             return this;
         }
 
+        public Builder titles(TitleUpdater titles) {
+            this.titles = titles;
+            return this;
+        }
+
         public Builder reservedPaths(Set<String> reservedPaths) {
             this.reservedPaths = Set.copyOf(reservedPaths);
             return this;
@@ -142,7 +151,7 @@ public final class GuiManager {
             InputRegistry input = new InputRegistry(plugin, messenger);
             if (!input.load(new AliasExpander(registry.shared().aliases(), plugin.getLogger()))) return null;
 
-            return new GuiManager(plugin, registry, input, messenger, hooks, heads, players, animations, cooldownFormatter);
+            return new GuiManager(plugin, registry, input, messenger, hooks, heads, players, animations, cooldownFormatter, titles);
         }
     }
 
@@ -245,8 +254,9 @@ public final class GuiManager {
         renderer.prepare(viewer, session);
         sessions.put(viewer.getUniqueId(), session);
 
-        Inventory inventory = Bukkit.createInventory(null, Math.max(1, settings.rows()) * 9,
-                messenger.renderLine(viewer, settings.title(), placeholders));
+        Component title = renderTitle(viewer, session);
+        session.title(title);
+        Inventory inventory = Bukkit.createInventory(null, Math.max(1, settings.rows()) * 9, title);
         session.attachInventory(inventory);
 
         if (previous != null) {
@@ -268,6 +278,11 @@ public final class GuiManager {
     private String previousGuiPlaceholder(GuiSession session) {
         GuiContext back = session.navBack();
         return back != null ? back.screen().guiId() : "null";
+    }
+
+    // The one place a session's title is rendered, so opening a GUI and updating its title in place can't drift apart
+    private Component renderTitle(Player viewer, GuiSession session) {
+        return messenger.renderLine(viewer, session.definition().settings().title(), session.placeholders());
     }
 
     public void close(Player viewer) {
@@ -405,7 +420,9 @@ public final class GuiManager {
 
     private void reopenOrRedraw(Player viewer, GuiSession session, boolean reshow) {
         if (session.definition().settings().forceReopen()) {
-            open(viewer, session.definition(), session.placeholders(), OpenOptions.silentReopen(session.flagResolver()));
+            if (!retitleInPlace(viewer, session, reshow)) {
+                open(viewer, session.definition(), session.placeholders(), OpenOptions.silentReopen(session.flagResolver()));
+            }
             return;
         }
         renderer.render(viewer, session);
@@ -413,6 +430,30 @@ public final class GuiManager {
         if (reshow) {
             viewer.openInventory(session.inventory());
         }
+    }
+
+    // force-reopen exists to keep a title current. For GUIs that opt in (DynamicRenderer#updatesTitleInPlace) that
+    // is done on the window the viewer already has open, so nothing is closed or reopened. Returns false when it
+    // can't be done
+    private boolean retitleInPlace(Player viewer, GuiSession session, boolean reshow) {
+        if (reshow || !titles.supported() || !renderer.updatesTitleInPlace(session)
+                || !session.inventory().equals(viewer.getOpenInventory().getTopInventory())) {
+            return false;
+        }
+
+        renderer.render(viewer, session);
+        syncLiveContext(viewer, session);
+
+        // rendered after the redraw so placeholders written by prepare() are current
+        Component title = renderTitle(viewer, session);
+        if (title.equals(session.title())) {
+            return true; // nothing to send
+        }
+        if (!titles.update(viewer, title)) {
+            return false;
+        }
+        session.title(title);
+        return true;
     }
 
     private @Nullable ScheduledTask scheduleAutoRefresh(Player viewer, GuiSession session) {
@@ -779,5 +820,22 @@ public final class GuiManager {
         CooldownFormatter NONE = seconds -> String.valueOf(Math.max(1L, (long) Math.ceil(seconds)));
 
         String format(double secondsRemaining);
+    }
+
+    // Changes the title of a window that is already open
+    public interface TitleUpdater {
+        TitleUpdater NONE = new TitleUpdater() {
+            @Override public boolean supported() { return false; }
+            @Override public boolean update(Player viewer, Component title) { return false; }
+        };
+
+        // whether titles can currently be changed in place
+        boolean supported();
+
+        // Sets the title of the GUI window the viewer has open, leaving its contents and the cursor as they are.
+        // false means nothing was changed and the caller should reopen the GUI instead
+        boolean update(Player viewer, Component title);
+
+        default void close() {}
     }
 }

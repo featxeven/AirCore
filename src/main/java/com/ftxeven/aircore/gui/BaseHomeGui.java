@@ -242,7 +242,7 @@ public abstract class BaseHomeGui implements GuiRenderer.DynamicRenderer {
                     : null;
             Map<String, String> placeholders = entryPlaceholders(session, homePlaceholders(home));
             entries.add(new RenderEntry(overlayIcon(base, override), null, placeholders,
-                    GuiFlags.forHome(viewer, configs.filter(), owner, home, homes.get().homeResolver(owner)), home.name()));
+                    GuiFlags.forHome(viewer, configs.filter(), owner, home, homes.get().homeResolver(owner)), home.name(), null));
         }
         return entries;
     }

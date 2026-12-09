@@ -96,7 +96,7 @@ public abstract class BaseLeaderboardGui implements GuiRenderer.DynamicRenderer 
             GuiPlaceholders.formatEntry(specific, entry, services.players(), configs, economy.get());
             rendered.add(new RenderEntry(base, null, entryPlaceholders(session, specific),
                     GuiFlags.builder(viewer).self(entry.holder().uuid()).build(),
-                    entry.holder().uuid().toString()));
+                    entry.holder().uuid().toString(), null));
         }
         return rendered;
     }

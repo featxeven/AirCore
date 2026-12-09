@@ -74,7 +74,7 @@ public abstract class BaseWorthGui extends BaseHoldingGui {
             Map<String, String> specific = new LinkedHashMap<>();
             GuiPlaceholders.formatWorth(specific, economy.get().formatter(), entry);
             entries.add(new RenderEntry(base.withMaterial(entry.key()), null, GuiPlaceholders.combine(session, specific),
-                    GuiFlags.forWorth(viewer, entry), entry.key()));
+                    GuiFlags.forWorth(viewer, entry), entry.key(), null));
         }
         guis.guis().renderer().drawEntries(viewer, session, entries, layout.worthSlots());
     }

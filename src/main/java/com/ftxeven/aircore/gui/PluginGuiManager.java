@@ -56,6 +56,7 @@ public final class PluginGuiManager {
                                                     HookRegistry hooks, ServiceManager services, ModuleManager modules, AnimationManager animations) {
         GuiManager guis = GuiManager.builder(plugin, messenger, animations)
                 .hooks(hooks)
+                .titles(hooks.titles())
                 .heads(new PlayerHeadResolver(services.players()))
                 .players(name -> services.players().findByRealName(name).map(PlayerProfile::uuid).orElse(null))
                 .reservedPaths(RESERVED_PATHS)
@@ -139,13 +140,11 @@ public final class PluginGuiManager {
         builtinRoles.put(LeaderboardBrowserGui.ROLE, new LeaderboardBrowserGui(configs, services, modules::economy, this, logger));
         builtinRoles.put(LeaderboardSearchGui.ROLE, new LeaderboardSearchGui(configs, services, modules::economy, this, logger));
 
-        DisposalGui disposal = new DisposalGui(services, this);
-        builtinRoles.put(DisposalGui.ROLE, disposal);
-        builtinRoles.put(DisposalGui.CONFIRM_ROLE, disposal);
+        builtinRoles.put(DisposalGui.ROLE, DisposalGui.menu(services, this));
+        builtinRoles.put(DisposalGui.CONFIRM_ROLE, DisposalGui.confirmation(services, this));
 
-        SellGui sell = new SellGui(configs, services, modules::economy, this);
-        builtinRoles.put(SellGui.ROLE, sell);
-        builtinRoles.put(SellGui.CONFIRM_ROLE, sell);
+        builtinRoles.put(SellGui.ROLE, SellGui.menu(configs, services, modules::economy, this));
+        builtinRoles.put(SellGui.CONFIRM_ROLE, SellGui.confirmation(configs, services, modules::economy, this));
         builtinRoles.put(WorthGui.ROLE, new WorthGui(configs, services, modules::economy, this));
         builtinRoles.put(WorthSearchGui.ROLE, new WorthSearchGui(configs, services, modules::economy, this));
 
