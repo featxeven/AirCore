@@ -60,19 +60,22 @@ public final class GamemodeCommand extends BaseCommand {
         resolveScope(sender, typed, ACCESS, scope -> runScope(sender, scope, () -> completeCooldown(sender, args),
                 single -> applyOne(sender, single, gameMode, args),
                 player -> applyLive(sender, player, gameMode),
-                uuid -> applyOffline(uuid, gameMode),
+                uuid -> services().players().updateGameMode(uuid, gameMode),
                 summary));
     }
 
     private void applyOne(CommandSender sender, Scope.Single target, GameMode gameMode, String[] args) {
         runOnOwner(target, online -> {
-            boolean already = online.map(p -> p.getGameMode() == gameMode).orElseGet(() -> target.profile().gameMode() == gameMode);
-            if (already) {
+            GameMode current = online.map(Player::getGameMode).orElseGet(() -> target.profile().gameMode());
+            if (current == gameMode) {
                 sendAlready(sender, target.uuid(), target.self(), gameMode);
                 return;
             }
-            online.ifPresent(p -> p.setGameMode(gameMode));
-            services().players().updateGameMode(target.uuid(), gameMode);
+            if (online.isEmpty()) {
+                services().players().updateGameMode(target.uuid(), gameMode);
+            } else if (!services().players().changeGameMode(online.get(), gameMode)) {
+                return; // canceled by another plugin
+            }
             completeCooldown(sender, args);
             announce(sender, target.uuid(), target.self(),
                     "utilities.gamemode.self", "utilities.gamemode.other", "utilities.gamemode.by", gamemodePlaceholders(gameMode));
@@ -80,19 +83,10 @@ public final class GamemodeCommand extends BaseCommand {
     }
 
     private void applyLive(CommandSender sender, Player player, GameMode gameMode) {
-        if (player.getGameMode() == gameMode) {
+        if (player.getGameMode() == gameMode || !services().players().changeGameMode(player, gameMode)) {
             return;
         }
-        player.setGameMode(gameMode);
-        services().players().updateGameMode(player.getUniqueId(), gameMode);
         notifyTarget(sender, player.getUniqueId(), configs().lang().get("utilities.gamemode.by"), gamemodePlaceholders(gameMode));
-    }
-
-    private void applyOffline(UUID uuid, GameMode gameMode) {
-        boolean already = services().players().peek(uuid).map(profile -> profile.gameMode() == gameMode).orElse(false);
-        if (!already) {
-            services().players().updateGameMode(uuid, gameMode);
-        }
     }
 
     private void sendAlready(CommandSender sender, UUID targetUuid, boolean self, GameMode gameMode) {
@@ -106,10 +100,6 @@ public final class GamemodeCommand extends BaseCommand {
     }
 
     private Map<String, String> gamemodePlaceholders(GameMode gameMode) {
-        return Map.of("gamemode", gamemodeLabel(gameMode));
-    }
-
-    private String gamemodeLabel(GameMode gameMode) {
-        return configs().lang().get("utilities.gamemode.values." + gameMode.name().toLowerCase(Locale.ROOT)).getFirst();
+        return services().players().gameModePlaceholders(gameMode);
     }
 }

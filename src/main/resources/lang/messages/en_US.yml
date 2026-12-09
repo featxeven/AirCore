@@ -743,15 +743,6 @@ homes:
     separator: "<gray>, "
     empty: "<ref:prefix> <red>You don't have any homes yet."
 
-  # Confirmation prompt used when confirmation GUI is disabled.
-  confirmation:
-    request:
-      - "<ref:prefix> <gray>You are about to delete home <white>%name%</white>."
-      - "  <gray>Type the command again within <white>%timeout%</white> to confirm."
-    expired:
-      - "<ref:prefix> <red>Confirmation to delete home <white>%name%</white> timed out."
-      - "<ref:error>"
-
   errors:
     not-found: "<ref:prefix> <red>Home <white>%name%</white> not found."
     not-found-for: "<ref:prefix> <red>No home <white>%name%</white> found for <white>%target%</white>."
@@ -874,12 +865,12 @@ utilities:
         all: "<ref:prefix> <gray>Set all players' time to <white>%time%</white>. <dark_gray>(<gray><white>%ticks%</white><dark_gray>)"
         by: "<ref:prefix> <gray><white>%player%</white> set your time to <white>%time%</white>. <dark_gray>(<gray><white>%ticks%</white><dark_gray>)"
 
-        add:
-          self: "<ref:prefix> <gray>Added <white>%time%</white> to your time. <dark_gray>(<gray><white>%ticks%</white><dark_gray>)"
-          other: "<ref:prefix> <gray>Added <white>%time%</white> to <white>%target%</white>'s time. <dark_gray>(<gray><white>%ticks%</white><dark_gray>)"
-          online: "<ref:prefix> <gray>Added <white>%time%</white> to everyone online's time. <dark_gray>(<gray><white>%ticks%</white><dark_gray>)"
-          all: "<ref:prefix> <gray>Added <white>%time%</white> to all players' time. <dark_gray>(<gray><white>%ticks%</white><dark_gray>)"
-          by: "<ref:prefix> <gray><white>%player%</white> added <white>%time%</white> to your time. <dark_gray>(<gray><white>%ticks%</white><dark_gray>)"
+      add:
+        self: "<ref:prefix> <gray>Added <white>%time%</white> to your time. <dark_gray>(<gray><white>%ticks%</white><dark_gray>)"
+        other: "<ref:prefix> <gray>Added <white>%time%</white> to <white>%target%</white>'s time. <dark_gray>(<gray><white>%ticks%</white><dark_gray>)"
+        online: "<ref:prefix> <gray>Added <white>%time%</white> to everyone online's time. <dark_gray>(<gray><white>%ticks%</white><dark_gray>)"
+        all: "<ref:prefix> <gray>Added <white>%time%</white> to all players' time. <dark_gray>(<gray><white>%ticks%</white><dark_gray>)"
+        by: "<ref:prefix> <gray><white>%player%</white> added <white>%time%</white> to your time. <dark_gray>(<gray><white>%ticks%</white><dark_gray>)"
 
       reset:
         self: "<ref:prefix> <gray>Your time synced with the server."
@@ -915,7 +906,6 @@ utilities:
       clear: "Clear"
       rain: "Rain"
       thunder: "Thunder"
-      reset: "Reset"
 
   # --------------------------------------------------
   # UTILITIES - HEAL

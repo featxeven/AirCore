@@ -11,6 +11,7 @@ import com.ftxeven.aircore.util.Version;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import io.papermc.paper.event.player.PlayerCustomClickEvent;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import org.bukkit.GameMode;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -22,6 +23,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.PrepareAnvilEvent;
 import org.bukkit.event.player.*;
 
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -137,7 +139,25 @@ public final class PlayerListener implements Listener {
         modules.chat().handleCustomClick(event);
     }
 
-    @EventHandler(ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onGameModeSwitcher(PlayerGameModeChangeEvent event) {
+        if (event.getCause() != PlayerGameModeChangeEvent.Cause.GAMEMODE_SWITCHER) {
+            return;
+        }
+        event.setCancelled(true);
+        event.cancelMessage(null);
+
+        Player player = event.getPlayer();
+        GameMode gameMode = event.getNewGameMode();
+        Scheduler.runEntity(player, () -> {
+            if (services.players().changeGameMode(player, gameMode)) {
+                messenger.send(player, configs.lang().get("utilities.gamemode.self"),
+                        services.players().gameModePlaceholders(gameMode));
+            }
+        });
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onGameModeChange(PlayerGameModeChangeEvent event) {
         Player player = event.getPlayer();
         services.players().updateGameMode(player.getUniqueId(), event.getNewGameMode());

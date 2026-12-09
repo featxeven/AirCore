@@ -251,6 +251,19 @@ public final class PlayerService {
         }
     }
 
+    // Game mode
+
+    /** false if a plugin canceled the change */
+    public boolean changeGameMode(Player player, GameMode gameMode) {
+        player.setGameMode(gameMode);
+        return player.getGameMode() == gameMode;
+    }
+
+    public Map<String, String> gameModePlaceholders(GameMode gameMode) {
+        String key = "utilities.gamemode.values." + gameMode.name().toLowerCase(Locale.ROOT);
+        return Map.of("gamemode", configs.lang().get(key).getFirst());
+    }
+
     // World restrictions
 
     public boolean isFeatureRestricted(Player player, MainConfig.RestrictedFeature feature) {
