@@ -152,6 +152,7 @@ worth:
         - "crying_obsidian"
         - "sulfur"
         - "cinnabar"
+        - "calcite_pillar"
         # Colored
         - "*_wool"
         - "*_terracotta"
@@ -186,6 +187,10 @@ worth:
         - "bamboo_block"
         - "bamboo_mosaic"
         - "resin_block"
+        - # Ice
+        - "brittle_ice"
+        - "icicle"
+        - "ice_crystal"
       exclude:
         - "raw_*"
 
