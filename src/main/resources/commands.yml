@@ -274,7 +274,7 @@ commands:
       pay:
         enabled: true
         name: "pay"
-        aliases: [backend]
+        aliases: [transfer]
         usage: "/%label% <player> <amount>"
         tab-complete:
           1: [ONLINE_PLAYERS:20]

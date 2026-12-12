@@ -14,12 +14,16 @@ import com.ftxeven.aircore.service.item.HoldingKind;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.Map;
 import java.util.function.Supplier;
 
 public final class SellGui extends BaseHoldingGui {
 
     public static final String ROLE = "sell";
     public static final String CONFIRM_ROLE = "sell-confirm";
+
+    public static final String PLACEHOLDER_CAN_SELL = "can_sell";
+    public static final String PLACEHOLDER_CAN_SELL_ALL = "can_sell_all";
 
     private final ConfigManager configs;
     private final Supplier<EconomyModule> economy;
@@ -33,7 +37,7 @@ public final class SellGui extends BaseHoldingGui {
         this.titleInPlace = titleInPlace;
     }
 
-    // the sell menu itself
+    // the sell menu itself, whose title can show live values like %worth%
     public static SellGui menu(ConfigManager configs, ServiceManager services,
                                Supplier<EconomyModule> economy, PluginGuiManager guis) {
         return new SellGui(configs, services, economy, guis, true);
@@ -53,10 +57,14 @@ public final class SellGui extends BaseHoldingGui {
         ItemStack[] selected = held(holding(), viewer, kind());
         ItemStack[] all = combined(selected, ownedStorage(viewer));
 
-        GuiPlaceholders.formatSellAmount(session.placeholders(), economy.get().formatter(), "worth", "tax",
-                sell.previewBatch(viewer, selected, skipInvalid));
-        GuiPlaceholders.formatSellAmount(session.placeholders(), economy.get().formatter(), "worth_all", "tax_all",
-                sell.previewBatch(viewer, all, skipInvalid));
+        SellHandler.Verdict selectedVerdict = sell.previewBatch(viewer, selected, skipInvalid);
+        SellHandler.Verdict allVerdict = sell.previewBatch(viewer, all, skipInvalid);
+
+        Map<String, String> placeholders = session.placeholders();
+        GuiPlaceholders.formatSellAmount(placeholders, economy.get().formatter(), "worth", "tax", selectedVerdict);
+        GuiPlaceholders.formatSellAmount(placeholders, economy.get().formatter(), "worth_all", "tax_all", allVerdict);
+        placeholders.put(PLACEHOLDER_CAN_SELL, String.valueOf(GuiFlags.sellable(selectedVerdict)));
+        placeholders.put(PLACEHOLDER_CAN_SELL_ALL, String.valueOf(GuiFlags.sellable(allVerdict)));
 
         session.flagResolver(GuiFlags.forSell(viewer, sell, selected, all, skipInvalid));
     }

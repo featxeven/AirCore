@@ -410,6 +410,11 @@ public final class GuiFlags {
         return new SellContext(viewer, sell, selected, all, skipInvalidItems).resolver();
     }
 
+    // whether a previewed batch would actually sell
+    public static boolean sellable(SellHandler.Verdict verdict) {
+        return verdict instanceof SellHandler.Verdict.Sold;
+    }
+
     private static final class SellContext {
 
         private static final String SELL = "sell";
@@ -435,8 +440,8 @@ public final class GuiFlags {
 
         private @Nullable Boolean canFlag(String flag, @Nullable String arg) {
             return switch (flag) {
-                case SELL -> sell.previewBatch(viewer, selected, skipInvalidItems) instanceof SellHandler.Verdict.Sold;
-                case SELL_ALL -> sell.previewBatch(viewer, all, skipInvalidItems) instanceof SellHandler.Verdict.Sold;
+                case SELL -> sellable(sell.previewBatch(viewer, selected, skipInvalidItems));
+                case SELL_ALL -> sellable(sell.previewBatch(viewer, all, skipInvalidItems));
                 default -> null;
             };
         }

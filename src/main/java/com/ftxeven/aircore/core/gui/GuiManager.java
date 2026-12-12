@@ -252,12 +252,8 @@ public final class GuiManager {
         session.placeholders().put("gui", session.definition().id());
 
         renderer.prepare(viewer, session);
+        session.attachInventory(Bukkit.createInventory(null, Math.max(1, settings.rows()) * 9));
         sessions.put(viewer.getUniqueId(), session);
-
-        Component title = renderTitle(viewer, session);
-        session.title(title);
-        Inventory inventory = Bukkit.createInventory(null, Math.max(1, settings.rows()) * 9, title);
-        session.attachInventory(inventory);
 
         if (previous != null) {
             previous.deactivate();
@@ -267,8 +263,9 @@ public final class GuiManager {
         }
 
         renderer.draw(viewer, session);
+        Inventory window = createWindow(viewer, session);
         syncLiveContext(viewer, session);
-        viewer.openInventory(inventory);
+        viewer.openInventory(window);
         if (fireActions) {
             runActions(settings.openActions(), viewer, session, "<open-actions>");
         }
@@ -278,6 +275,16 @@ public final class GuiManager {
     private String previousGuiPlaceholder(GuiSession session) {
         GuiContext back = session.navBack();
         return back != null ? back.screen().guiId() : "null";
+    }
+
+    private Inventory createWindow(Player viewer, GuiSession session) {
+        Inventory contents = session.inventory();
+        Component title = renderTitle(viewer, session);
+        Inventory window = Bukkit.createInventory(null, contents.getSize(), title);
+        window.setContents(contents.getContents());
+        session.title(title);
+        session.attachInventory(window);
+        return window;
     }
 
     // The one place a session's title is rendered, so opening a GUI and updating its title in place can't drift apart

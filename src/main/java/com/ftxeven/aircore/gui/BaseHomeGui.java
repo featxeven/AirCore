@@ -41,6 +41,11 @@ public abstract class BaseHomeGui implements GuiRenderer.DynamicRenderer {
     public static final String ATTR_SORT_HOME = "sort-home";
     public static final String ATTR_SEARCH_QUERY = "home-search-query";
 
+    public static final String SLOT_AVAILABLE = "available";
+    public static final String SLOT_USED = "used";
+    public static final String SLOT_LOCKED = "locked";
+    public static final String SLOT_EMPTY = "empty";
+
     protected final ConfigManager configs;
     protected final ServiceManager services;
     protected final Supplier<HomesModule> homes;
@@ -242,7 +247,8 @@ public abstract class BaseHomeGui implements GuiRenderer.DynamicRenderer {
                     : null;
             Map<String, String> placeholders = entryPlaceholders(session, homePlaceholders(home));
             entries.add(new RenderEntry(overlayIcon(base, override), null, placeholders,
-                    GuiFlags.forHome(viewer, configs.filter(), owner, home, homes.get().homeResolver(owner)), home.name(), null));
+                    GuiFlags.forHome(viewer, configs.filter(), owner, home, homes.get().homeResolver(owner)),
+                    home.name(), SLOT_USED));
         }
         return entries;
     }
@@ -259,7 +265,8 @@ public abstract class BaseHomeGui implements GuiRenderer.DynamicRenderer {
             return;
         }
 
-        RenderEntry tile = new RenderEntry(available.template(), null, session.placeholders(), session.flagResolver());
+        RenderEntry tile = new RenderEntry(available.template(), null, session.placeholders(),
+                session.flagResolver(), null, SLOT_AVAILABLE);
         drawEntries(viewer, session, Collections.nCopies(remaining, tile), remainingSlots);
     }
 

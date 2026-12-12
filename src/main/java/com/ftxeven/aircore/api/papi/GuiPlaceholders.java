@@ -7,6 +7,7 @@ import com.ftxeven.aircore.gui.BaseHomeGui;
 import com.ftxeven.aircore.gui.BaseLeaderboardGui;
 import com.ftxeven.aircore.gui.PluginGuiManager;
 import com.ftxeven.aircore.gui.config.LayoutConfig;
+import com.ftxeven.aircore.gui.impl.SellGui;
 import com.ftxeven.aircore.gui.render.GuiCyclers;
 import com.ftxeven.aircore.model.Home;
 import com.ftxeven.aircore.service.PlayerService;
@@ -21,6 +22,8 @@ final class GuiPlaceholders {
 
     private static final String SEARCH_QUERY_SUFFIX = "-search-query";
     private static final String ID_SUFFIX = "_id";
+    private static final String SLOT_PREFIX = "slot_";
+
 
     private final PluginGuiManager guis;
     private final ConfigManager configs;
@@ -57,7 +60,9 @@ final class GuiPlaceholders {
             case "search" -> searchQuery(session);
             case "board" -> board(session);
             case "home" -> homeName(session);
-            default -> null;
+            case SellGui.PLACEHOLDER_CAN_SELL, SellGui.PLACEHOLDER_CAN_SELL_ALL ->
+                    session.placeholders().getOrDefault(key, String.valueOf(false));
+            default -> key.startsWith(SLOT_PREFIX) ? slot(session, key.substring(SLOT_PREFIX.length())) : null;
         };
     }
 
@@ -114,5 +119,27 @@ final class GuiPlaceholders {
             return "";
         }
         return idOnly ? selected : dimension.options(configs).getOrDefault(selected, selected);
+    }
+
+    // Slots
+
+    private @Nullable String slot(GuiSession session, String index) {
+        int slot;
+        try {
+            slot = Integer.parseInt(index);
+        } catch (NumberFormatException e) {
+            return null; // not a slot index
+        }
+
+        GuiSession.DynamicSlot drawn = session.dynamicSlot(slot);
+        if (drawn != null) {
+            return drawn.kind() != null ? drawn.kind() : "";
+        }
+
+        LayoutConfig layout = guis.layouts().layout(session.definition());
+        if (!layout.homeSlots().contains(slot)) {
+            return "";
+        }
+        return layout.availableSlots().enabled() ? BaseHomeGui.SLOT_LOCKED : BaseHomeGui.SLOT_EMPTY;
     }
 }
