@@ -1,6 +1,7 @@
 package com.ftxeven.aircore.core.command;
 
 import com.destroystokyo.paper.event.server.AsyncTabCompleteEvent;
+import com.ftxeven.aircore.core.command.tabcomplete.TabCompleteEngine;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -50,6 +51,8 @@ public final class AsyncTabCompleteListener implements Listener {
             List<String> completions = command.get().tabComplete(player, parsed.label(), parsed.args());
             event.setCompletions(completions != null ? completions : List.of());
             event.setHandled(true);
+        } catch (TabCompleteEngine.RegionThreadRequired e) {
+            // a source here reads world state
         } catch (Exception e) {
             plugin.getLogger().warning("Async tab-complete failed for '/" + parsed.label()
                     + "', falling back to the synchronous path: " + e.getMessage());

@@ -1,5 +1,6 @@
 package com.ftxeven.aircore.core.command;
 
+import com.ftxeven.aircore.core.command.tabcomplete.CommandArgs;
 import com.ftxeven.aircore.core.command.tabcomplete.TabPosition;
 
 import java.util.List;

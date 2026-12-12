@@ -1159,7 +1159,7 @@ utilities:
       profanity: "<ref:prefix> <red>Your lore line contains disallowed words."
 
   # --------------------------------------------------
-  # UTILITIES - ITEM LORE
+  # UTILITIES - CONDENSE
   # --------------------------------------------------
   condense:
     self: "<ref:prefix> <green>Condensed your items into blocks."

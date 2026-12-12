@@ -648,7 +648,6 @@ commands:
   utilities:
     enabled: true
     bundle:
-
       block:
         enabled: true
         name: "block"

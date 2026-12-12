@@ -64,9 +64,9 @@ public final class TabSources {
                     }
                     return blocks.get().blockedPlayerNames(viewer.getUniqueId(), param);
                 })
-                .register("COORDS_X", (context, param) -> coordinateSuggestions(context.sender(), Block::getX))
-                .register("COORDS_Y", (context, param) -> coordinateSuggestions(context.sender(), Block::getY))
-                .register("COORDS_Z", (context, param) -> coordinateSuggestions(context.sender(), Block::getZ));
+                .registerRegionBound("COORDS_X", (context, param) -> coordinateSuggestions(context.sender(), Block::getX))
+                .registerRegionBound("COORDS_Y", (context, param) -> coordinateSuggestions(context.sender(), Block::getY))
+                .registerRegionBound("COORDS_Z", (context, param) -> coordinateSuggestions(context.sender(), Block::getZ));
     }
 
     private static List<String> coordinateSuggestions(CommandSender sender, ToIntFunction<Block> axis) {

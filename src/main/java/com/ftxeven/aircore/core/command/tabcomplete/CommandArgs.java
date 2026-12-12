@@ -1,4 +1,4 @@
-package com.ftxeven.aircore.core.command;
+package com.ftxeven.aircore.core.command.tabcomplete;
 
 import com.ftxeven.aircore.util.Placeholders;
 import org.bukkit.command.CommandSender;

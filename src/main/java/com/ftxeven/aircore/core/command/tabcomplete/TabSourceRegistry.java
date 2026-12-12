@@ -9,19 +9,31 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class TabSourceRegistry {
 
     private final Map<String, TabSource> sources = new ConcurrentHashMap<>();
+    private final Set<String> regionBound = ConcurrentHashMap.newKeySet();
 
     public TabSourceRegistry register(String token, TabSource source) {
         sources.put(token.toUpperCase(Locale.ROOT), source);
         return this;
     }
 
+    // for sources that read world or entity state
+    public TabSourceRegistry registerRegionBound(String token, TabSource source) {
+        regionBound.add(token.toUpperCase(Locale.ROOT));
+        return register(token, source);
+    }
+
     public Optional<TabSource> find(String token) {
         return Optional.ofNullable(sources.get(token.toUpperCase(Locale.ROOT)));
+    }
+
+    public boolean isRegionBound(String token) {
+        return regionBound.contains(token.toUpperCase(Locale.ROOT));
     }
 
     public static TabSourceRegistry withBuiltins(DurationUnits durationUnits) {

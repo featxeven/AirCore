@@ -1,17 +1,24 @@
 package com.ftxeven.aircore.core.command.tabcomplete;
 
-import com.ftxeven.aircore.core.command.CommandArgs;
 import com.ftxeven.aircore.core.command.DynamicCommand;
 import com.ftxeven.aircore.core.command.tabcomplete.TabPosition.CopyPosition;
 import com.ftxeven.aircore.core.command.tabcomplete.TabPosition.EntriesPosition;
 import com.ftxeven.aircore.core.command.tabcomplete.TabPosition.TabEntry;
 import com.ftxeven.aircore.core.condition.ConditionEvaluator;
+import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Entity;
 
 import java.util.*;
 import java.util.stream.Collectors;
 
 public final class TabCompleteEngine {
+
+    public static final class RegionThreadRequired extends RuntimeException {
+        private RegionThreadRequired(String source) {
+            super("tab source '" + source + "' must be resolved on the sender's region thread", null, false, false);
+        }
+    }
 
     private final TabSourceRegistry sources;
     private final ConditionEvaluator conditions;
@@ -145,7 +152,16 @@ public final class TabCompleteEngine {
         int colon = token.indexOf(':');
         String name = colon >= 0 ? token.substring(0, colon) : token;
         String param = colon >= 0 ? token.substring(colon + 1) : null;
-        return sources.find(name).map(source -> source.resolve(context, param)).orElseGet(() -> List.of(token));
+
+        Optional<TabSource> source = sources.find(name);
+        if (source.isEmpty()) {
+            return List.of(token);
+        }
+        // region-bound sources read world state, so off their owner's thread the server has to resolve them instead
+        if (sources.isRegionBound(name) && context.sender() instanceof Entity entity && !Bukkit.isOwnedByCurrentRegion(entity)) {
+            throw new RegionThreadRequired(name);
+        }
+        return source.get().resolve(context, param);
     }
 
     private List<String> resolveComposite(String token, TabSource.Context context) {
