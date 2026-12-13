@@ -47,7 +47,7 @@ public abstract class DeferredNavigationAction implements ActionRegistry.Handler
         String sourceId = current.definition().id();
         boolean refining = sourceId.equals(destination.guiId());
         List<String> ancestorChain = refining ? current.originChain() : current.forwardChain(sourceId);
-        GuiContext backLink = refining ? current.navBack() : new GuiContext(currentScreen, current.originChain(), current.flagResolver(), current.navBack());
+        GuiContext backLink = refining ? current.navBack() : current.backLink();
 
         if (parsed.value() != null) {
             String answer = Placeholders.apply(context.viewer(), parsed.value(), context.placeholders());
