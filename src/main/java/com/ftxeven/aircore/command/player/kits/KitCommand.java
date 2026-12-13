@@ -214,6 +214,6 @@ public final class KitCommand extends BaseCommand {
     // Shared
 
     private void announceClaim(CommandSender sender, UUID targetUuid, boolean self, Kit kit) {
-        announce(sender, targetUuid, self, "kits.claim.self", "kits.claim.other", "kits.claim.by", KitClaimMessages.claimedPlaceholders(kit));
+        announce(sender, targetUuid, self, true, "kits.claim.self", "kits.claim.other", "kits.claim.by", KitClaimMessages.claimedPlaceholders(kit));
     }
 }

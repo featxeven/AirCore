@@ -67,8 +67,8 @@ public final class Feedback {
         messenger.send(recipient, template, withPlayer);
     }
 
-    /** self -> message to sender only; otherwise sender gets the "for" line and the target gets the "by" line */
-    public void announce(CommandSender sender, UUID targetUuid, boolean self,
+    /** self -> message to sender only; otherwise sender gets the "for" line, and the target gets the "by" line only if something changed */
+    public void announce(CommandSender sender, UUID targetUuid, boolean self, boolean changed,
                          String selfKey, String forKey, String byKey, Map<String, String> placeholders) {
         if (self) {
             messenger.send(sender, configs.lang().get(selfKey), placeholders);
@@ -77,7 +77,9 @@ public final class Feedback {
         Map<String, String> forPlaceholders = targetPlaceholders(targetUuid);
         forPlaceholders.putAll(placeholders);
         messenger.send(sender, configs.lang().get(forKey), forPlaceholders);
-        notifyTarget(sender, targetUuid, configs.lang().get(byKey), placeholders);
+        if (changed) {
+            notifyTarget(sender, targetUuid, configs.lang().get(byKey), placeholders);
+        }
     }
 
     public Map<String, String> targetPlaceholders(UUID targetUuid) {

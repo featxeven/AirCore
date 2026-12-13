@@ -44,7 +44,7 @@ public final class LiveActionRunner {
                 return;
             }
             onDone.run();
-            feedback.announce(sender, target.getUniqueId(), self, keys.self(), keys.other(), keys.by(), Map.of());
+            feedback.announce(sender, target.getUniqueId(), self, true, keys.self(), keys.other(), keys.by(), Map.of());
         });
     }
 

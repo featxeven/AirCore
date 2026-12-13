@@ -9,6 +9,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -102,27 +103,30 @@ public final class EconomyCommand extends BaseCommand {
     private void applySingle(CommandSender sender, UUID targetUuid, String action, OptionalDouble amount, String[] args) {
         Scheduler.continueOn(sender, economyModule.get().balances().prepareBypassFlags(targetUuid), (ignored, error) -> {
             BalanceLedger balances = economyModule.get().balances();
+            double before = balances.balance(targetUuid);
             switch (action) {
-                case GIVE -> respondToVerdict(sender, targetUuid, balances.deposit(targetUuid, amount.getAsDouble()), action, amount.getAsDouble(), args);
-                case TAKE -> respondToVerdict(sender, targetUuid, balances.withdraw(targetUuid, amount.getAsDouble()), action, amount.getAsDouble(), args);
-                case SET -> respondToVerdict(sender, targetUuid, balances.set(targetUuid, amount.getAsDouble()), action, amount.getAsDouble(), args);
+                case GIVE -> respondToVerdict(sender, targetUuid, balances.deposit(targetUuid, amount.getAsDouble()), before, action, amount.getAsDouble(), args);
+                case TAKE -> respondToVerdict(sender, targetUuid, balances.withdraw(targetUuid, amount.getAsDouble()), before, action, amount.getAsDouble(), args);
+                case SET -> respondToVerdict(sender, targetUuid, balances.set(targetUuid, amount.getAsDouble()), before, action, amount.getAsDouble(), args);
                 case RESET -> {
                     balances.reset(targetUuid);
                     completeCooldown(sender, args);
-                    announce(sender, targetUuid, isSelf(sender, targetUuid),
+                    announce(sender, targetUuid, isSelf(sender, targetUuid), balances.balance(targetUuid) != before,
                             "economy.reset.self", "economy.reset.other", "economy.reset.by", Map.of());
                 }
             }
         });
     }
 
-    private void respondToVerdict(CommandSender sender, UUID targetUuid, BalanceLedger.Verdict verdict, String action, double amount, String[] args) {
+    private void respondToVerdict(CommandSender sender, UUID targetUuid, BalanceLedger.Verdict verdict, double before,
+                                  String action, double amount, String[] args) {
         switch (verdict) {
             case BalanceLedger.Verdict.Success ignored -> {
                 completeCooldown(sender, args);
                 Map<String, String> placeholders = new LinkedHashMap<>();
                 economyModule.get().formatter().formatInto(placeholders, "amount", amount);
-                announce(sender, targetUuid, isSelf(sender, targetUuid),
+                boolean changed = economyModule.get().balances().balance(targetUuid) != before;
+                announce(sender, targetUuid, isSelf(sender, targetUuid), changed,
                         "economy." + action + ".self",
                         "economy." + action + ".other",
                         "economy." + action + ".by",
@@ -167,23 +171,19 @@ public final class EconomyCommand extends BaseCommand {
     }
 
     private void applyBulk(CommandSender sender, BalanceLedger balances, UUID uuid, String action, OptionalDouble amount) {
+        double before = balances.balance(uuid);
         switch (action) {
-            case GIVE -> notifyIfAffected(sender, uuid, action, amount.getAsDouble(), balances.deposit(uuid, amount.getAsDouble()));
-            case TAKE -> notifyIfAffected(sender, uuid, action, amount.getAsDouble(), balances.withdraw(uuid, amount.getAsDouble()));
-            case SET -> notifyIfAffected(sender, uuid, action, amount.getAsDouble(), balances.set(uuid, amount.getAsDouble()));
-            case RESET -> {
-                balances.reset(uuid);
-                notifyTarget(sender, uuid, configs().lang().get("economy.reset.by"), Map.of());
-            }
+            case GIVE -> balances.deposit(uuid, amount.getAsDouble());
+            case TAKE -> balances.withdraw(uuid, amount.getAsDouble());
+            case SET -> balances.set(uuid, amount.getAsDouble());
+            case RESET -> balances.reset(uuid);
+            default -> { }
         }
-    }
-
-    private void notifyIfAffected(CommandSender sender, UUID uuid, String action, double amount, BalanceLedger.Verdict verdict) {
-        if (!(verdict instanceof BalanceLedger.Verdict.Success)) {
+        if (balances.balance(uuid) == before) {
             return;
         }
         Map<String, String> placeholders = new LinkedHashMap<>();
-        economyModule.get().formatter().formatInto(placeholders, "amount", amount);
+        amount.ifPresent(value -> economyModule.get().formatter().formatInto(placeholders, "amount", value));
         notifyTarget(sender, uuid, configs().lang().get("economy." + action + ".by"), placeholders);
     }
 
@@ -198,6 +198,11 @@ public final class EconomyCommand extends BaseCommand {
                 sendBoundsError(sender, bounds);
                 return;
             }
+        }
+
+        Map<UUID, Double> before = new HashMap<>();
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            before.put(online.getUniqueId(), balances.balance(online.getUniqueId()));
         }
 
         Scheduler.runAsync(() -> {
@@ -217,21 +222,23 @@ public final class EconomyCommand extends BaseCommand {
             Scheduler.runGlobal(() -> {
                 completeCooldown(sender, args);
                 announceBulkResult(sender, action, "all", amount);
-                notifyOnlineOfBulkChange(sender, action, amount);
+                notifyOnlineOfBulkChange(sender, action, amount, before);
             });
         });
     }
 
-    private void notifyOnlineOfBulkChange(CommandSender sender, String action, OptionalDouble amount) {
-        String langKey = action.equals(RESET) ? "economy.reset.by" : "economy." + action + ".by";
+    private void notifyOnlineOfBulkChange(CommandSender sender, String action, OptionalDouble amount, Map<UUID, Double> before) {
+        BalanceLedger balances = economyModule.get().balances();
         Map<String, String> placeholders = new LinkedHashMap<>();
         amount.ifPresent(value -> economyModule.get().formatter().formatInto(placeholders, "amount", value));
         UUID senderUuid = sender instanceof Player player ? player.getUniqueId() : null;
         for (Player online : Bukkit.getOnlinePlayers()) {
-            if (online.getUniqueId().equals(senderUuid)) {
+            UUID uuid = online.getUniqueId();
+            Double previous = before.get(uuid);
+            if (uuid.equals(senderUuid) || previous == null || previous.doubleValue() == balances.balance(uuid)) {
                 continue;
             }
-            notifyTarget(sender, online.getUniqueId(), configs().lang().get(langKey), placeholders);
+            notifyTarget(sender, uuid, configs().lang().get("economy." + action + ".by"), placeholders);
         }
     }
 

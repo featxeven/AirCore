@@ -39,7 +39,7 @@ public final class FlyCommand extends BaseCommand {
 
     @Override
     public String usage(CommandSender sender) {
-        return ForcedState.usage(sender, CommandDispatch.usage(config(), sender.hasPermission(ACCESS.others())));
+        return CommandDispatch.usage(config(), sender.hasPermission(ACCESS.others()));
     }
 
     @Override
@@ -65,6 +65,7 @@ public final class FlyCommand extends BaseCommand {
 
     private void apply(CommandSender sender, Scope.Single target, ForcedState forced, String[] args) {
         boolean enabled = forced.resolve(target.profile().flight().allowed());
+        boolean changed = enabled != target.profile().flight().allowed();
         runOnOwner(target, online -> {
             if (enabled && online.isPresent()
                     && blockedByWorldRestriction(sender, online.get(), target.self(), MainConfig.RestrictedFeature.FLY)) {
@@ -78,7 +79,7 @@ public final class FlyCommand extends BaseCommand {
             completeCooldown(sender, args);
 
             String suffix = enabled ? "enabled" : "disabled";
-            announce(sender, target.uuid(), target.self(),
+            announce(sender, target.uuid(), target.self(), changed,
                     "utilities.fly." + suffix, "utilities.fly." + suffix + "-for", "utilities.fly." + suffix + "-by", Map.of());
         });
     }

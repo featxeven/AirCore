@@ -39,7 +39,7 @@ public final class ToggleCommand extends BaseCommand {
 
     @Override
     public String usage(CommandSender sender) {
-        return ForcedState.usage(sender, CommandDispatch.usage(config(), sender.hasPermission(toggle.othersPermission())));
+        return CommandDispatch.usage(config(), sender.hasPermission(toggle.othersPermission()));
     }
 
     @Override
@@ -65,12 +65,13 @@ public final class ToggleCommand extends BaseCommand {
 
     private void apply(CommandSender sender, Scope.Single target, ForcedState forced, String[] args) {
         PlayerProfile.Toggles current = target.profile().toggles();
-        PlayerProfile.Toggles updated = toggle.with(current, forced.resolve(toggle.get(current)));
-        services().players().updateToggles(target.uuid(), updated);
+        boolean wasEnabled = toggle.get(current);
+        boolean enabled = forced.resolve(wasEnabled);
+        services().players().updateToggles(target.uuid(), toggle.with(current, enabled));
         completeCooldown(sender, args);
 
-        String suffix = toggle.get(updated) ? "enabled" : "disabled";
-        announce(sender, target.uuid(), target.self(),
+        String suffix = enabled ? "enabled" : "disabled";
+        announce(sender, target.uuid(), target.self(), enabled != wasEnabled,
                 toggle.langBase() + "." + suffix, toggle.langBase() + "." + suffix + "-for", toggle.langBase() + "." + suffix + "-by",
                 Map.of());
     }

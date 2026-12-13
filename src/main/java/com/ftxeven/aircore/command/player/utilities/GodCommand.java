@@ -38,7 +38,7 @@ public final class GodCommand extends BaseCommand {
 
     @Override
     public String usage(CommandSender sender) {
-        return ForcedState.usage(sender, CommandDispatch.usage(config(), sender.hasPermission(ACCESS.others())));
+        return CommandDispatch.usage(config(), sender.hasPermission(ACCESS.others()));
     }
 
     @Override
@@ -64,6 +64,7 @@ public final class GodCommand extends BaseCommand {
 
     private void apply(CommandSender sender, Scope.Single target, ForcedState forced, String[] args) {
         boolean enabled = forced.resolve(target.profile().godMode());
+        boolean changed = enabled != target.profile().godMode();
         runOnOwner(target, online -> {
             if (enabled && online.isPresent()
                     && blockedByWorldRestriction(sender, online.get(), target.self(), MainConfig.RestrictedFeature.GOD)) {
@@ -74,7 +75,7 @@ public final class GodCommand extends BaseCommand {
             completeCooldown(sender, args);
 
             String suffix = enabled ? "enabled" : "disabled";
-            announce(sender, target.uuid(), target.self(),
+            announce(sender, target.uuid(), target.self(), changed,
                     "utilities.god." + suffix, "utilities.god." + suffix + "-for", "utilities.god." + suffix + "-by", Map.of());
         });
     }

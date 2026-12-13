@@ -95,7 +95,7 @@ public final class SpeedCommand extends BaseCommand {
             online.ifPresent(p -> applyLiveSpeed(p, type, walkValue, flyValue));
             persistSpeed(target.uuid(), type, walkValue, flyValue);
             completeCooldown(sender, args);
-            announce(sender, target.uuid(), target.self(),
+            announce(sender, target.uuid(), target.self(), true,
                     "utilities.speed.self", "utilities.speed.other", "utilities.speed.by", speedPlaceholders(level, type));
         });
     }

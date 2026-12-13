@@ -68,10 +68,6 @@ public abstract class BaseCommand implements CommandHandler {
             return available(sender) ? 1 : 0;
         }
 
-        public static String usage(CommandSender sender, String usage) {
-            return available(sender) ? usage + " [" + String.join("|", WORDS) + "]" : usage;
-        }
-
         /** what the sender asked for at {@code index}; empty when the console typed something that isn't enable/disable */
         public static Optional<ForcedState> parse(CommandSender sender, String[] args, int index) {
             if (!available(sender) || args.length <= index) {
@@ -176,9 +172,9 @@ public abstract class BaseCommand implements CommandHandler {
 
     // Target feedback
 
-    protected final void announce(CommandSender sender, UUID targetUuid, boolean self,
+    protected final void announce(CommandSender sender, UUID targetUuid, boolean self, boolean changed,
                                   String selfKey, String forKey, String byKey, Map<String, String> placeholders) {
-        feedback().announce(sender, targetUuid, self, selfKey, forKey, byKey, placeholders);
+        feedback().announce(sender, targetUuid, self, changed, selfKey, forKey, byKey, placeholders);
     }
 
     protected final void notifyTarget(CommandSender sender, UUID targetUuid, List<String> template, Map<String, String> placeholders) {

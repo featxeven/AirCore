@@ -87,16 +87,20 @@ public final class PlayertimeCommand extends BaseCommand {
     private void handleReset(CommandSender sender, Scope scope, String[] args) {
         runScope(sender, scope, () -> completeCooldown(sender, args),
                 single -> runOnOwner(single, online -> {
+                    boolean changed = single.profile().playerTime() != null;
                     services().players().updatePlayerTime(single.uuid(), null);
                     online.ifPresent(Player::resetPlayerTime);
                     completeCooldown(sender, args);
-                    announce(sender, single.uuid(), single.self(),
+                    announce(sender, single.uuid(), single.self(), changed,
                             "utilities.time.player.reset.self", "utilities.time.player.reset.other", "utilities.time.player.reset.by", Map.of());
                 }),
                 player -> {
+                    boolean changed = storedTime(player.getUniqueId()) != null;
                     services().players().updatePlayerTime(player.getUniqueId(), null);
                     player.resetPlayerTime();
-                    notifyTarget(sender, player.getUniqueId(), configs().lang().get("utilities.time.player.reset.by"), Map.of());
+                    if (changed) {
+                        notifyTarget(sender, player.getUniqueId(), configs().lang().get("utilities.time.player.reset.by"), Map.of());
+                    }
                 },
                 uuid -> services().players().updatePlayerTime(uuid, null),
                 new Scopes.BulkSummary("utilities.time.player.reset.online", "utilities.time.player.reset.all", Map.of()));
@@ -118,23 +122,25 @@ public final class PlayertimeCommand extends BaseCommand {
 
     private void applySetOrAddOne(CommandSender sender, Scope.Single target, boolean isAdd, long displayTicks, long ticks, String[] args) {
         runOnOwner(target, online -> {
+            Integer previous = target.profile().playerTime();
+            int updated;
             if (online.isPresent()) {
                 Player player = online.get();
                 if (blockedByWorldRestriction(sender, player, target.self(), MainConfig.RestrictedFeature.CUSTOM_TIME)) {
                     return;
                 }
-                long updated = newTime(isAdd, player.getPlayerTime(), ticks);
+                updated = (int) newTime(isAdd, player.getPlayerTime(), ticks);
                 player.setPlayerTime(updated, false);
-                services().players().updatePlayerTime(target.uuid(), (int) updated);
             } else {
                 long base = isAdd ? offlineTime(target.profile()) : 0L;
-                services().players().updatePlayerTime(target.uuid(), (int) newTime(isAdd, base, ticks));
+                updated = (int) newTime(isAdd, base, ticks);
             }
+            services().players().updatePlayerTime(target.uuid(), updated);
             completeCooldown(sender, args);
-            announce(sender, target.uuid(), target.self(),
-                    "utilities.time.player." + (isAdd ? "add" : "set") + ".self",
-                    "utilities.time.player." + (isAdd ? "add" : "set") + ".other",
-                    "utilities.time.player." + (isAdd ? "add" : "set") + ".by",
+
+            String keyBase = "utilities.time.player." + (isAdd ? "add" : "set");
+            announce(sender, target.uuid(), target.self(), previous == null || previous != updated,
+                    keyBase + ".self", keyBase + ".other", keyBase + ".by",
                     timePlaceholders(isAdd, displayTicks));
         });
     }
@@ -143,11 +149,14 @@ public final class PlayertimeCommand extends BaseCommand {
         if (isWorldRestrictedFor(sender, player, MainConfig.RestrictedFeature.CUSTOM_TIME)) {
             return;
         }
-        long updated = newTime(isAdd, player.getPlayerTime(), ticks);
+        Integer previous = storedTime(player.getUniqueId());
+        int updated = (int) newTime(isAdd, player.getPlayerTime(), ticks);
         player.setPlayerTime(updated, false);
-        services().players().updatePlayerTime(player.getUniqueId(), (int) updated);
-        notifyTarget(sender, player.getUniqueId(), configs().lang().get("utilities.time.player." + (isAdd ? "add" : "set") + ".by"),
-                timePlaceholders(isAdd, displayTicks));
+        services().players().updatePlayerTime(player.getUniqueId(), updated);
+        if (previous == null || previous != updated) {
+            notifyTarget(sender, player.getUniqueId(), configs().lang().get("utilities.time.player." + (isAdd ? "add" : "set") + ".by"),
+                    timePlaceholders(isAdd, displayTicks));
+        }
     }
 
     private Map<String, String> timePlaceholders(boolean isAdd, long ticks) {
@@ -168,6 +177,10 @@ public final class PlayertimeCommand extends BaseCommand {
 
     private long offlineTime(UUID uuid) {
         return services().players().find(uuid).map(PlayerProfile::playerTime).map(Integer::longValue).orElse(0L);
+    }
+
+    private Integer storedTime(UUID uuid) {
+        return services().players().peek(uuid).map(PlayerProfile::playerTime).orElse(null);
     }
 
     private String timeFilter() {

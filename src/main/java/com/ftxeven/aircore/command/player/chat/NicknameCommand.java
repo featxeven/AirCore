@@ -83,7 +83,7 @@ public final class NicknameCommand extends BaseCommand {
                 case NicknameHandler.Verdict.Unchanged(String currentNickname) -> sendUnchanged(sender, targetUuid, currentNickname);
                 case NicknameHandler.Verdict.Allow(String nickname) -> {
                     completeCooldown(sender, args);
-                    announce(sender, targetUuid, isSelf(sender, targetUuid),
+                    announce(sender, targetUuid, isSelf(sender, targetUuid), true,
                             "chat.nickname.set.self", "chat.nickname.set.other", "chat.nickname.set.by",
                             Map.of("nick", nickname));
                 }
@@ -104,7 +104,7 @@ public final class NicknameCommand extends BaseCommand {
             }
 
             completeCooldown(sender, args);
-            announce(sender, targetUuid, isSelf(sender, targetUuid),
+            announce(sender, targetUuid, isSelf(sender, targetUuid), true,
                     "chat.nickname.reset.self", "chat.nickname.reset.other", "chat.nickname.reset.by",
                     Map.of());
         });

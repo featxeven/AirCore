@@ -68,10 +68,11 @@ public final class PlayerweatherCommand extends BaseCommand {
                     && blockedByWorldRestriction(sender, online.get(), target.self(), MainConfig.RestrictedFeature.CUSTOM_WEATHER)) {
                 return;
             }
+            boolean changed = target.profile().playerWeather() != weather;
             services().players().updatePlayerWeather(target.uuid(), weather);
             online.ifPresent(p -> applyToPlayer(p, weather));
             completeCooldown(sender, args);
-            announceResult(sender, target.uuid(), target.self(), action, weather);
+            announceResult(sender, target.uuid(), target.self(), changed, action, weather);
         });
     }
 
@@ -79,9 +80,14 @@ public final class PlayerweatherCommand extends BaseCommand {
         if (weather != null && isWorldRestrictedFor(sender, player, MainConfig.RestrictedFeature.CUSTOM_WEATHER)) {
             return;
         }
+        PlayerProfile.PersonalWeather previous = services().players().peek(player.getUniqueId())
+                .map(PlayerProfile::playerWeather)
+                .orElse(null);
         services().players().updatePlayerWeather(player.getUniqueId(), weather);
         applyToPlayer(player, weather);
-        notifyResult(sender, player.getUniqueId(), action);
+        if (previous != weather) {
+            notifyResult(sender, player.getUniqueId(), action);
+        }
     }
 
     private void applyToPlayer(Player player, PlayerProfile.PersonalWeather weather) {
@@ -105,15 +111,12 @@ public final class PlayerweatherCommand extends BaseCommand {
                 reset ? Map.of() : Map.of("weather", weatherLabel(action)));
     }
 
-    private void announceResult(CommandSender sender, UUID targetUuid, boolean self, String action, PlayerProfile.PersonalWeather weather) {
-        if (weather == null) {
-            announce(sender, targetUuid, self,
-                    "utilities.weather.player.reset.self", "utilities.weather.player.reset.other", "utilities.weather.player.reset.by", Map.of());
-            return;
-        }
-        announce(sender, targetUuid, self,
-                "utilities.weather.player.set.self", "utilities.weather.player.set.other", "utilities.weather.player.set.by",
-                Map.of("weather", weatherLabel(action)));
+    private void announceResult(CommandSender sender, UUID targetUuid, boolean self, boolean changed,
+                                String action, PlayerProfile.PersonalWeather weather) {
+        String keyBase = "utilities.weather.player." + (weather == null ? "reset" : "set");
+        announce(sender, targetUuid, self, changed,
+                keyBase + ".self", keyBase + ".other", keyBase + ".by",
+                weather == null ? Map.of() : Map.of("weather", weatherLabel(action)));
     }
 
     private PlayerProfile.PersonalWeather toPersonalWeather(String action) {

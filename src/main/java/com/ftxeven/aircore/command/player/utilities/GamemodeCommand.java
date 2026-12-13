@@ -77,7 +77,7 @@ public final class GamemodeCommand extends BaseCommand {
                 return; // canceled by another plugin
             }
             completeCooldown(sender, args);
-            announce(sender, target.uuid(), target.self(),
+            announce(sender, target.uuid(), target.self(), true,
                     "utilities.gamemode.self", "utilities.gamemode.other", "utilities.gamemode.by", gamemodePlaceholders(gameMode));
         });
     }
