@@ -43,6 +43,7 @@ public abstract class BaseHomeGui implements GuiRenderer.DynamicRenderer {
 
     public static final String SLOT_AVAILABLE = "available";
     public static final String SLOT_USED = "used";
+    public static final String SLOT_FAVORITE = "favorite";
     public static final String SLOT_LOCKED = "locked";
     public static final String SLOT_EMPTY = "empty";
 
@@ -248,7 +249,7 @@ public abstract class BaseHomeGui implements GuiRenderer.DynamicRenderer {
             Map<String, String> placeholders = entryPlaceholders(session, homePlaceholders(home));
             entries.add(new RenderEntry(overlayIcon(base, override), null, placeholders,
                     GuiFlags.forHome(viewer, configs.filter(), owner, home, homes.get().homeResolver(owner)),
-                    home.name(), SLOT_USED));
+                    home.name(), home.favorite() ? SLOT_FAVORITE : SLOT_USED));
         }
         return entries;
     }
