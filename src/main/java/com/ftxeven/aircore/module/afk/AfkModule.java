@@ -3,7 +3,11 @@ package com.ftxeven.aircore.module.afk;
 import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.config.MainConfig;
 import com.ftxeven.aircore.core.command.DynamicCommand;
+import com.ftxeven.aircore.model.Position;
 import com.ftxeven.aircore.module.NameValidator;
+import com.ftxeven.aircore.module.Activity;
+import com.ftxeven.aircore.module.Activity.Trigger;
+import com.ftxeven.aircore.module.Positions;
 import com.ftxeven.aircore.module.chat.filter.ProfanityFilter;
 import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.service.PlayerService;
@@ -14,10 +18,8 @@ import com.ftxeven.aircore.util.MiniText;
 import com.ftxeven.aircore.util.Scheduler;
 import com.ftxeven.aircore.util.TimeFormatter;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
-import org.bukkit.Location;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.event.block.Action;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
@@ -50,34 +52,6 @@ public final class AfkModule {
         record Disallowed() implements ReasonVerdict {}
     }
 
-    // Where a player last counted as active
-    private record Pose(UUID world, double x, double y, double z, float yaw, float pitch) {
-
-        static Pose of(Location location) {
-            return new Pose(location.getWorld().getUID(), location.getX(), location.getY(), location.getZ(),
-                    location.getYaw(), location.getPitch());
-        }
-
-        boolean movedPast(Pose other, double threshold) {
-            if (!world.equals(other.world)) {
-                return true;
-            }
-            double dx = x - other.x;
-            double dy = y - other.y;
-            double dz = z - other.z;
-            return dx * dx + dy * dy + dz * dz >= threshold * threshold;
-        }
-
-        boolean lookedPast(Pose other, double thresholdDegrees) {
-            return Math.max(angleDelta(yaw, other.yaw), Math.abs(pitch - other.pitch)) >= thresholdDegrees;
-        }
-
-        private static float angleDelta(float a, float b) {
-            float diff = Math.abs(a - b) % 360f;
-            return diff > 180f ? 360f - diff : diff;
-        }
-    }
-
     private final ConfigManager configs;
     private final Messenger messenger;
     private final PlayerService players;
@@ -86,7 +60,7 @@ public final class AfkModule {
 
     private final Map<UUID, AfkSession> sessions = new ConcurrentHashMap<>();
     private final Map<UUID, Long> lastActivityMillis = new ConcurrentHashMap<>();
-    private final Map<UUID, Pose> anchors = new ConcurrentHashMap<>();
+    private final Map<UUID, Position> anchors = new ConcurrentHashMap<>(); // where a player last counted as active
     private final Map<UUID, ScheduledTask> idleChecks = new ConcurrentHashMap<>();
     private final Map<UUID, Cooldowns<UUID>> notified = new ConcurrentHashMap<>(); // initiator -> (target -> last notice)
 
@@ -184,18 +158,14 @@ public final class AfkModule {
     // Activity triggers
 
     public void handleMove(PlayerMoveEvent event) {
-        AfkConfig.Activity activity = configs.afk().activity();
-        if (!activity.move() && !activity.look()) {
+        Activity.Rules rules = configs.afk().activity();
+        if (!rules.tracksMovement()) {
             return;
         }
 
         Player player = event.getPlayer();
-        Pose current = Pose.of(event.getTo());
-        Pose anchor = anchors.computeIfAbsent(player.getUniqueId(), ignored -> Pose.of(event.getFrom()));
-
-        boolean moved = activity.move() && anchor.movedPast(current, activity.moveThreshold());
-        boolean looked = activity.look() && anchor.lookedPast(current, activity.lookThreshold());
-        if (moved || looked) {
+        Position anchor = anchors.computeIfAbsent(player.getUniqueId(), ignored -> Positions.of(event.getFrom()));
+        if (rules.movement(anchor, Positions.of(event.getTo())) != null) {
             onActivity(player);
         }
     }
@@ -206,32 +176,31 @@ public final class AfkModule {
     }
 
     public void handleInteract(PlayerInteractEvent event) {
-        if (event.getAction() == Action.PHYSICAL || !configs.afk().activity().interact()) {
-            return; // stepping on a pressure plate is movement, not interaction
+        if (configs.afk().activity().has(Trigger.INTERACT) && Activity.isInteraction(event)) {
+            onActivity(event.getPlayer());
         }
-        onActivity(event.getPlayer());
     }
 
     public void handleInteractEntity(PlayerInteractEntityEvent event) {
-        if (configs.afk().activity().interact()) {
+        if (configs.afk().activity().has(Trigger.INTERACT)) {
             onActivity(event.getPlayer());
         }
     }
 
     public void handleInventoryClick(InventoryClickEvent event) {
-        if (configs.afk().activity().inventory() && event.getWhoClicked() instanceof Player player) {
+        if (configs.afk().activity().has(Trigger.INVENTORY) && event.getWhoClicked() instanceof Player player) {
             onActivity(player);
         }
     }
 
     public void handleChatActivity(Player player) {
-        if (configs.afk().activity().chat()) {
+        if (configs.afk().activity().has(Trigger.CHAT)) {
             onActivity(player);
         }
     }
 
     public void handleCommandPreprocess(PlayerCommandPreprocessEvent event) {
-        if (configs.afk().activity().command() && !isAfkCommand(event.getMessage())) {
+        if (configs.afk().activity().has(Trigger.COMMAND) && !isAfkCommand(event.getMessage())) {
             onActivity(event.getPlayer()); // /afk itself never counts
         }
     }

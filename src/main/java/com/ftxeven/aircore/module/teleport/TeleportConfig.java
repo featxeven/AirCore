@@ -2,6 +2,7 @@ package com.ftxeven.aircore.module.teleport;
 
 import com.ftxeven.aircore.config.BaseConfig;
 import com.ftxeven.aircore.model.TeleportType;
+import com.ftxeven.aircore.module.Activity;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -63,14 +64,9 @@ public final class TeleportConfig extends BaseConfig {
         return new Countdown(
                 getInt(sec, "duration", 5),
                 getBoolean(sec, "repeat-message", true),
-                readCancelOn(sec.getConfigurationSection("cancel-on")),
+                Activity.Rules.cancelOn(sec.getConfigurationSection("cancel-on")),
                 readOverrides(sec.getList("overrides"))
         );
-    }
-
-    private CancelOn readCancelOn(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-        return new CancelOn(getBoolean(sec, "move", true), getDouble(sec, "move-threshold", 0.15), getBoolean(sec, "damage", true), getBoolean(sec, "command", false), getBoolean(sec, "interact", false));
     }
 
     private List<CountdownOverride> readOverrides(List<?> raw) {
@@ -172,8 +168,6 @@ public final class TeleportConfig extends BaseConfig {
         }
     }
 
-    public record CancelOn(boolean move, double moveThreshold, boolean damage, boolean command, boolean interact) {}
-
     public record CountdownOverride(List<String> worlds, List<String> types, int duration) {
 
         public boolean matches(String world, TeleportType type) {
@@ -183,7 +177,7 @@ public final class TeleportConfig extends BaseConfig {
         }
     }
 
-    public record Countdown(int duration, boolean repeatMessage, CancelOn cancelOn, List<CountdownOverride> overrides) {
+    public record Countdown(int duration, boolean repeatMessage, Activity.Rules cancelOn, List<CountdownOverride> overrides) {
 
         public int resolveDuration(String world, TeleportType type) {
             for (CountdownOverride override : overrides) {

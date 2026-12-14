@@ -1,6 +1,7 @@
 package com.ftxeven.aircore.module.afk;
 
 import com.ftxeven.aircore.config.BaseConfig;
+import com.ftxeven.aircore.module.Activity;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -18,7 +19,7 @@ import java.util.regex.Pattern;
 public final class AfkConfig extends BaseConfig {
 
     private volatile General general;
-    private volatile Activity activity;
+    private volatile Activity.Rules activity;
     private volatile Reason reason;
     private volatile Notice notice;
     private volatile List<Action> actionsAfter;
@@ -30,14 +31,14 @@ public final class AfkConfig extends BaseConfig {
     @Override
     protected void read(ConfigurationSection yaml) {
         general = readGeneral(yaml.getConfigurationSection("general"));
-        activity = readActivity(yaml.getConfigurationSection("activity"));
+        activity = Activity.Rules.activity(yaml.getConfigurationSection("activity"));
         reason = readReason(yaml.getConfigurationSection("reason"));
         notice = readNotice(yaml.getConfigurationSection("notify"));
         actionsAfter = readActionsAfter(yaml);
     }
 
     public General general() { return general; }
-    public Activity activity() { return activity; }
+    public Activity.Rules activity() { return activity; }
     public Reason reason() { return reason; }
     public Notice notice() { return notice; }
     public List<Action> actionsAfter() { return actionsAfter; }
@@ -49,20 +50,6 @@ public final class AfkConfig extends BaseConfig {
         return new General(
                 getBoolean(sec, "broadcast", true),
                 getInt(sec, "idle-timeout", -1)
-        );
-    }
-
-    private Activity readActivity(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-        return new Activity(
-                getBoolean(sec, "move", true),
-                getDouble(sec, "move-threshold", 0.15),
-                getBoolean(sec, "look", true),
-                getDouble(sec, "look-threshold", 10),
-                getBoolean(sec, "interact", true),
-                getBoolean(sec, "inventory", true),
-                getBoolean(sec, "chat", true),
-                getBoolean(sec, "command", true)
         );
     }
 
@@ -192,9 +179,6 @@ public final class AfkConfig extends BaseConfig {
             return idleTimeout > 0;
         }
     }
-
-    public record Activity(boolean move, double moveThreshold, boolean look, double lookThreshold,
-                           boolean interact, boolean inventory, boolean chat, boolean command) {}
 
     public record Reason(boolean enabled, int maxLength, List<Pattern> blacklist, boolean extendProfanityWords) {}
 

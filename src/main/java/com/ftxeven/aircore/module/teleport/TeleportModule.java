@@ -8,11 +8,11 @@ import com.ftxeven.aircore.model.NamedLocation;
 import com.ftxeven.aircore.model.Position;
 import com.ftxeven.aircore.model.TeleportType;
 import com.ftxeven.aircore.module.GroupResolver;
+import com.ftxeven.aircore.module.Activity;
 import com.ftxeven.aircore.module.StoredLocations;
 import com.ftxeven.aircore.module.afk.AfkConfig;
 import com.ftxeven.aircore.module.afk.AfkModule;
 import com.ftxeven.aircore.module.teleport.back.BackLocationTracker;
-import com.ftxeven.aircore.module.teleport.countdown.CountdownGate;
 import com.ftxeven.aircore.module.teleport.request.TeleportRequestHandler;
 import com.ftxeven.aircore.permission.PermissionTiers;
 import com.ftxeven.aircore.permission.Permissions;
@@ -25,9 +25,6 @@ import org.bukkit.Location;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.entity.EntityDamageEvent;
-import org.bukkit.event.player.PlayerCommandPreprocessEvent;
-import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.permissions.Permissible;
 
@@ -39,7 +36,7 @@ public final class TeleportModule {
 
     public interface TeleportSession {
         default void onTick(int secondsRemaining) { }
-        default void onCancel(CountdownGate.CancelReason reason) { }
+        default void onCancel(Activity.CancelReason reason) { }
         void onComplete(TeleportExecutor.Outcome outcome);
     }
 
@@ -58,7 +55,7 @@ public final class TeleportModule {
 
     private final BackLocationTracker back;
     private final TeleportExecutor executor;
-    private final CountdownGate countdown;
+    private final Activity.Countdowns countdown;
     private final TeleportRequestHandler requests;
 
     public TeleportModule(ConfigManager configs, LocationCache locations, ServiceManager services,
@@ -72,12 +69,12 @@ public final class TeleportModule {
 
         this.back = new BackLocationTracker(configs::teleport);
         this.executor = new TeleportExecutor(configs::teleport, back);
-        this.countdown = new CountdownGate(configs::teleport);
+        this.countdown = new Activity.Countdowns();
         this.requests = new TeleportRequestHandler(configs::teleport);
         this.requests.onExpire(this::handleRequestExpired);
     }
 
-    public CountdownGate countdown() { return countdown; }
+    public Activity.Countdowns countdown() { return countdown; }
     public BackLocationTracker back() { return back; }
     public TeleportRequestHandler requests() { return requests; }
 
@@ -92,14 +89,14 @@ public final class TeleportModule {
                 return;
             }
 
-            countdown.start(player, initiator, type, new CountdownGate.Session() {
+            startCountdown(player, initiator, type, new Activity.Session() {
                 @Override
                 public void onTick(int secondsRemaining) {
                     session.onTick(secondsRemaining);
                 }
 
                 @Override
-                public void onCancel(CountdownGate.CancelReason reason) {
+                public void onCancel(Activity.CancelReason reason) {
                     session.onCancel(reason);
                 }
 
@@ -125,6 +122,18 @@ public final class TeleportModule {
                     });
                 }
             });
+        });
+    }
+
+    private void startCountdown(Player player, CommandSender initiator, TeleportType type, Activity.Session session) {
+        Scheduler.runEntity(player, () -> {
+            TeleportConfig config = configs.teleport();
+            TeleportConfig.Countdown settings = config.countdown();
+            boolean skip = config.general().isRestrictionExempt(type)
+                    || player.hasPermission(Permissions.Bypass.COUNTDOWN)
+                    || initiator.hasPermission(Permissions.Bypass.COUNTDOWN);
+            int seconds = skip ? 0 : settings.resolveDuration(player.getWorld().getName(), type);
+            countdown.start(player, seconds, settings.repeatMessage(), settings.cancelOn(), session);
         });
     }
 
@@ -379,6 +388,8 @@ public final class TeleportModule {
     }
 
     public void handleDeath(Player player) {
+        countdown.handleDeath(player.getUniqueId());
+
         if (!configs.teleport().back().saveOn().death() || executor.blocksBackInWorld(player, player.getWorld())) {
             return;
         }
@@ -417,24 +428,10 @@ public final class TeleportModule {
         back.handleQuit(uuid);
     }
 
-    // Events feeding the countdown gate and post-teleport immunity
-
-    public void handleMove(PlayerMoveEvent event) {
-        countdown.handleMove(event);
-    }
+    // Post-teleport immunity
 
     public void handleDamage(EntityDamageEvent event) {
-        executor.handleDamage(event);
-        if (!event.isCancelled()) {
-            countdown.handleDamage(event);
-        }
-    }
-
-    public void handleCommandPreprocess(PlayerCommandPreprocessEvent event) {
-        countdown.handleCommand(event.getPlayer().getUniqueId());
-    }
-
-    public void handleInteract(PlayerInteractEvent event) {
-        countdown.handleInteract(event);
+        executor.handleDamage(event); // immunity may cancel it, and then the countdown ignores it
+        countdown.handleDamage(event);
     }
 }

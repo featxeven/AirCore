@@ -23,7 +23,6 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.PrepareAnvilEvent;
 import org.bukkit.event.player.*;
 
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -199,7 +198,7 @@ public final class PlayerListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onMove(PlayerMoveEvent event) {
-        modules.teleport().handleMove(event);
+        modules.teleport().countdown().handleMove(event);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -209,12 +208,27 @@ public final class PlayerListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onCommandPreprocess(PlayerCommandPreprocessEvent event) {
-        modules.teleport().handleCommandPreprocess(event);
+        modules.teleport().countdown().handleCommand(event);
     }
 
-    @EventHandler(ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onInteract(PlayerInteractEvent event) {
-        modules.teleport().handleInteract(event);
+        modules.teleport().countdown().handleInteract(event);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onInteractEntity(PlayerInteractEntityEvent event) {
+        modules.teleport().countdown().handleInteractEntity(event);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onInventoryClick(InventoryClickEvent event) {
+        modules.teleport().countdown().handleInventoryClick(event);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onChat(AsyncChatEvent event) {
+        modules.teleport().countdown().handleChat(event);
     }
 
     // AFK activity

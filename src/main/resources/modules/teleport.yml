@@ -40,11 +40,15 @@ countdown:
 
   # Cancel the teleport if the player does any of the following while waiting
   cancel-on:
-    move: true
+    move: true                  # Changing position
     move-threshold: 0.15        # How many blocks of movement trigger a cancel
-    damage: true
-    command: false
+    look: false                 # Turning the camera (cursor movement)
+    look-threshold: 10          # How many degrees of rotation trigger a cancel
+    damage: true                # Taking damage
     interact: false             # Block or entity interaction
+    inventory: false            # Clicking inside an inventory
+    chat: false                 # Sending a public chat message
+    command: false              # Running a command
 
   # Overrides the countdown duration for specific worlds and/or teleport types.
   # Evaluated top to bottom - the first entry whose 'worlds' and 'types' both match

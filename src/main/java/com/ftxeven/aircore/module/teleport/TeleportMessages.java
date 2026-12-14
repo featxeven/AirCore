@@ -4,7 +4,7 @@ import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.model.NamedLocation;
 import com.ftxeven.aircore.model.Position;
 import com.ftxeven.aircore.model.TeleportType;
-import com.ftxeven.aircore.module.teleport.countdown.CountdownGate;
+import com.ftxeven.aircore.module.Activity;
 import com.ftxeven.aircore.module.teleport.request.TeleportRequestHandler;
 import com.ftxeven.aircore.permission.PermissionTiers;
 import com.ftxeven.aircore.service.Eligibility;
@@ -46,9 +46,10 @@ public final class TeleportMessages {
             }
 
             @Override
-            public void onCancel(CountdownGate.CancelReason reason) {
-                if (reason instanceof CountdownGate.CancelReason.Disconnected) {
-                    return; // mover just disconnected
+            public void onCancel(Activity.CancelReason reason) {
+                if (reason instanceof Activity.CancelReason.Disconnected
+                        || reason instanceof Activity.CancelReason.Replaced) {
+                    return; // the mover left, or already started another teleport
                 }
                 messenger.send(mover, configs.lang().get(cancelledKey), cancelledPlaceholders);
             }
@@ -91,8 +92,11 @@ public final class TeleportMessages {
             }
 
             @Override
-            public void onCancel(CountdownGate.CancelReason reason) {
-                if (reason instanceof CountdownGate.CancelReason.Disconnected) {
+            public void onCancel(Activity.CancelReason reason) {
+                if (reason instanceof Activity.CancelReason.Replaced) {
+                    return;
+                }
+                if (reason instanceof Activity.CancelReason.Disconnected) {
                     Player anchor = Bukkit.getPlayer(anchorUuid);
                     if (anchor != null) {
                         Map<String, String> placeholders = new LinkedHashMap<>();

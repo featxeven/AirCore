@@ -24,7 +24,7 @@ activity:
   interact: true              # Block or entity interaction
   inventory: true             # Clicking inside an inventory
   chat: true                  # Sending a public chat message
-  command: true               # Running a command (/afk itself never counts)
+  command: true               # Running a command
 
 # --------------------------------------------------
 # REASON
