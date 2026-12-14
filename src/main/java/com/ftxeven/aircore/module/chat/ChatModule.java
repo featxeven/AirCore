@@ -33,7 +33,7 @@ import com.ftxeven.aircore.util.Messenger;
 import com.ftxeven.aircore.util.TimeFormatter;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import io.papermc.paper.event.player.PlayerCustomClickEvent;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventPriority;
@@ -168,15 +168,14 @@ public final class ChatModule implements Listener {
             return;
         }
         event.setCancelled(true);
-        String raw = PlainTextComponentSerializer.plainText().serialize(event.message());
-        handleChat(event.getPlayer(), raw);
+        handleChat(event.getPlayer(), event.message());
     }
 
-    public void handleChat(Player player, String rawMessage) {
+    public void handleChat(Player player, Component message) {
         if (!checkCooldown(player)) {
             return;
         }
-        pipeline.accept(player, rawMessage, () -> recordCooldown(player));
+        pipeline.accept(player, message, () -> recordCooldown(player));
     }
 
     public void handleCustomClick(PlayerCustomClickEvent event) {

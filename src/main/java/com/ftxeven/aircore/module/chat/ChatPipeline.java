@@ -86,9 +86,14 @@ public final class ChatPipeline {
 
     // Phase 1 - event thread
 
-    public void accept(Player sender, String rawMessage, Runnable onAccepted) {
-        ChannelResolver.Resolution channel = channels.resolve(sender, rawMessage).orElse(null);
-        String body = channel != null ? channel.body() : rawMessage;
+    public void accept(Player sender, Component message, Runnable onAccepted) {
+        // only what the player typed goes through the string stages below; anything another plugin put in the
+        // message waits in 'foreign' untouched and is put back once rendering is done
+        List<Component> foreign = new ArrayList<>();
+        String text = PlayerTextRenderer.detach(message, foreign);
+
+        ChannelResolver.Resolution channel = channels.resolve(sender, text).orElse(null);
+        String body = channel != null ? channel.body() : text;
 
         FilterOutcome outcome = filters.apply(sender, body);
         if (outcome.verdict() instanceof FilterVerdict.Block(String langKey)) {
@@ -100,7 +105,7 @@ public final class ChatPipeline {
 
         // everything from here needs the sender's own thread
         Scheduler.runEntity(sender, () -> {
-            Rendered rendered = render(sender, filtered, channel);
+            Rendered rendered = render(sender, filtered, foreign, channel);
             if (rendered == null) {
                 return;
             }
@@ -118,7 +123,7 @@ public final class ChatPipeline {
 
     // Phase 2 - sender's region thread
 
-    private @Nullable Rendered render(Player sender, String body, @Nullable ChannelResolver.Resolution channel) {
+    private @Nullable Rendered render(Player sender, String body, List<Component> foreign, @Nullable ChannelResolver.Resolution channel) {
         if (!sender.isOnline()) {
             return null;
         }
@@ -143,6 +148,7 @@ public final class ChatPipeline {
         message = mentionApplier.highlight(message, mentions, sender);
         message = urlFormatter.format(body, message, sender);
         message = displayTags.apply(message, body, sender);   // reads the sender's inventory - correct thread
+        message = PlayerTextRenderer.attach(message, foreign); // last, so nothing above touches other plugins' components
 
         Component line = messenger.parseWithInsertion(resolved, MESSAGE_TAG, message);
 

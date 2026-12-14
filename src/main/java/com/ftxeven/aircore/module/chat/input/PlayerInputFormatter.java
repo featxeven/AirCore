@@ -15,6 +15,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.view.AnvilView;
 import org.bukkit.permissions.Permissible;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public final class PlayerInputFormatter {
@@ -32,9 +33,9 @@ public final class PlayerInputFormatter {
         Player player = event.getPlayer();
         int lines = event.lines().size();
         for (int i = 0; i < lines; i++) {
-            String raw = PlainTextComponentSerializer.plainText().serialize(event.line(i));
-            if (!raw.isEmpty()) {
-                event.line(i, render(raw, player));
+            Component line = event.line(i);
+            if (line != null && !PlainTextComponentSerializer.plainText().serialize(line).isEmpty()) {
+                event.line(i, render(line, player));
             }
         }
     }
@@ -60,7 +61,9 @@ public final class PlayerInputFormatter {
         if (meta == null) {
             return;
         }
-        meta.displayName(render(raw, player));
+        // the result's name is the rename text as the server and other plugins left it
+        Component renamed = meta.displayName() != null ? meta.displayName() : Component.text(raw);
+        meta.displayName(render(renamed, player));
         result.setItemMeta(meta);
         event.setResult(result);
     }
@@ -71,7 +74,7 @@ public final class PlayerInputFormatter {
         }
         Player player = event.getPlayer();
         BookMeta meta = event.getNewBookMeta();
-        List<String> pages = meta.getPages();
+        List<Component> pages = meta.pages();
         for (int i = 0; i < pages.size(); i++) {
             meta.page(i + 1, render(pages.get(i), player));
         }
@@ -86,7 +89,10 @@ public final class PlayerInputFormatter {
         return configs.chat().playerInput();
     }
 
-    private Component render(String raw, Permissible sender) {
-        return PlayerTextRenderer.render(raw, configs.main().formatting().messageFormat(), sender);
+    private Component render(Component original, Permissible sender) {
+        List<Component> foreign = new ArrayList<>();
+        String raw = PlayerTextRenderer.detach(original, foreign);
+        Component rendered = PlayerTextRenderer.render(raw, configs.main().formatting().messageFormat(), sender);
+        return PlayerTextRenderer.attach(rendered, foreign);
     }
 }
