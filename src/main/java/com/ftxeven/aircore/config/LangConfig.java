@@ -2,6 +2,7 @@ package com.ftxeven.aircore.config;
 
 import com.ftxeven.aircore.core.animation.AnimationTag;
 import com.ftxeven.aircore.core.message.ReferenceExpander;
+import com.ftxeven.aircore.util.MiniText;
 import com.ftxeven.aircore.util.Placeholders;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -151,13 +152,22 @@ public final class LangConfig {
         Map<String, String> map = new LinkedHashMap<>();
         for (String key : yaml.getKeys(false)) {
             if (yaml.isString(key)) {
-                map.put(key, yaml.getString(key, key));
+                map.put(key, closed(key, yaml.getString(key, key), file.getName()));
             } else {
                 plugin.getLogger().warning("Item key '" + key + "' in " + file.getName() + " is not a string, using the key itself as its display name");
                 map.put(key, key);
             }
         }
         return Map.copyOf(map);
+    }
+
+    private String closed(String itemKey, String name, String label) {
+        try {
+            return MiniText.balanced(name);
+        } catch (RuntimeException e) {
+            plugin.getLogger().warning("Item key '" + itemKey + "' in " + label + " could not be normalized: " + e.getMessage());
+            return name;
+        }
     }
 
     private ParsedMessages parseMessagesFile(File file, String label) {

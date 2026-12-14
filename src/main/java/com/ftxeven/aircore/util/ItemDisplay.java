@@ -15,7 +15,7 @@ public final class ItemDisplay {
     // Formatted name, no tooltip
     public static String name(ItemStack item, LangConfig lang) {
         Component displayName = customDisplayName(item);
-        return displayName != null ? MiniText.mini().serialize(displayName) : lang.item(item.getType().getKey().getKey());
+        return displayName != null ? MiniText.fragment(displayName) : lang.item(item.getType().getKey().getKey());
     }
 
     // same formatting as name(), wrapped so the client shows the real item tooltip on hover
@@ -34,7 +34,7 @@ public final class ItemDisplay {
         try {
             Component styled = MiniText.mini().deserialize(formatted)
                     .hoverEvent(item.asHoverEvent());
-            return MiniText.mini().serialize(styled);
+            return MiniText.fragment(styled);
         } catch (IllegalArgumentException e) {
             return formatted;
         }
