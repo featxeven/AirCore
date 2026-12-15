@@ -1,6 +1,6 @@
 package com.ftxeven.aircore.core.gui.input.impl;
 
-import com.ftxeven.aircore.core.gui.action.ActionContext;
+import com.ftxeven.aircore.core.gui.action.GuiActionContext;
 import com.ftxeven.aircore.core.gui.input.InputRegistry;
 import com.ftxeven.aircore.core.gui.input.config.SignInputConfig;
 import com.ftxeven.aircore.util.Messenger;
@@ -36,7 +36,7 @@ public final class SignInputHandler implements InputRegistry.Handler {
     }
 
     @Override
-    public void request(ActionContext context, String inputKey, Consumer<String> onSubmit) {
+    public void request(GuiActionContext context, String inputKey, Consumer<String> onSubmit) {
         SignInputConfig.Context resolved = registry.sign().context(inputKey).orElse(null);
         if (resolved == null) {
             context.logger().warning("[sign input] Unknown context '" + inputKey + "' requested by item '"
@@ -111,5 +111,5 @@ public final class SignInputHandler implements InputRegistry.Handler {
         return component == null ? "" : PlainTextComponentSerializer.plainText().serialize(component).trim();
     }
 
-    private record Pending(ActionContext context, SignInputConfig.Context resolved, Consumer<String> onSubmit) {}
+    private record Pending(GuiActionContext context, SignInputConfig.Context resolved, Consumer<String> onSubmit) {}
 }

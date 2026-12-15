@@ -1,7 +1,7 @@
 package com.ftxeven.aircore.module.chat.displaytag;
 
 import com.ftxeven.aircore.gui.PluginGuiManager;
-import com.ftxeven.aircore.gui.action.GuiActions;
+import com.ftxeven.aircore.gui.action.ActionSupport;
 import com.ftxeven.aircore.gui.impl.PreviewEnderchestGui;
 import com.ftxeven.aircore.gui.impl.PreviewInventoryGui;
 import com.ftxeven.aircore.gui.impl.PreviewItemGui;
@@ -61,7 +61,7 @@ public final class DisplayTagClickHandler {
 
     private void openPreview(Player viewer, String tagKey, UUID ownerUuid, DisplayTagClickContext context) {
         ChatConfig.DisplayTag tag = config.get().displayTags().get(tagKey);
-        if (tag == null || !tag.hasGui() || !GuiActions.guiEnabled(guiManager.guis(), tag.gui())) {
+        if (tag == null || !tag.hasGui() || !ActionSupport.guiEnabled(guiManager.guis(), tag.gui())) {
             return;
         }
         String guiId = tag.gui();

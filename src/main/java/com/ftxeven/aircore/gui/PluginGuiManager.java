@@ -280,7 +280,7 @@ public final class PluginGuiManager {
                     + "it will not do anything until this is fixed");
             return false;
         }
-        if (!GuiActions.guiEnabled(guis, guiId)) {
+        if (!ActionSupport.guiEnabled(guis, guiId)) {
             logger.warning("Command '" + commandName + "' points at gui '" + guiId
                     + "', which isn't a registered/enabled GUI - it will not do anything until this is fixed");
             return false;

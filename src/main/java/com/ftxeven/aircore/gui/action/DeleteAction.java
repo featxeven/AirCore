@@ -1,10 +1,11 @@
 package com.ftxeven.aircore.gui.action;
 
 import com.ftxeven.aircore.config.ConfigManager;
-import com.ftxeven.aircore.core.gui.action.ActionContext;
-import com.ftxeven.aircore.model.Home;
+import com.ftxeven.aircore.core.action.ActionArgs;
+import com.ftxeven.aircore.core.gui.action.GuiActionContext;
 import com.ftxeven.aircore.gui.render.GuiFlags;
 import com.ftxeven.aircore.gui.render.GuiPlaceholders;
+import com.ftxeven.aircore.model.Home;
 import com.ftxeven.aircore.module.homes.HomesModule;
 import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.service.ServiceManager;
@@ -35,27 +36,27 @@ public final class DeleteAction implements ConfirmableAction {
     }
 
     @Override
-    public void execute(ActionContext context, String args) {
-        String type = GuiActions.requireType(context, VERB, args);
+    public void execute(GuiActionContext context, String args) {
+        String type = ActionArgs.requireType(context, VERB, args);
         if (type == null) {
             return;
         }
         switch (type) {
             case "home" -> deleteHome(context, args);
-            default -> GuiActions.warnUnknownType(context, VERB, type);
+            default -> ActionArgs.warnUnknownType(context, VERB, type);
         }
     }
 
     @Override
-    public Decision decide(ActionContext context, Map<String, String> args) {
-        String type = GuiActions.requireType(context, VERB, args);
+    public Decision decide(GuiActionContext context, Map<String, String> args) {
+        String type = ActionArgs.requireType(context, VERB, args);
         if (type == null) {
             return Decision.immediate();
         }
         return switch (type) {
             case "home" -> decideHome(context, args);
             default -> {
-                GuiActions.warnUnknownType(context, VERB, type);
+                ActionArgs.warnUnknownType(context, VERB, type);
                 yield Decision.immediate();
             }
         };
@@ -63,8 +64,8 @@ public final class DeleteAction implements ConfirmableAction {
 
     // home
 
-    private void deleteHome(ActionContext context, String args) {
-        String homeName = GuiActions.resolveArgOrAttribute(context, args, "id");
+    private void deleteHome(GuiActionContext context, String args) {
+        String homeName = ActionSupport.resolveArgOrAttribute(context, args, "id");
         if (homeName == null) {
             logger.warning("Action '[delete] type:home' has no 'id:' argument and this screen has no home "
                     + "context to fall back on - it will not do anything until this is fixed");
@@ -102,11 +103,11 @@ public final class DeleteAction implements ConfirmableAction {
         }
     }
 
-    private void notifyStale(ActionContext context, String homeName) {
+    private void notifyStale(GuiActionContext context, String homeName) {
         context.messenger().send(context.viewer(), configs.lang().get("errors.general.stale-entry"), Map.of("name", homeName));
     }
 
-    private Decision decideHome(ActionContext context, Map<String, String> args) {
+    private Decision decideHome(GuiActionContext context, Map<String, String> args) {
         String homeName = args.get("id");
         if (homeName == null || homeName.isBlank()) {
             return Decision.immediate();

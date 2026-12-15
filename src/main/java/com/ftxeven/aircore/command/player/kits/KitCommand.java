@@ -6,7 +6,7 @@ import com.ftxeven.aircore.core.command.CommandDispatch;
 import com.ftxeven.aircore.core.command.CommandDispatch.Availability;
 import com.ftxeven.aircore.core.gui.OpenOptions;
 import com.ftxeven.aircore.gui.PluginGuiManager;
-import com.ftxeven.aircore.gui.action.GuiActions;
+import com.ftxeven.aircore.gui.action.ActionSupport;
 import com.ftxeven.aircore.gui.render.GuiFlags;
 import com.ftxeven.aircore.model.Kit;
 import com.ftxeven.aircore.module.kits.KitClaimHandler;
@@ -98,7 +98,7 @@ public final class KitCommand extends BaseCommand {
     // GUI resolution
 
     private Optional<String> resolveGui(String key, String[] args) {
-        return config().gui(key, args).filter(guiId -> GuiActions.guiEnabled(guis.guis(), guiId));
+        return config().gui(key, args).filter(guiId -> ActionSupport.guiEnabled(guis.guis(), guiId));
     }
 
     // Listing / main menu

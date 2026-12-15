@@ -1,10 +1,16 @@
 package com.ftxeven.aircore.core.gui;
 
+import com.ftxeven.aircore.core.action.ActionDispatcher;
+import com.ftxeven.aircore.core.action.ActionParser;
+import com.ftxeven.aircore.core.action.ActionRegistry;
+import com.ftxeven.aircore.core.action.CommonActions;
 import com.ftxeven.aircore.core.animation.AnimationManager;
 import com.ftxeven.aircore.core.condition.ConditionEvaluator;
-import com.ftxeven.aircore.core.gui.action.*;
+import com.ftxeven.aircore.core.condition.FlagGate;
+import com.ftxeven.aircore.core.gui.action.ForwardNavigation;
+import com.ftxeven.aircore.core.gui.action.GuiActionContext;
+import com.ftxeven.aircore.core.gui.action.GuiActions;
 import com.ftxeven.aircore.core.gui.config.*;
-import com.ftxeven.aircore.core.gui.flag.FlagGate;
 import com.ftxeven.aircore.core.gui.input.InputRegistry;
 import com.ftxeven.aircore.core.gui.nav.GuiContext;
 import com.ftxeven.aircore.core.gui.nav.LockedContext;
@@ -47,10 +53,10 @@ public final class GuiManager {
     private final GuiRegistry registry;
     private final InputRegistry input;
     private final Messenger messenger;
-    private final ActionRegistry actions;
+    private final ActionRegistry<GuiActionContext> actions;
     private final ConditionEvaluator conditions;
     private final FlagGate flags;
-    private final ActionDispatcher dispatcher;
+    private final ActionDispatcher<GuiActionContext> dispatcher;
     private final GuiRenderer renderer;
     private final ItemResolver items;
     private final AnimationManager animations;
@@ -77,8 +83,10 @@ public final class GuiManager {
 
         this.conditions = new ConditionEvaluator(logger::warning);
         this.flags = new FlagGate();
-        this.actions = new ActionRegistry();
-        this.dispatcher = new ActionDispatcher(actions, new ActionParser(logger), conditions, flags);
+        this.actions = new ActionRegistry<>();
+        CommonActions.register(actions);
+        GuiActions.register(actions);
+        this.dispatcher = new ActionDispatcher<>(actions, new ActionParser(logger), conditions, flags);
 
         MaterialResolver materials = new MaterialResolver(hooks, heads, logger);
         ItemBuilder builder = new ItemBuilder(materials, messenger, logger, flags);
@@ -173,7 +181,7 @@ public final class GuiManager {
         return this;
     }
 
-    public ActionRegistry actions() {
+    public ActionRegistry<GuiActionContext> actions() {
         return actions;
     }
 
@@ -181,7 +189,7 @@ public final class GuiManager {
         return input;
     }
 
-    public ActionDispatcher dispatcher() {
+    public ActionDispatcher<GuiActionContext> dispatcher() {
         return dispatcher;
     }
 
@@ -332,7 +340,7 @@ public final class GuiManager {
             return;
         }
 
-        ActionContext navContext = context(viewer, current, "<back-navigation>", current.placeholders(), back.flagResolver());
+        GuiActionContext navContext = context(viewer, current, "<back-navigation>", current.placeholders(), back.flagResolver());
         ScreenState currentLive = ScreenState.liveStateOf(current);
         ScreenState restored = ForwardNavigation.resolveForwardState(navContext, back.screen(), currentLive, ForwardNavigation.parse("", navContext));
 
@@ -811,8 +819,8 @@ public final class GuiManager {
         }
     }
 
-    private ActionContext context(Player viewer, GuiSession session, String itemKey, Map<String, String> placeholders, Function<String, String> flagResolver) {
-        return new ActionContext(viewer, session, this, messenger, placeholders,
+    private GuiActionContext context(Player viewer, GuiSession session, String itemKey, Map<String, String> placeholders, Function<String, String> flagResolver) {
+        return new GuiActionContext(viewer, session, this, messenger, placeholders,
                 Placeholders.resolver(viewer, placeholders), flagResolver, itemKey, logger);
     }
 

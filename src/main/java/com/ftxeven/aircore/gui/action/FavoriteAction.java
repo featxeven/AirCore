@@ -1,8 +1,9 @@
 package com.ftxeven.aircore.gui.action;
 
-import com.ftxeven.aircore.core.gui.action.ActionContext;
-import com.ftxeven.aircore.core.gui.action.ActionRegistry;
-import com.ftxeven.aircore.core.gui.action.ActionTokens;
+import com.ftxeven.aircore.core.action.ActionArgs;
+import com.ftxeven.aircore.core.action.ActionRegistry;
+import com.ftxeven.aircore.core.action.ActionTokens;
+import com.ftxeven.aircore.core.gui.action.GuiActionContext;
 import com.ftxeven.aircore.gui.render.GuiPlaceholders;
 import com.ftxeven.aircore.module.homes.HomesModule;
 import org.bukkit.entity.Player;
@@ -13,7 +14,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
 
-public final class FavoriteAction implements ActionRegistry.Handler {
+public final class FavoriteAction implements ActionRegistry.Handler<GuiActionContext> {
 
     private static final String VERB = "favorite";
 
@@ -26,21 +27,21 @@ public final class FavoriteAction implements ActionRegistry.Handler {
     }
 
     @Override
-    public void execute(ActionContext context, String args) {
-        String type = GuiActions.requireType(context, VERB, args);
+    public void execute(GuiActionContext context, String args) {
+        String type = ActionArgs.requireType(context, VERB, args);
         if (type == null) {
             return;
         }
         switch (type) {
             case "home" -> favoriteHome(context, args);
-            default -> GuiActions.warnUnknownType(context, VERB, type);
+            default -> ActionArgs.warnUnknownType(context, VERB, type);
         }
     }
 
     // home
 
-    private void favoriteHome(ActionContext context, String args) {
-        String homeName = GuiActions.resolveArgOrAttribute(context, args, "id");
+    private void favoriteHome(GuiActionContext context, String args) {
+        String homeName = ActionSupport.resolveArgOrAttribute(context, args, "id");
         if (homeName == null) {
             logger.warning("Action '[favorite] type:home' has no 'id:' argument and this screen has no home "
                     + "context to fall back on - it will not do anything until this is fixed");
@@ -64,7 +65,7 @@ public final class FavoriteAction implements ActionRegistry.Handler {
         if (!homes.get().setFavorite(owner, homeName, favorite)) {
             return; // home is gone
         }
-        GuiActions.refreshLater(context);
+        ActionSupport.refreshLater(context);
     }
 
     private @Nullable Boolean parseScope(@Nullable String scope) {

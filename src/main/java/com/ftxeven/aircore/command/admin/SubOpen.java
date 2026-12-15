@@ -7,8 +7,8 @@ import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.core.gui.GuiManager;
 import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.core.gui.OpenOptions;
-import com.ftxeven.aircore.core.gui.action.ActionTokens;
-import com.ftxeven.aircore.gui.action.GuiActions;
+import com.ftxeven.aircore.core.action.ActionTokens;
+import com.ftxeven.aircore.gui.action.ActionSupport;
 import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.util.Messenger;
 import org.bukkit.Bukkit;
@@ -53,7 +53,7 @@ public final class SubOpen implements CommandHandler {
         String guiId = args[0];
         GuiManager guis = plugin.guis().guis();
 
-        if (!GuiActions.guiEnabled(guis, guiId)) {
+        if (!ActionSupport.guiEnabled(guis, guiId)) {
             messenger.send(sender, configs.lang().get("errors.access.gui-not-found"), Map.of("gui", guiId));
             return;
         }

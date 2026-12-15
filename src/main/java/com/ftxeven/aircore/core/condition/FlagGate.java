@@ -1,4 +1,4 @@
-package com.ftxeven.aircore.core.gui.flag;
+package com.ftxeven.aircore.core.condition;
 
 import java.util.ArrayList;
 import java.util.List;

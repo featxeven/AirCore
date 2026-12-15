@@ -1,6 +1,6 @@
 package com.ftxeven.aircore.core.gui.input.impl;
 
-import com.ftxeven.aircore.core.gui.action.ActionContext;
+import com.ftxeven.aircore.core.gui.action.GuiActionContext;
 import com.ftxeven.aircore.core.gui.input.CancelBehavior;
 import com.ftxeven.aircore.core.gui.input.InputRegistry;
 import com.ftxeven.aircore.core.gui.input.config.ChatInputConfig;
@@ -29,7 +29,7 @@ public final class ChatInputHandler implements InputRegistry.Handler {
     }
 
     @Override
-    public void request(ActionContext context, String inputKey, Consumer<String> onSubmit) {
+    public void request(GuiActionContext context, String inputKey, Consumer<String> onSubmit) {
         ChatInputConfig.Context resolved = registry.chat().context(inputKey).orElse(null);
         if (resolved == null) {
             context.logger().warning("[chat input] Unknown context '" + inputKey + "' requested by item '"
@@ -75,7 +75,7 @@ public final class ChatInputHandler implements InputRegistry.Handler {
         }
     }
 
-    private void cancel(ActionContext context, CancelBehavior behavior) {
+    private void cancel(GuiActionContext context, CancelBehavior behavior) {
         if (behavior == CancelBehavior.BACK) {
             context.manager().resume(context.viewer());
         } else {
@@ -83,5 +83,5 @@ public final class ChatInputHandler implements InputRegistry.Handler {
         }
     }
 
-    private record Pending(ActionContext context, ChatInputConfig.Context resolved, Consumer<String> onSubmit) {}
+    private record Pending(GuiActionContext context, ChatInputConfig.Context resolved, Consumer<String> onSubmit) {}
 }

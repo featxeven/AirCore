@@ -1,7 +1,7 @@
 package com.ftxeven.aircore.module.chat.displaytag;
 
 import com.ftxeven.aircore.core.gui.GuiManager;
-import com.ftxeven.aircore.gui.action.GuiActions;
+import com.ftxeven.aircore.gui.action.ActionSupport;
 import com.ftxeven.aircore.module.chat.ChatConfig;
 import com.ftxeven.aircore.module.chat.LegacyCodeTranslator;
 import com.ftxeven.aircore.service.PlayerService;
@@ -143,7 +143,7 @@ public final class DisplayTagRenderer {
             }
             return rendered;
         }
-        if (!GuiActions.guiEnabled(guis, tag.gui())) {
+        if (!ActionSupport.guiEnabled(guis, tag.gui())) {
             logger.warning("Display tag '" + match.tagKey() + "' points at gui '" + tag.gui()
                     + "', which isn't a registered/enabled GUI - clicking it will not do anything until this is fixed");
             return rendered;

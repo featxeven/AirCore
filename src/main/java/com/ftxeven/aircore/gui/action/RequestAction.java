@@ -3,7 +3,8 @@ package com.ftxeven.aircore.gui.action;
 import com.ftxeven.aircore.command.player.PlayerTargetResolver;
 import com.ftxeven.aircore.command.player.Selectors;
 import com.ftxeven.aircore.config.ConfigManager;
-import com.ftxeven.aircore.core.gui.action.ActionContext;
+import com.ftxeven.aircore.core.action.ActionArgs;
+import com.ftxeven.aircore.core.gui.action.GuiActionContext;
 import com.ftxeven.aircore.gui.render.GuiFlags;
 import com.ftxeven.aircore.model.TeleportType;
 import com.ftxeven.aircore.module.economy.EconomyModule;
@@ -55,8 +56,8 @@ public final class RequestAction implements ConfirmableAction {
     }
 
     @Override
-    public void execute(ActionContext context, String args) {
-        String type = GuiActions.requireType(context, VERB, args);
+    public void execute(GuiActionContext context, String args) {
+        String type = ActionArgs.requireType(context, VERB, args);
         if (type == null) {
             return;
         }
@@ -64,13 +65,13 @@ public final class RequestAction implements ConfirmableAction {
             case "tpa" -> requestTpa(context, args);
             case "tpahere" -> requestTpahere(context, args);
             case "pay" -> requestPay(context, args);
-            default -> GuiActions.warnUnknownType(context, VERB, type);
+            default -> ActionArgs.warnUnknownType(context, VERB, type);
         }
     }
 
     @Override
-    public Decision decide(ActionContext context, Map<String, String> args) {
-        String type = GuiActions.requireType(context, VERB, args);
+    public Decision decide(GuiActionContext context, Map<String, String> args) {
+        String type = ActionArgs.requireType(context, VERB, args);
         if (type == null) {
             return Decision.immediate();
         }
@@ -79,7 +80,7 @@ public final class RequestAction implements ConfirmableAction {
             case "tpahere" -> decideTpahere(context, args);
             case "pay" -> decidePay(context, args);
             default -> {
-                GuiActions.warnUnknownType(context, VERB, type);
+                ActionArgs.warnUnknownType(context, VERB, type);
                 yield Decision.immediate();
             }
         };
@@ -87,15 +88,15 @@ public final class RequestAction implements ConfirmableAction {
 
     // tpa
 
-    private void requestTpa(ActionContext context, String args) {
-        Player target = GuiActions.resolveOnlineTarget(context, configs, resolver, GuiActions.resolveArgOrAttribute(context, args, "target"));
+    private void requestTpa(GuiActionContext context, String args) {
+        Player target = ActionSupport.resolveOnlineTarget(context, configs, resolver, ActionSupport.resolveArgOrAttribute(context, args, "target"));
         if (target != null) {
             TeleportMessages.sendTeleportRequest(context.messenger(), configs, services, teleport.get(), context.viewer(), target, TeleportType.TPA,
                     TPA_SENT_TO_SELF, TPA_RECEIVED_BY_TARGET, () -> { });
         }
     }
 
-    private Decision decideTpa(ActionContext context, Map<String, String> args) {
+    private Decision decideTpa(GuiActionContext context, Map<String, String> args) {
         Player sender = context.viewer();
         String token = args.get("target");
         if (token == null || token.isBlank()) {
@@ -117,8 +118,8 @@ public final class RequestAction implements ConfirmableAction {
 
     // tpahere
 
-    private void requestTpahere(ActionContext context, String args) {
-        String token = GuiActions.resolveArgOrAttribute(context, args, "target");
+    private void requestTpahere(GuiActionContext context, String args) {
+        String token = ActionSupport.resolveArgOrAttribute(context, args, "target");
         Player anchor = context.viewer();
 
         if (selectors.isAll(token)) {
@@ -130,14 +131,14 @@ public final class RequestAction implements ConfirmableAction {
             return;
         }
 
-        Player target = GuiActions.resolveOnlineTarget(context, configs, resolver, token);
+        Player target = ActionSupport.resolveOnlineTarget(context, configs, resolver, token);
         if (target != null) {
             TeleportMessages.sendTeleportRequest(context.messenger(), configs, services, teleport.get(), anchor, target, TeleportType.TPAHERE,
                     TPAHERE_SENT_TO_SELF, TPAHERE_RECEIVED_BY_TARGET, () -> { });
         }
     }
 
-    private Decision decideTpahere(ActionContext context, Map<String, String> args) {
+    private Decision decideTpahere(GuiActionContext context, Map<String, String> args) {
         Player anchor = context.viewer();
         String token = args.get("target");
         if (token == null || token.isBlank()) {
@@ -179,7 +180,7 @@ public final class RequestAction implements ConfirmableAction {
                 : Decision.immediate();
     }
 
-    private void sendTpahereToAll(ActionContext context, Player anchor) {
+    private void sendTpahereToAll(GuiActionContext context, Player anchor) {
         List<Player> targets = onlineExcept(anchor);
         if (targets.isEmpty()) {
             context.messenger().send(anchor, configs.lang().get("errors.access.no-players-online"));
@@ -212,12 +213,12 @@ public final class RequestAction implements ConfirmableAction {
 
     // pay
 
-    private void requestPay(ActionContext context, String args) {
-        UUID targetUuid = resolvePayTargetUuid(context, GuiActions.resolveArgOrAttribute(context, args, "target"));
+    private void requestPay(GuiActionContext context, String args) {
+        UUID targetUuid = resolvePayTargetUuid(context, ActionSupport.resolveArgOrAttribute(context, args, "target"));
         if (targetUuid == null) {
             return;
         }
-        OptionalDouble amount = parsePayAmount(context, GuiActions.resolveArgOrAttribute(context, args, "amount"));
+        OptionalDouble amount = parsePayAmount(context, ActionSupport.resolveArgOrAttribute(context, args, "amount"));
         if (amount.isEmpty()) {
             return;
         }
@@ -229,7 +230,7 @@ public final class RequestAction implements ConfirmableAction {
         pay.notifyIfAfk(sender, targetUuid, verdict);
     }
 
-    private Decision decidePay(ActionContext context, Map<String, String> args) {
+    private Decision decidePay(GuiActionContext context, Map<String, String> args) {
         String amountToken = args.get("amount");
         OptionalDouble amount = amountToken != null ? economy.get().formatter().parse(amountToken) : OptionalDouble.empty();
         if (amount.isEmpty()) {
@@ -255,16 +256,16 @@ public final class RequestAction implements ConfirmableAction {
                 GuiFlags.forPay(sender, economy.get(), targetUuid, resolvedAmount));
     }
 
-    private UUID resolvePayTargetUuid(ActionContext context, String explicitToken) {
+    private UUID resolvePayTargetUuid(GuiActionContext context, String explicitToken) {
         UUID sessionTarget = context.session().target();
         if (sessionTarget != null) {
             return sessionTarget;
         }
-        Player online = GuiActions.resolveOnlineTarget(context, configs, resolver, explicitToken);
+        Player online = ActionSupport.resolveOnlineTarget(context, configs, resolver, explicitToken);
         return online != null ? online.getUniqueId() : null;
     }
 
-    private OptionalDouble parsePayAmount(ActionContext context, String token) {
+    private OptionalDouble parsePayAmount(GuiActionContext context, String token) {
         OptionalDouble parsed = token != null ? economy.get().formatter().parse(token) : OptionalDouble.empty();
         if (parsed.isEmpty()) {
             context.messenger().send(context.viewer(), configs.lang().get("errors.general.invalid-amount"));

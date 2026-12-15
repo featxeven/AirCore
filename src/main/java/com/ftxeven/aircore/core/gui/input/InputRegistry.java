@@ -1,6 +1,6 @@
 package com.ftxeven.aircore.core.gui.input;
 
-import com.ftxeven.aircore.core.gui.action.ActionContext;
+import com.ftxeven.aircore.core.gui.action.GuiActionContext;
 import com.ftxeven.aircore.core.gui.config.AliasExpander;
 import com.ftxeven.aircore.core.gui.input.config.ChatInputConfig;
 import com.ftxeven.aircore.core.gui.input.config.DialogInputConfig;
@@ -102,7 +102,7 @@ public final class InputRegistry {
 
     // Dispatch
 
-    public void request(ActionContext context, String inputKey, Consumer<String> onSubmit) {
+    public void request(GuiActionContext context, String inputKey, Consumer<String> onSubmit) {
         InputType type = context.session().definition().settings().inputType();
         Player viewer = context.viewer();
 
@@ -196,7 +196,7 @@ public final class InputRegistry {
     }
 
     public interface Handler {
-        void request(ActionContext context, String inputKey, Consumer<String> onSubmit);
+        void request(GuiActionContext context, String inputKey, Consumer<String> onSubmit);
         void disconnect(UUID uuid);
     }
 }

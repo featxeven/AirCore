@@ -1,15 +1,17 @@
 package com.ftxeven.aircore.core.gui.action;
 
+import com.ftxeven.aircore.core.action.ActionRegistry;
+import com.ftxeven.aircore.core.action.ActionTokens;
 import com.ftxeven.aircore.core.gui.GuiSession;
 
 import java.util.Map;
 
 // [page] to:previous|next|first|last|N
 
-public final class PageAction implements ActionRegistry.Handler {
+public final class PageAction implements ActionRegistry.Handler<GuiActionContext> {
 
     @Override
-    public void execute(ActionContext context, String args) {
+    public void execute(GuiActionContext context, String args) {
         Map<String, String> parsed = ActionTokens.parse(args);
         String to = parsed.get("to");
         if (to == null) {

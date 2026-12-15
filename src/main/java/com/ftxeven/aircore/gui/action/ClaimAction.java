@@ -1,7 +1,8 @@
 package com.ftxeven.aircore.gui.action;
 
 import com.ftxeven.aircore.config.ConfigManager;
-import com.ftxeven.aircore.core.gui.action.ActionContext;
+import com.ftxeven.aircore.core.action.ActionArgs;
+import com.ftxeven.aircore.core.gui.action.GuiActionContext;
 import com.ftxeven.aircore.gui.render.GuiFlags;
 import com.ftxeven.aircore.model.Kit;
 import com.ftxeven.aircore.module.kits.KitClaimHandler;
@@ -31,27 +32,27 @@ public final class ClaimAction implements ConfirmableAction {
     }
 
     @Override
-    public void execute(ActionContext context, String args) {
-        String type = GuiActions.requireType(context, VERB, args);
+    public void execute(GuiActionContext context, String args) {
+        String type = ActionArgs.requireType(context, VERB, args);
         if (type == null) {
             return;
         }
         switch (type) {
             case "kit" -> claimKit(context, args);
-            default -> GuiActions.warnUnknownType(context, VERB, type);
+            default -> ActionArgs.warnUnknownType(context, VERB, type);
         }
     }
 
     @Override
-    public Decision decide(ActionContext context, Map<String, String> args) {
-        String type = GuiActions.requireType(context, VERB, args);
+    public Decision decide(GuiActionContext context, Map<String, String> args) {
+        String type = ActionArgs.requireType(context, VERB, args);
         if (type == null) {
             return Decision.immediate();
         }
         return switch (type) {
             case "kit" -> decideKit(context, args);
             default -> {
-                GuiActions.warnUnknownType(context, VERB, type);
+                ActionArgs.warnUnknownType(context, VERB, type);
                 yield Decision.immediate();
             }
         };
@@ -59,8 +60,8 @@ public final class ClaimAction implements ConfirmableAction {
 
     // kit
 
-    private void claimKit(ActionContext context, String args) {
-        String kitName = GuiActions.resolveArgOrAttribute(context, args, "id");
+    private void claimKit(GuiActionContext context, String args) {
+        String kitName = ActionSupport.resolveArgOrAttribute(context, args, "id");
         if (kitName == null) {
             logger.warning("Action '[claim] type:kit' has no 'id:' argument and this screen has no kit context "
                     + "to fall back on - it will not do anything until this is fixed");
@@ -86,7 +87,7 @@ public final class ClaimAction implements ConfirmableAction {
         KitClaimMessages.applySelfVerdict(player, kit, verdict, configs, context.messenger());
     }
 
-    private Decision decideKit(ActionContext context, Map<String, String> args) {
+    private Decision decideKit(GuiActionContext context, Map<String, String> args) {
         String kitName = args.get("id");
         if (kitName == null || kitName.isBlank()) {
             return Decision.immediate();

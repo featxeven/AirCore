@@ -1,8 +1,9 @@
 package com.ftxeven.aircore.gui.action;
 
 import com.ftxeven.aircore.config.ConfigManager;
-import com.ftxeven.aircore.core.gui.action.ActionContext;
+import com.ftxeven.aircore.core.action.ActionArgs;
 import com.ftxeven.aircore.core.gui.action.CyclerAction;
+import com.ftxeven.aircore.core.gui.action.GuiActionContext;
 import com.ftxeven.aircore.gui.PluginGuiManager;
 import com.ftxeven.aircore.gui.render.GuiCyclers;
 import org.jetbrains.annotations.Nullable;
@@ -27,15 +28,15 @@ public final class SortAction extends CyclerAction {
     }
 
     @Override
-    protected @Nullable Dimensions dimensionsFor(ActionContext context, Map<String, String> args) {
-        String type = GuiActions.requireType(context, VERB, args);
+    protected @Nullable Dimensions dimensionsFor(GuiActionContext context, Map<String, String> args) {
+        String type = ActionArgs.requireType(context, VERB, args);
         if (type == null) {
             return null;
         }
         Dimensions dimensions = GuiCyclers.dimensions(GuiCyclers.Kind.SORT, type, configs,
                 session -> guis.layouts().layout(session.definition()));
         if (dimensions == null) {
-            GuiActions.warnUnknownType(context, VERB, type);
+            ActionArgs.warnUnknownType(context, VERB, type);
         }
         return dimensions;
     }

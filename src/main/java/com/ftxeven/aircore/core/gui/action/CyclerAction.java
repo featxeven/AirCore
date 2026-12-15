@@ -1,5 +1,7 @@
 package com.ftxeven.aircore.core.gui.action;
 
+import com.ftxeven.aircore.core.action.ActionRegistry;
+import com.ftxeven.aircore.core.action.ActionTokens;
 import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.core.gui.nav.GuiContext;
 import org.jetbrains.annotations.Nullable;
@@ -8,7 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-public abstract class CyclerAction implements ActionRegistry.Handler {
+public abstract class CyclerAction implements ActionRegistry.Handler<GuiActionContext> {
 
     private final String name;
 
@@ -17,7 +19,7 @@ public abstract class CyclerAction implements ActionRegistry.Handler {
     }
 
     @Override
-    public final void execute(ActionContext context, String args) {
+    public final void execute(GuiActionContext context, String args) {
         Map<String, String> parsed = ActionTokens.parse(args);
 
         Dimensions dimensions = dimensionsFor(context, parsed);
@@ -65,7 +67,7 @@ public abstract class CyclerAction implements ActionRegistry.Handler {
     }
 
     // resolves 'type:' to the dimensions that type offers
-    protected abstract @Nullable Dimensions dimensionsFor(ActionContext context, Map<String, String> args);
+    protected abstract @Nullable Dimensions dimensionsFor(GuiActionContext context, Map<String, String> args);
 
     public interface Dimensions {
 

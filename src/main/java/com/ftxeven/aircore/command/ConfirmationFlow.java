@@ -3,7 +3,7 @@ package com.ftxeven.aircore.command;
 import com.ftxeven.aircore.command.BaseCommand.Context;
 import com.ftxeven.aircore.core.gui.OpenOptions;
 import com.ftxeven.aircore.gui.PluginGuiManager;
-import com.ftxeven.aircore.gui.action.GuiActions;
+import com.ftxeven.aircore.gui.action.ActionSupport;
 import com.ftxeven.aircore.util.TimeFormatter;
 import org.bukkit.entity.Player;
 
@@ -31,7 +31,7 @@ public final class ConfirmationFlow {
 
     private boolean tryOpenGui(Player viewer, Optional<String> guiId, Map<String, Object> attributes,
                                Map<String, String> placeholders, Function<String, String> flags) {
-        if (guiId.isEmpty() || !GuiActions.guiEnabled(guis.guis(), guiId.get())) {
+        if (guiId.isEmpty() || !ActionSupport.guiEnabled(guis.guis(), guiId.get())) {
             return false;
         }
         openGui(viewer, guiId.get(), attributes, placeholders, flags);

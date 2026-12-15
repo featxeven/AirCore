@@ -2,9 +2,9 @@ package com.ftxeven.aircore.gui.action;
 
 import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.core.gui.OpenOptions;
-import com.ftxeven.aircore.core.gui.action.ActionContext;
+import com.ftxeven.aircore.core.gui.action.GuiActionContext;
 import com.ftxeven.aircore.core.gui.action.ForwardNavigation;
-import com.ftxeven.aircore.core.gui.flag.FlagGate;
+import com.ftxeven.aircore.core.condition.FlagGate;
 import com.ftxeven.aircore.core.gui.nav.GuiContext;
 import com.ftxeven.aircore.core.gui.nav.ScreenKey;
 import com.ftxeven.aircore.core.gui.nav.ScreenState;
@@ -19,20 +19,20 @@ public final class ScreenOpener {
     private ScreenOpener() {
     }
 
-    public static void open(ActionContext context, String guiId, Map<String, Object> attributes) {
+    public static void open(GuiActionContext context, String guiId, Map<String, Object> attributes) {
         open(context, guiId, attributes, null);
     }
 
-    public static void open(ActionContext context, String guiId, Map<String, Object> attributes, @Nullable String page) {
+    public static void open(GuiActionContext context, String guiId, Map<String, Object> attributes, @Nullable String page) {
         open(context, guiId, attributes, page, Map.of(), FlagGate.NO_FLAGS);
     }
 
-    public static void open(ActionContext context, String guiId, Map<String, Object> attributes,
+    public static void open(GuiActionContext context, String guiId, Map<String, Object> attributes,
                             Map<String, String> extraPlaceholders, Function<String, String> flagResolver) {
         open(context, guiId, attributes, null, extraPlaceholders, flagResolver);
     }
 
-    public static void open(ActionContext context, String guiId, Map<String, Object> attributes, @Nullable String page,
+    public static void open(GuiActionContext context, String guiId, Map<String, Object> attributes, @Nullable String page,
                             Map<String, String> extraPlaceholders, Function<String, String> flagResolver) {
         GuiSession current = context.session();
         ScreenKey currentScreen = current.screenKey();

@@ -1,8 +1,9 @@
 package com.ftxeven.aircore.gui.action;
 
+import com.ftxeven.aircore.core.action.ActionArgs;
 import com.ftxeven.aircore.core.gui.GuiSession;
-import com.ftxeven.aircore.core.gui.action.ActionContext;
 import com.ftxeven.aircore.core.gui.action.DeferredNavigationAction;
+import com.ftxeven.aircore.core.gui.action.GuiActionContext;
 import com.ftxeven.aircore.gui.BaseHomeGui;
 import com.ftxeven.aircore.gui.BaseLeaderboardGui;
 import com.ftxeven.aircore.gui.BaseWorthGui;
@@ -30,8 +31,8 @@ public final class SearchAction extends DeferredNavigationAction {
     }
 
     @Override
-    protected @Nullable Destination destinationFor(ActionContext context, Map<String, String> args) {
-        String type = GuiActions.requireType(context, VERB, args);
+    protected @Nullable Destination destinationFor(GuiActionContext context, Map<String, String> args) {
+        String type = ActionArgs.requireType(context, VERB, args);
         if (type == null) {
             return null;
         }
@@ -40,7 +41,7 @@ public final class SearchAction extends DeferredNavigationAction {
             case "leaderboard" -> leaderboardDestination(context, args);
             case "worth" -> worthDestination(context, args);
             default -> {
-                GuiActions.warnUnknownType(context, VERB, type);
+                ActionArgs.warnUnknownType(context, VERB, type);
                 yield null;
             }
         };
@@ -51,17 +52,17 @@ public final class SearchAction extends DeferredNavigationAction {
         return "query";
     }
 
-    private @Nullable Destination homeDestination(ActionContext context, Map<String, String> args) {
+    private @Nullable Destination homeDestination(GuiActionContext context, Map<String, String> args) {
         String guiId = searchGui(context, args, HomeSearchGui.ROLE);
         return guiId != null ? new QueryDestination(guiId, "homes.search", BaseHomeGui.ATTR_SEARCH_QUERY) : null;
     }
 
-    private @Nullable Destination worthDestination(ActionContext context, Map<String, String> args) {
+    private @Nullable Destination worthDestination(GuiActionContext context, Map<String, String> args) {
         String guiId = searchGui(context, args, WorthSearchGui.ROLE);
         return guiId != null ? new QueryDestination(guiId, "worth.search", BaseWorthGui.ATTR_SEARCH_QUERY) : null;
     }
 
-    private @Nullable Destination leaderboardDestination(ActionContext context, Map<String, String> args) {
+    private @Nullable Destination leaderboardDestination(GuiActionContext context, Map<String, String> args) {
         GuiSession session = context.session();
         String boardId = BaseLeaderboardGui.boardOf(session, guis.layouts().layout(session.definition()));
         if (boardId == null) {
@@ -76,7 +77,7 @@ public final class SearchAction extends DeferredNavigationAction {
 
     // Destination resolution
 
-    private @Nullable String searchGui(ActionContext context, Map<String, String> args, String role) {
+    private @Nullable String searchGui(GuiActionContext context, Map<String, String> args, String role) {
         String explicit = args.get("gui");
         if (explicit != null && !explicit.isBlank()) {
             return explicitGui(context, explicit.trim(), role);
@@ -103,8 +104,8 @@ public final class SearchAction extends DeferredNavigationAction {
         };
     }
 
-    private @Nullable String explicitGui(ActionContext context, String guiId, String role) {
-        if (!GuiActions.guiEnabled(context.manager(), guiId)) {
+    private @Nullable String explicitGui(GuiActionContext context, String guiId, String role) {
+        if (!ActionSupport.guiEnabled(context.manager(), guiId)) {
             context.logger().warning("[" + VERB + "] action on item '" + context.itemKey() + "' in GUI '"
                     + context.guiId() + "' points 'gui:' at '" + guiId + "', which isn't a registered/enabled GUI - "
                     + "it will not do anything until this is fixed");

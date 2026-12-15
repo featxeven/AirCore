@@ -6,7 +6,7 @@ import com.ftxeven.aircore.core.command.CommandDispatch;
 import com.ftxeven.aircore.core.command.CommandDispatch.Availability;
 import com.ftxeven.aircore.core.gui.OpenOptions;
 import com.ftxeven.aircore.gui.PluginGuiManager;
-import com.ftxeven.aircore.gui.action.GuiActions;
+import com.ftxeven.aircore.gui.action.ActionSupport;
 import com.ftxeven.aircore.gui.render.GuiFlags;
 import com.ftxeven.aircore.model.NamedLocation;
 import com.ftxeven.aircore.model.TeleportType;
@@ -123,7 +123,7 @@ public final class WarpCommand extends BaseCommand {
 
     private void openMainOrList(CommandSender sender, String[] args) {
         Optional<String> menuGui = config().gui("menu", args);
-        if (sender instanceof Player player && menuGui.isPresent() && GuiActions.guiEnabled(guis.guis(), menuGui.get())) {
+        if (sender instanceof Player player && menuGui.isPresent() && ActionSupport.guiEnabled(guis.guis(), menuGui.get())) {
             Function<String, String> flags = GuiFlags.forWarp(player, teleport.get(), null);
             guis.guis().open(player, menuGui.get(), new LinkedHashMap<>(), new OpenOptions(flags, Map.of(), OpenOptions.Kind.ENTRY, List.of()));
             return;

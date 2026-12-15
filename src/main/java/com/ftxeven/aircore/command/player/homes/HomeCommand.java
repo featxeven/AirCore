@@ -3,9 +3,9 @@ package com.ftxeven.aircore.command.player.homes;
 import com.ftxeven.aircore.command.BaseCommand;
 import com.ftxeven.aircore.command.ConfirmationFlow;
 import com.ftxeven.aircore.core.gui.OpenOptions;
-import com.ftxeven.aircore.core.gui.flag.FlagGate;
+import com.ftxeven.aircore.core.condition.FlagGate;
 import com.ftxeven.aircore.gui.PluginGuiManager;
-import com.ftxeven.aircore.gui.action.GuiActions;
+import com.ftxeven.aircore.gui.action.ActionSupport;
 import com.ftxeven.aircore.gui.render.GuiFlags;
 import com.ftxeven.aircore.gui.render.GuiPlaceholders;
 import com.ftxeven.aircore.model.Home;
@@ -59,7 +59,7 @@ public final class HomeCommand extends BaseCommand {
 
     private void openMenuOrBrowse(Player player, String[] args) {
         Optional<String> menuGui = config().gui("menu", args);
-        if (menuGui.isPresent() && GuiActions.guiEnabled(guis.guis(), menuGui.get())) {
+        if (menuGui.isPresent() && ActionSupport.guiEnabled(guis.guis(), menuGui.get())) {
             guis.guis().open(player, menuGui.get(), new LinkedHashMap<>(),
                     new OpenOptions(FlagGate.NO_FLAGS, Map.of(), OpenOptions.Kind.ENTRY, List.of()));
             return;

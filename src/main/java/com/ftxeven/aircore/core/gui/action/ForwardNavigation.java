@@ -1,5 +1,6 @@
 package com.ftxeven.aircore.core.gui.action;
 
+import com.ftxeven.aircore.core.action.ActionTokens;
 import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.core.gui.nav.LockedContext;
 import com.ftxeven.aircore.core.gui.nav.ScreenKey;
@@ -24,11 +25,11 @@ public final class ForwardNavigation {
 
     // Parsing
 
-    public static Parsed parse(String raw, ActionContext context) {
+    public static Parsed parse(String raw, GuiActionContext context) {
         return parse(raw, context, null);
     }
 
-    public static Parsed parse(String raw, ActionContext context, @Nullable String valueKey) {
+    public static Parsed parse(String raw, GuiActionContext context, @Nullable String valueKey) {
         String args = raw == null ? "" : raw;
         Parsed.Builder builder = new Parsed.Builder();
 
@@ -54,7 +55,7 @@ public final class ForwardNavigation {
         return builder.build();
     }
 
-    private static void applyToken(Parsed.Builder builder, String token, @Nullable String valueKey, ActionContext context) {
+    private static void applyToken(Parsed.Builder builder, String token, @Nullable String valueKey, GuiActionContext context) {
         int sep = token.indexOf(':');
         if (sep <= 0) {
             context.logger().warning("Malformed navigation param '" + token + "'");
@@ -78,7 +79,7 @@ public final class ForwardNavigation {
         }
     }
 
-    private static void applyRestoreToken(Parsed.Builder builder, String entry, ActionContext context) {
+    private static void applyRestoreToken(Parsed.Builder builder, String entry, GuiActionContext context) {
         int sep = entry.indexOf(':');
         if (sep <= 0) {
             context.logger().warning("Malformed restore entry '" + entry + "'");
@@ -94,7 +95,7 @@ public final class ForwardNavigation {
         }
     }
 
-    private static void putDimensioned(Map<String, String> target, String kind, String rest, ActionContext context) {
+    private static void putDimensioned(Map<String, String> target, String kind, String rest, GuiActionContext context) {
         int sep = rest.indexOf(':');
         if (sep <= 0) {
             context.logger().warning("Navigation param is missing ':<value>' in '" + kind + ":" + rest + "'");
@@ -108,7 +109,7 @@ public final class ForwardNavigation {
     // Resolution
 
     // expands placeholders in the destination gui id and resolves its target
-    public static ScreenKey resolveForwardScreen(ActionContext context, String guiId, ScreenKey currentScreen, Parsed parsed) {
+    public static ScreenKey resolveForwardScreen(GuiActionContext context, String guiId, ScreenKey currentScreen, Parsed parsed) {
         String resolvedGuiId = Placeholders.apply(context.viewer(), guiId, context.placeholders());
         UUID target = parsed.target() != null
                 ? resolveTarget(parsed.target(), currentScreen.target(), context)
@@ -117,7 +118,7 @@ public final class ForwardNavigation {
     }
 
     // resolves the destination's context field-by-field
-    public static ScreenState resolveForwardState(ActionContext context, ScreenKey destination, ScreenState sourceLive, Parsed parsed) {
+    public static ScreenState resolveForwardState(GuiActionContext context, ScreenKey destination, ScreenState sourceLive, Parsed parsed) {
         LockedContext locked = context.manager().lockedContext(context.viewer().getUniqueId(), destination);
 
         int page = resolvePage(parsed.page(), locked.page(), sourceLive.page(), context);
@@ -134,7 +135,7 @@ public final class ForwardNavigation {
     }
 
     // 'restore:<...>' pins ONLY the named fields into 'current's own locked context
-    public static void applyRestore(ActionContext context, GuiSession current, ScreenState live, Parsed parsed) {
+    public static void applyRestore(GuiActionContext context, GuiSession current, ScreenState live, Parsed parsed) {
         if (!parsed.restoreSpecified()) {
             return;
         }
@@ -159,7 +160,7 @@ public final class ForwardNavigation {
         context.manager().lockContextFields(context.viewer().getUniqueId(), current.screenKey(), page, attributes);
     }
 
-    private static int resolvePage(@Nullable String override, @Nullable Integer lockedPage, int sourceLivePage, ActionContext context) {
+    private static int resolvePage(@Nullable String override, @Nullable Integer lockedPage, int sourceLivePage, GuiActionContext context) {
         if (override != null && !override.equalsIgnoreCase("current")) {
             Integer resolved = resolveForwardPageStep(sourceLivePage, override.trim(), context);
             if (resolved != null) {
@@ -172,7 +173,7 @@ public final class ForwardNavigation {
         return sourceLivePage;
     }
 
-    private static @Nullable Integer resolveForwardPageStep(int basePage, String step, ActionContext context) {
+    private static @Nullable Integer resolveForwardPageStep(int basePage, String step, GuiActionContext context) {
         return switch (step.toLowerCase(Locale.ROOT)) {
             case "first" -> 1;
             case "next" -> basePage + 1;
@@ -186,7 +187,7 @@ public final class ForwardNavigation {
         };
     }
 
-    private static @Nullable Integer parseAbsolutePage(String step, ActionContext context) {
+    private static @Nullable Integer parseAbsolutePage(String step, GuiActionContext context) {
         try {
             return Math.max(1, Integer.parseInt(step.trim()));
         } catch (NumberFormatException e) {
@@ -195,7 +196,7 @@ public final class ForwardNavigation {
         }
     }
 
-    private static @Nullable UUID resolveTarget(String override, @Nullable UUID fallback, ActionContext context) {
+    private static @Nullable UUID resolveTarget(String override, @Nullable UUID fallback, GuiActionContext context) {
         if (override.equalsIgnoreCase("current")) {
             return fallback;
         }

@@ -2,16 +2,17 @@ package com.ftxeven.aircore.gui.action;
 
 import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.config.FilterConfig;
+import com.ftxeven.aircore.core.action.ActionArgs;
+import com.ftxeven.aircore.core.action.ActionRegistry;
+import com.ftxeven.aircore.core.action.ActionTokens;
 import com.ftxeven.aircore.core.gui.GuiManager;
 import com.ftxeven.aircore.core.gui.GuiSession;
-import com.ftxeven.aircore.core.gui.action.ActionContext;
-import com.ftxeven.aircore.core.gui.action.ActionRegistry;
-import com.ftxeven.aircore.core.gui.action.ActionTokens;
 import com.ftxeven.aircore.core.gui.action.ForwardNavigation;
+import com.ftxeven.aircore.core.gui.action.GuiActionContext;
 import com.ftxeven.aircore.core.gui.nav.ScreenState;
-import com.ftxeven.aircore.model.Home;
 import com.ftxeven.aircore.gui.render.GuiFlags;
 import com.ftxeven.aircore.gui.render.GuiPlaceholders;
+import com.ftxeven.aircore.model.Home;
 import com.ftxeven.aircore.module.homes.HomesModule;
 import com.ftxeven.aircore.util.Placeholders;
 import org.bukkit.entity.Player;
@@ -21,7 +22,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
 
-public final class CustomizeAction implements ActionRegistry.Handler {
+public final class CustomizeAction implements ActionRegistry.Handler<GuiActionContext> {
 
     private static final String VERB = "customize";
 
@@ -38,20 +39,20 @@ public final class CustomizeAction implements ActionRegistry.Handler {
     }
 
     @Override
-    public void execute(ActionContext context, String args) {
-        String type = GuiActions.requireType(context, VERB, args);
+    public void execute(GuiActionContext context, String args) {
+        String type = ActionArgs.requireType(context, VERB, args);
         if (type == null) {
             return;
         }
         switch (type) {
             case "home" -> customizeHome(context, args);
-            default -> GuiActions.warnUnknownType(context, VERB, type);
+            default -> ActionArgs.warnUnknownType(context, VERB, type);
         }
     }
 
     // home
 
-    private void customizeHome(ActionContext context, String args) {
+    private void customizeHome(GuiActionContext context, String args) {
         String guiId = ActionTokens.parse(args).get("gui");
         if (guiId != null && !guiId.isBlank()) {
             openCustomizeGui(context, args, guiId);
@@ -61,13 +62,13 @@ public final class CustomizeAction implements ActionRegistry.Handler {
     }
 
     // '[customize] type:home gui:<gui> id:<home> restore:<...>'
-    private void openCustomizeGui(ActionContext context, String args, String guiId) {
-        if (!GuiActions.guiEnabled(guis, guiId)) {
+    private void openCustomizeGui(GuiActionContext context, String args, String guiId) {
+        if (!ActionSupport.guiEnabled(guis, guiId)) {
             logger.warning("Action '[customize] type:home gui:" + guiId + "' points at gui '" + guiId
                     + "', which isn't a registered/enabled GUI - it will not do anything until this is fixed");
             return;
         }
-        String homeName = GuiActions.resolveArgOrAttribute(context, args, "id");
+        String homeName = ActionSupport.resolveArgOrAttribute(context, args, "id");
         if (homeName == null) {
             logger.warning("Action '[customize] type:home gui:" + guiId + "' is missing a required 'id:' argument "
                     + "and this screen has no home context to fall back on - it will not do anything until this is fixed");
@@ -93,8 +94,8 @@ public final class CustomizeAction implements ActionRegistry.Handler {
     }
 
     // '[customize] type:home icon:<icon|all>'
-    private void applyIcon(ActionContext context, String args) {
-        String homeName = GuiActions.resolveArgOrAttribute(context, args, "id");
+    private void applyIcon(GuiActionContext context, String args) {
+        String homeName = ActionSupport.resolveArgOrAttribute(context, args, "id");
         if (homeName == null) {
             logger.warning("Action '[customize] type:home' has no 'id:' argument and this screen has no home "
                     + "context to fall back on - it will not do anything until this is fixed");
@@ -123,7 +124,7 @@ public final class CustomizeAction implements ActionRegistry.Handler {
 
         String icon = iconToken.equalsIgnoreCase(FilterConfig.ALL_ID) ? null : iconToken;
         homes.get().setIcon(owner, homeName, icon);
-        GuiActions.refreshLater(context);
+        ActionSupport.refreshLater(context);
     }
 
     private boolean canAssign(Player player, String iconToken) {

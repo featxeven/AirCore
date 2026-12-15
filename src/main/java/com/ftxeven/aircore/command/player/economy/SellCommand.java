@@ -3,7 +3,7 @@ package com.ftxeven.aircore.command.player.economy;
 import com.ftxeven.aircore.command.BaseCommand;
 import com.ftxeven.aircore.core.gui.OpenOptions;
 import com.ftxeven.aircore.gui.PluginGuiManager;
-import com.ftxeven.aircore.gui.action.GuiActions;
+import com.ftxeven.aircore.gui.action.ActionSupport;
 import com.ftxeven.aircore.gui.render.GuiFlags;
 import com.ftxeven.aircore.module.economy.EconomyModule;
 import com.ftxeven.aircore.module.economy.sell.SellHandler;
@@ -51,7 +51,7 @@ public final class SellCommand extends BaseCommand {
     }
 
     private Optional<String> resolveGui(String key, String[] args) {
-        return config().gui(key, args).filter(guiId -> GuiActions.guiEnabled(guis.guis(), guiId));
+        return config().gui(key, args).filter(guiId -> ActionSupport.guiEnabled(guis.guis(), guiId));
     }
 
     // Applying

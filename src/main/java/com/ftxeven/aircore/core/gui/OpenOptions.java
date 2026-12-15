@@ -1,6 +1,6 @@
 package com.ftxeven.aircore.core.gui;
 
-import com.ftxeven.aircore.core.gui.flag.FlagGate;
+import com.ftxeven.aircore.core.condition.FlagGate;
 import com.ftxeven.aircore.core.gui.nav.GuiContext;
 import com.ftxeven.aircore.core.gui.nav.ScreenKey;
 import com.ftxeven.aircore.core.gui.nav.ScreenState;

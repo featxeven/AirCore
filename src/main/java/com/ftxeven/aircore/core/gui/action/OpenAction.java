@@ -1,5 +1,6 @@
 package com.ftxeven.aircore.core.gui.action;
 
+import com.ftxeven.aircore.core.action.ActionRegistry;
 import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.core.gui.OpenOptions;
 import com.ftxeven.aircore.core.gui.nav.GuiContext;
@@ -12,10 +13,10 @@ import java.util.LinkedHashMap;
 // [open] gui:<id> <optional params>  -  forward navigation
 // [open] context:true                -  back navigation
 
-public final class OpenAction implements ActionRegistry.Handler {
+public final class OpenAction implements ActionRegistry.Handler<GuiActionContext> {
 
     @Override
-    public void execute(ActionContext context, String args) {
+    public void execute(GuiActionContext context, String args) {
         ForwardNavigation.Parsed parsed = ForwardNavigation.parse(args, context);
 
         GuiSession current = context.session();

@@ -1,7 +1,7 @@
 package com.ftxeven.aircore.core.gui.render;
 
 import com.ftxeven.aircore.core.gui.config.ItemConfig;
-import com.ftxeven.aircore.core.gui.flag.FlagGate;
+import com.ftxeven.aircore.core.condition.FlagGate;
 import com.ftxeven.aircore.util.Messenger;
 import com.ftxeven.aircore.util.Placeholders;
 import org.bukkit.Color;

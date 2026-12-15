@@ -1,9 +1,10 @@
 package com.ftxeven.aircore.gui.action;
 
+import com.ftxeven.aircore.core.action.ActionArgs;
+import com.ftxeven.aircore.core.action.ActionRegistry;
+import com.ftxeven.aircore.core.action.ActionTokens;
 import com.ftxeven.aircore.core.gui.GuiManager;
-import com.ftxeven.aircore.core.gui.action.ActionContext;
-import com.ftxeven.aircore.core.gui.action.ActionRegistry;
-import com.ftxeven.aircore.core.gui.action.ActionTokens;
+import com.ftxeven.aircore.core.gui.action.GuiActionContext;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
@@ -14,7 +15,7 @@ import java.util.logging.Logger;
  * [preview] type:worth gui:<id> page:<first|next|previous|N>
  * 'page:' is optional on both
  */
-public final class PreviewAction implements ActionRegistry.Handler {
+public final class PreviewAction implements ActionRegistry.Handler<GuiActionContext> {
 
     private static final String VERB = "preview";
 
@@ -27,21 +28,21 @@ public final class PreviewAction implements ActionRegistry.Handler {
     }
 
     @Override
-    public void execute(ActionContext context, String args) {
-        String type = GuiActions.requireType(context, VERB, args);
+    public void execute(GuiActionContext context, String args) {
+        String type = ActionArgs.requireType(context, VERB, args);
         if (type == null) {
             return;
         }
         switch (type) {
             case "kit" -> previewKit(context, args);
             case "worth" -> previewWorth(context, args);
-            default -> GuiActions.warnUnknownType(context, VERB, type);
+            default -> ActionArgs.warnUnknownType(context, VERB, type);
         }
     }
 
     // kit
 
-    private void previewKit(ActionContext context, String args) {
+    private void previewKit(GuiActionContext context, String args) {
         Map<String, String> tokens = ActionTokens.parse(args);
         String guiId = requireGui("kit", tokens);
         if (guiId == null) {
@@ -60,7 +61,7 @@ public final class PreviewAction implements ActionRegistry.Handler {
 
     // worth
 
-    private void previewWorth(ActionContext context, String args) {
+    private void previewWorth(GuiActionContext context, String args) {
         Map<String, String> tokens = ActionTokens.parse(args);
         String guiId = requireGui("worth", tokens);
         if (guiId != null) {
@@ -77,7 +78,7 @@ public final class PreviewAction implements ActionRegistry.Handler {
                     + "do anything until this is fixed");
             return null;
         }
-        if (!GuiActions.guiEnabled(guis, guiId)) {
+        if (!ActionSupport.guiEnabled(guis, guiId)) {
             logger.warning("Action '[preview] type:" + type + " gui:" + guiId + "' points at gui '" + guiId
                     + "', which isn't a registered/enabled GUI - it will not do anything until this is fixed");
             return null;

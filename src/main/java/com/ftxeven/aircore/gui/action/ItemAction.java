@@ -1,8 +1,9 @@
 package com.ftxeven.aircore.gui.action;
 
 import com.ftxeven.aircore.config.ConfigManager;
-import com.ftxeven.aircore.core.gui.action.ActionContext;
-import com.ftxeven.aircore.core.gui.action.ActionTokens;
+import com.ftxeven.aircore.core.action.ActionArgs;
+import com.ftxeven.aircore.core.action.ActionTokens;
+import com.ftxeven.aircore.core.gui.action.GuiActionContext;
 import com.ftxeven.aircore.gui.BaseHoldingGui;
 import com.ftxeven.aircore.gui.render.GuiFlags;
 import com.ftxeven.aircore.gui.render.GuiPlaceholders;
@@ -36,21 +37,21 @@ public final class ItemAction implements ConfirmableAction {
     }
 
     @Override
-    public void execute(ActionContext context, String args) {
-        String type = GuiActions.requireType(context, VERB, args);
+    public void execute(GuiActionContext context, String args) {
+        String type = ActionArgs.requireType(context, VERB, args);
         if (type == null) {
             return;
         }
         switch (type) {
             case "disposal" -> disposal(context, ActionTokens.parse(args));
             case "sell" -> sell(context, ActionTokens.parse(args));
-            default -> GuiActions.warnUnknownType(context, VERB, type);
+            default -> ActionArgs.warnUnknownType(context, VERB, type);
         }
     }
 
     @Override
-    public Decision decide(ActionContext context, Map<String, String> args) {
-        String type = GuiActions.requireType(context, VERB, args);
+    public Decision decide(GuiActionContext context, Map<String, String> args) {
+        String type = ActionArgs.requireType(context, VERB, args);
         if (type == null) {
             return Decision.immediate();
         }
@@ -58,7 +59,7 @@ public final class ItemAction implements ConfirmableAction {
             case "disposal" -> decideDisposal(context, args);
             case "sell" -> decideSell(context, args);
             default -> {
-                GuiActions.warnUnknownType(context, VERB, type);
+                ActionArgs.warnUnknownType(context, VERB, type);
                 yield Decision.immediate();
             }
         };
@@ -66,7 +67,7 @@ public final class ItemAction implements ConfirmableAction {
 
     // disposal
 
-    private void disposal(ActionContext context, Map<String, String> args) {
+    private void disposal(GuiActionContext context, Map<String, String> args) {
         Player player = context.viewer();
         Scope scope = scope(args);
         int amount = disposalAmount(player, scope);
@@ -83,10 +84,10 @@ public final class ItemAction implements ConfirmableAction {
 
         services.commandCooldowns().complete(DISPOSAL_COMMAND_KEY, player, new String[0]);
         context.messenger().send(player, configs.lang().get("utilities.disposal.success"), Map.of("amount", String.valueOf(amount)));
-        GuiActions.refreshLater(context);
+        ActionSupport.refreshLater(context);
     }
 
-    private Decision decideDisposal(ActionContext context, Map<String, String> args) {
+    private Decision decideDisposal(GuiActionContext context, Map<String, String> args) {
         Player player = context.viewer();
         Scope scope = scope(args);
         int amount = disposalAmount(player, scope);
@@ -117,7 +118,7 @@ public final class ItemAction implements ConfirmableAction {
 
     // sell
 
-    private void sell(ActionContext context, Map<String, String> args) {
+    private void sell(GuiActionContext context, Map<String, String> args) {
         Player player = context.viewer();
         Scope scope = scope(args);
         boolean skipInvalid = configs.economy().gui().sell().skipInvalidItems();
@@ -139,10 +140,10 @@ public final class ItemAction implements ConfirmableAction {
         Map<String, String> placeholders = new LinkedHashMap<>();
         GuiPlaceholders.formatSellAmount(placeholders, economy.get().formatter(), "amount", "tax", sold);
         context.messenger().send(player, configs.lang().get("economy.sell.success"), placeholders);
-        GuiActions.refreshLater(context);
+        ActionSupport.refreshLater(context);
     }
 
-    private Decision decideSell(ActionContext context, Map<String, String> args) {
+    private Decision decideSell(GuiActionContext context, Map<String, String> args) {
         Player player = context.viewer();
         Scope scope = scope(args);
         boolean skipInvalid = configs.economy().gui().sell().skipInvalidItems();

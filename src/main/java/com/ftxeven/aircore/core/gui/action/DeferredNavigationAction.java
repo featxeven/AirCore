@@ -1,5 +1,7 @@
 package com.ftxeven.aircore.core.gui.action;
 
+import com.ftxeven.aircore.core.action.ActionRegistry;
+import com.ftxeven.aircore.core.action.ActionTokens;
 import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.core.gui.OpenOptions;
 import com.ftxeven.aircore.core.gui.nav.GuiContext;
@@ -18,16 +20,16 @@ import java.util.Map;
  * Destination (screen, input prompt, resulting attributes) the answer lands on. The action
  * resolves any 'gui:' override itself, so destination.guiId() is always the final screen
  */
-public abstract class DeferredNavigationAction implements ActionRegistry.Handler {
+public abstract class DeferredNavigationAction implements ActionRegistry.Handler<GuiActionContext> {
 
-    protected abstract @Nullable Destination destinationFor(ActionContext context, Map<String, String> args);
+    protected abstract @Nullable Destination destinationFor(GuiActionContext context, Map<String, String> args);
 
     protected @Nullable String directValueKey() {
         return null;
     }
 
     @Override
-    public final void execute(ActionContext context, String args) {
+    public final void execute(GuiActionContext context, String args) {
         Destination destination = destinationFor(context, ActionTokens.parse(args));
         if (destination == null) {
             return;
@@ -59,7 +61,7 @@ public abstract class DeferredNavigationAction implements ActionRegistry.Handler
                 navigate(context, current, forwardScreen, forward, backLink, ancestorChain, destination, answer));
     }
 
-    private void navigate(ActionContext context, GuiSession current, ScreenKey forwardScreen, ScreenState forward,
+    private void navigate(GuiActionContext context, GuiSession current, ScreenKey forwardScreen, ScreenState forward,
                           GuiContext backLink, List<String> ancestorChain, Destination destination, String answer) {
         context.manager().open(context.viewer(), forwardScreen.guiId(), new LinkedHashMap<>(current.placeholders()),
                 OpenOptions.forScreen(context.flagResolver(), forwardScreen, forward, backLink, ancestorChain, destination.attributesFor(answer)));
