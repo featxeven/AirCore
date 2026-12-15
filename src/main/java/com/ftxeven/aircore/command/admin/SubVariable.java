@@ -20,18 +20,23 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 public final class SubVariable implements CommandHandler {
 
+    private static final String SILENT_FLAG = "-s";
     private static final List<String> ACTIONS = List.of("get", "set", "add", "reset", "toggle", "list");
+    private static final Set<String> NOTIFYING_ACTIONS = Set.of("set", "add", "reset", "toggle");
 
     private final AirCore plugin;
     private final Messenger messenger;
@@ -58,18 +63,26 @@ public final class SubVariable implements CommandHandler {
     public int maxArgs() { return -1; }
 
     @Override
-    public String usage() { return "/aircore variable <get|set|add|reset|toggle|list> [key] [value] [player]"; }
+    public String usage() { return "/aircore variable <get|set|add|reset|toggle|list> [key] [value] [player] [-s]"; }
 
     @Override
     public void execute(CommandSender sender, String label, String subLabel, String[] args) {
-        switch (args[0].toLowerCase(Locale.ROOT)) {
-            case "get" -> executeGet(sender, args);
-            case "set" -> executeSet(sender, args);
-            case "add" -> executeAdd(sender, args);
-            case "reset" -> executeReset(sender, args);
-            case "toggle" -> executeToggle(sender, args);
-            case "list" -> executeList(sender, args);
-            default -> messenger.send(sender, configs.lang().get("errors.access.incorrect-usage"), Map.of("usage", usage()));
+        boolean silent = isSilent(args);
+        String[] params = silent ? Arrays.copyOf(args, args.length - 1) : args;
+
+        if (params.length == 0) {
+            sendUsage(sender);
+            return;
+        }
+
+        switch (params[0].toLowerCase(Locale.ROOT)) {
+            case "get" -> executeGet(sender, params);
+            case "set" -> executeSet(sender, params, silent);
+            case "add" -> executeAdd(sender, params, silent);
+            case "reset" -> executeReset(sender, params, silent);
+            case "toggle" -> executeToggle(sender, params, silent);
+            case "list" -> executeList(sender, params);
+            default -> sendUsage(sender);
         }
     }
 
@@ -100,7 +113,7 @@ public final class SubVariable implements CommandHandler {
         }
     }
 
-    private void executeSet(CommandSender sender, String[] args) {
+    private void executeSet(CommandSender sender, String[] args, boolean silent) {
         if (!requireArgCount(sender, args, 2, "key")) return;
         String key = args[1];
         if (!requireArgCount(sender, args, 3, "value")) return;
@@ -141,10 +154,10 @@ public final class SubVariable implements CommandHandler {
         }
 
         String newValue = (target.owner() == null ? module.get(key) : module.get(target.owner(), key)).orElse(variable.defaultValue());
-        notifyWrite(sender, target, "set", Map.of("variable", key, "value", newValue));
+        notifyWrite(sender, target, "set", Map.of("variable", key, "value", newValue), silent);
     }
 
-    private void executeAdd(CommandSender sender, String[] args) {
+    private void executeAdd(CommandSender sender, String[] args, boolean silent) {
         if (!requireArgCount(sender, args, 2, "key")) return;
         String key = args[1];
         if (!requireArgCount(sender, args, 3, "amount")) return;
@@ -178,10 +191,10 @@ public final class SubVariable implements CommandHandler {
         }
 
         String newValue = (target.owner() == null ? module.get(key) : module.get(target.owner(), key)).orElse(variable.defaultValue());
-        notifyWrite(sender, target, "add", Map.of("variable", key, "value", newValue, "amount", rawAmount));
+        notifyWrite(sender, target, "add", Map.of("variable", key, "value", newValue, "amount", rawAmount), silent);
     }
 
-    private void executeReset(CommandSender sender, String[] args) {
+    private void executeReset(CommandSender sender, String[] args, boolean silent) {
         if (!requireArgCount(sender, args, 2, "key")) return;
         String key = args[1];
 
@@ -200,10 +213,10 @@ public final class SubVariable implements CommandHandler {
             return;
         }
 
-        notifyWrite(sender, target, "reset", Map.of("variable", key, "value", variable.defaultValue()));
+        notifyWrite(sender, target, "reset", Map.of("variable", key, "value", variable.defaultValue()), silent);
     }
 
-    private void executeToggle(CommandSender sender, String[] args) {
+    private void executeToggle(CommandSender sender, String[] args, boolean silent) {
         if (!requireArgCount(sender, args, 2, "key")) return;
         String key = args[1];
 
@@ -230,7 +243,7 @@ public final class SubVariable implements CommandHandler {
 
         boolean newValue = Boolean.parseBoolean(
                 (target.owner() == null ? module.get(key) : module.get(target.owner(), key)).orElse(variable.defaultValue()));
-        notifyToggle(sender, target, key, newValue);
+        notifyToggle(sender, target, key, newValue, silent);
     }
 
     private void executeList(CommandSender sender, String[] args) {
@@ -289,6 +302,20 @@ public final class SubVariable implements CommandHandler {
 
     // Shared helpers
 
+    private static boolean isSilent(String[] args) {
+        return args.length > 0 && args[args.length - 1].equalsIgnoreCase(SILENT_FLAG);
+    }
+
+    private boolean isPlayerScoped(String key) {
+        return plugin.modules().variables().definition(key)
+                .map(d -> d.scope() != VariableScope.GLOBAL)
+                .orElse(false);
+    }
+
+    private void sendUsage(CommandSender sender) {
+        messenger.send(sender, configs.lang().get("errors.access.incorrect-usage"), Map.of("usage", usage()));
+    }
+
     private boolean requireArgCount(CommandSender sender, String[] args, int required, String argumentName) {
         if (args.length >= required) {
             return true;
@@ -337,7 +364,8 @@ public final class SubVariable implements CommandHandler {
         return Optional.empty();
     }
 
-    private void notifyWrite(CommandSender sender, Target target, String action, Map<String, String> basePlaceholders) {
+    private void notifyWrite(CommandSender sender, Target target, String action,
+                             Map<String, String> basePlaceholders, boolean silent) {
         String base = "general.commands.variables." + action + ".";
 
         if (target.owner() == null) {
@@ -353,10 +381,12 @@ public final class SubVariable implements CommandHandler {
         withTarget.put("target", target.label());
         messenger.send(sender, configs.lang().get(base + "other"), withTarget);
 
-        feedback.notifyTarget(sender, target.owner(), configs.lang().get(base + "by"), basePlaceholders);
+        if (!silent) {
+            feedback.notifyTarget(sender, target.owner(), configs.lang().get(base + "by"), basePlaceholders);
+        }
     }
 
-    private void notifyToggle(CommandSender sender, Target target, String key, boolean newValue) {
+    private void notifyToggle(CommandSender sender, Target target, String key, boolean newValue, boolean silent) {
         String suffix = newValue ? "enabled" : "disabled";
         String base = "general.commands.variables.toggle.";
         Map<String, String> placeholders = Map.of("variable", key);
@@ -374,7 +404,9 @@ public final class SubVariable implements CommandHandler {
         withTarget.put("target", target.label());
         messenger.send(sender, configs.lang().get(base + suffix + "-for"), withTarget);
 
-        feedback.notifyTarget(sender, target.owner(), configs.lang().get(base + suffix + "-by"), placeholders);
+        if (!silent) {
+            feedback.notifyTarget(sender, target.owner(), configs.lang().get(base + suffix + "-by"), placeholders);
+        }
     }
 
     private void error(CommandSender sender, String path, Map<String, String> placeholders) {
@@ -401,10 +433,19 @@ public final class SubVariable implements CommandHandler {
             case "set", "add" -> 3;
             default -> 2; // get, reset, toggle
         };
+        int current = args.length - 1;
+        boolean acceptsSilent = NOTIFYING_ACTIONS.contains(action) && isPlayerScoped(args[1]);
 
-        if (args.length - 1 == playerIndex) {
-            List<String> onlineNames = Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
-            return CommandDispatcher.filterPrefix(onlineNames, args[playerIndex]);
+        if (current == playerIndex) {
+            List<String> suggestions = Bukkit.getOnlinePlayers().stream()
+                    .map(Player::getName)
+                    .collect(Collectors.toCollection(ArrayList::new));
+            if (acceptsSilent) suggestions.add(SILENT_FLAG);
+            return CommandDispatcher.filterPrefix(suggestions, args[current]);
+        }
+
+        if (acceptsSilent && current == playerIndex + 1 && !args[playerIndex].equalsIgnoreCase(SILENT_FLAG)) {
+            return CommandDispatcher.filterPrefix(List.of(SILENT_FLAG), args[current]);
         }
 
         return List.of();
