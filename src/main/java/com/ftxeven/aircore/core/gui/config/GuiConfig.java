@@ -14,17 +14,35 @@ public record GuiConfig(
         GuiSettings settings,
         Map<String, ItemConfig> items,
         @Nullable ConfigurationSection layout,
-        Map<String, ContextOverride> contexts
+        Map<String, ContextOverride> contexts,
+        Map<Integer, PageOverride> pages
 ) {
     public GuiConfig {
         items = Collections.unmodifiableMap(new LinkedHashMap<>(items));
         contexts = Map.copyOf(contexts);
+        pages = Map.copyOf(pages);
     }
 
-    public record ContextOverride(GuiSettings settings, Map<String, ItemConfig> items, @Nullable ConfigurationSection layout) {
+    public record ContextOverride(GuiSettings settings, Map<String, ItemConfig> items, @Nullable ConfigurationSection layout,
+                                  Map<Integer, PageOverride> pages) {
         public ContextOverride {
             items = Map.copyOf(items);
+            pages = Map.copyOf(pages);
         }
+    }
+
+    public record PageOverride(GuiSettings settings, Map<String, ItemConfig> items, @Nullable ConfigurationSection layout) {
+        public PageOverride {
+            items = Collections.unmodifiableMap(new LinkedHashMap<>(items));
+        }
+    }
+
+    // The version of this GUI to show on the given page
+    public GuiConfig forPage(int page) {
+        PageOverride override = pages.get(page);
+        return override == null
+                ? this
+                : new GuiConfig(id, role, override.settings(), override.items(), override.layout(), Map.of(), Map.of());
     }
 
     // Resolves what this GUI should look like given the chain of screens the player navigated
@@ -41,7 +59,7 @@ public record GuiConfig(
             }
         }
 
-        return best == null ? this : new GuiConfig(id, role, best.settings(), best.items(), best.layout(), Map.of());
+        return best == null ? this : new GuiConfig(id, role, best.settings(), best.items(), best.layout(), Map.of(), best.pages());
     }
 
     private static String[] parseContextPath(String key) {

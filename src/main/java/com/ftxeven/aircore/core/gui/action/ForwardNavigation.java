@@ -13,7 +13,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Parses and resolves the 'gui:/page:/target:/<kind>:<dimension>:<value>' + 'restore:<...>'
+ * Parses and resolves the 'gui:/page:/target:/replace:/<kind>:<dimension>:<value>' + 'restore:<...>'
  * syntax shared by every action that navigates forward to another screen
  */
 public final class ForwardNavigation {
@@ -74,6 +74,7 @@ public final class ForwardNavigation {
             case "page" -> builder.page = rest;
             case "target" -> builder.target = rest;
             case "context" -> builder.context = Boolean.parseBoolean(rest);
+            case "replace" -> builder.replace = Boolean.parseBoolean(rest);
             case "type" -> { } // consumed by the verb's own type
             default -> putDimensioned(builder.dimensions, key, rest, context);
         }
@@ -119,11 +120,15 @@ public final class ForwardNavigation {
 
     // resolves the destination's context field-by-field
     public static ScreenState resolveForwardState(GuiActionContext context, ScreenKey destination, ScreenState sourceLive, Parsed parsed) {
-        LockedContext locked = context.manager().lockedContext(context.viewer().getUniqueId(), destination);
+        UUID viewer = context.viewer().getUniqueId();
+        LockedContext locked = context.manager().lockedContext(viewer, destination);
+        ScreenState last = context.manager().liveState(viewer, destination);
 
-        int page = resolvePage(parsed.page(), locked.page(), sourceLive.page(), context);
+        int page = resolvePage(parsed.page(), locked.page(), last.page(), sourceLive.page(), context);
 
-        Map<String, String> attributes = new LinkedHashMap<>(sourceLive.attributes());
+        Map<String, String> attributes = parsed.replace()
+                ? new LinkedHashMap<>()
+                : new LinkedHashMap<>(sourceLive.attributes());
         parsed.dimensions().forEach((key, value) -> {
             if (!value.equalsIgnoreCase("current")) {
                 attributes.put(key, Placeholders.apply(context.viewer(), value, context.placeholders()));
@@ -160,9 +165,15 @@ public final class ForwardNavigation {
         context.manager().lockContextFields(context.viewer().getUniqueId(), current.screenKey(), page, attributes);
     }
 
-    private static int resolvePage(@Nullable String override, @Nullable Integer lockedPage, int sourceLivePage, GuiActionContext context) {
+    // an explicit step wins, then a page pinned by restore:<page:...>, then the page being left. 'page:cached' swaps
+    // that last fallback for the page the destination itself was last on (1 if it was never open)
+    private static int resolvePage(@Nullable String override, @Nullable Integer lockedPage, int cachedPage, int sourceLivePage, GuiActionContext context) {
         if (override != null && !override.equalsIgnoreCase("current")) {
-            Integer resolved = resolveForwardPageStep(sourceLivePage, override.trim(), context);
+            String step = override.trim();
+            if (step.equalsIgnoreCase("persist")) {
+                return lockedPage != null ? lockedPage : cachedPage;
+            }
+            Integer resolved = resolveForwardPageStep(sourceLivePage, step, context);
             if (resolved != null) {
                 return resolved;
             }
@@ -191,7 +202,7 @@ public final class ForwardNavigation {
         try {
             return Math.max(1, Integer.parseInt(step.trim()));
         } catch (NumberFormatException e) {
-            context.logger().warning("Invalid 'page:" + step + "', expected first/next/previous or a number");
+            context.logger().warning("Invalid 'page:" + step + "', expected first/next/previous/persist or a number");
             return null;
         }
     }
@@ -223,6 +234,7 @@ public final class ForwardNavigation {
             @Nullable String page,
             @Nullable String target,
             boolean context,
+            boolean replace,
             @Nullable String value,
             Map<String, String> dimensions,
             boolean restoreSpecified,
@@ -230,7 +242,7 @@ public final class ForwardNavigation {
             Map<String, String> restoreDimensions
     ) {
         public boolean hasForwardParams() {
-            return guiId != null || page != null || target != null || !dimensions.isEmpty();
+            return guiId != null || page != null || target != null || replace || !dimensions.isEmpty();
         }
 
         private static final class Builder {
@@ -238,6 +250,7 @@ public final class ForwardNavigation {
             String page;
             String target;
             boolean context;
+            boolean replace;
             String value;
             final Map<String, String> dimensions = new LinkedHashMap<>();
             boolean restoreSpecified;
@@ -245,7 +258,7 @@ public final class ForwardNavigation {
             final Map<String, String> restoreDimensions = new LinkedHashMap<>();
 
             Parsed build() {
-                return new Parsed(guiId, page, target, context, value, dimensions, restoreSpecified, restorePage, restoreDimensions);
+                return new Parsed(guiId, page, target, context, replace, value, dimensions, restoreSpecified, restorePage, restoreDimensions);
             }
         }
     }
