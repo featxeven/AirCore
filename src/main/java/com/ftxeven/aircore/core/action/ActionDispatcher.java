@@ -10,14 +10,15 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import java.util.logging.Level;
 
-// Runs "[key] args" lines against a registry. Besides looking handlers up, it owns the two keys that are about
-// running itself rather than doing something: [requirement] stops the list, [delay] defers one line
 public final class ActionDispatcher<C extends ActionContext> {
 
     private static final String CONFIRM_PREFIX = "confirm:";
+    private static final CompletableFuture<Boolean> PROCEED = CompletableFuture.completedFuture(true);
+    private static final CompletableFuture<Boolean> STOP = CompletableFuture.completedFuture(false);
 
     private final ActionRegistry<C> registry;
     private final ActionParser parser;
@@ -37,43 +38,65 @@ public final class ActionDispatcher<C extends ActionContext> {
         for (String raw : lines) {
             gates.add(flags.apply(raw, snapshot));
         }
-        for (Optional<String> gated : gates) {
-            if (!runOne(gated, context)) {
+        runFrom(gates, 0, context, false);
+    }
+
+    private void runFrom(List<Optional<String>> gated, int from, C context, boolean resumed) {
+        for (int i = from; i < gated.size(); i++) {
+            CompletableFuture<Boolean> step = runOne(gated.get(i), context);
+            if (!step.isDone()) {
+                int next = i + 1;
+                Scheduler.continueOn(context.sender(), step, (proceeded, error) -> runFrom(gated, next, context, true));
                 return;
             }
+            if (!step.join()) {
+                break;
+            }
+        }
+        if (resumed) {
+            context.afterDeferred();
         }
     }
 
-    private boolean runOne(Optional<String> gated, C context) {
+    private CompletableFuture<Boolean> runOne(Optional<String> gated, C context) {
         if (gated.isEmpty()) {
-            return true;
+            return PROCEED;
         }
 
         ActionParser.ParsedAction parsed = parser.parse(gated.get());
         if (!parsed.isValid()) {
-            return true;
+            return PROCEED;
         }
 
         if (parsed.key().equals("requirement")) {
-            return conditions.evaluate(parsed.args(), context.placeholderResolver());
+            return conditions.evaluate(parsed.args(), context.placeholderResolver()) ? PROCEED : STOP;
         }
         if (parsed.key().equals("delay")) {
             dispatchDelayed(parsed.args(), context);
-            return true;
+            return PROCEED;
         }
 
         ActionRegistry.Handler<? super C> handler = resolveHandler(parsed.key());
         if (handler == null) {
             context.logger().warning("Unknown action '[" + parsed.key() + "]' on " + context.origin());
-            return true;
+            return PROCEED;
         }
 
         try {
-            handler.execute(context, parsed.args());
+            return handler.start(context, parsed.args()).handle((ignored, failure) -> {
+                if (failure != null) {
+                    warnFailed(context, parsed.key(), failure);
+                }
+                return true;
+            });
         } catch (Exception e) {
-            context.logger().log(Level.WARNING, "Action '[" + parsed.key() + "]' failed on " + context.origin(), e);
+            warnFailed(context, parsed.key(), e);
+            return PROCEED;
         }
-        return true;
+    }
+
+    private void warnFailed(C context, String key, Throwable failure) {
+        context.logger().log(Level.WARNING, "Action '[" + key + "]' failed on " + context.origin(), failure);
     }
 
     private @Nullable ActionRegistry.Handler<? super C> resolveHandler(String key) {
@@ -98,10 +121,9 @@ public final class ActionDispatcher<C extends ActionContext> {
 
         String wrapped = args.substring(space + 1).trim();
 
-        Scheduler.runTargetAwareLater(context.sender(), () -> {
-            runOne(flags.apply(wrapped, snapshot(context)), context);
-            context.afterDeferred();
-        }, ticks);
+        Scheduler.runTargetAwareLater(context.sender(), () ->
+                Scheduler.continueOn(context.sender(), runOne(flags.apply(wrapped, snapshot(context)), context),
+                        (proceeded, error) -> context.afterDeferred()), ticks);
     }
 
     private static Function<String, String> snapshot(ActionContext context) {

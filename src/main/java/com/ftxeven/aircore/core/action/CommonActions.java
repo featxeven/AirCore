@@ -5,6 +5,7 @@ import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -19,12 +20,13 @@ public final class CommonActions {
         registry
                 .register("message", CommonActions::send)
                 .register("broadcast", (ctx, args) -> ctx.messenger().broadcast(List.of(args), ctx.placeholders()))
-                .register("player", (ctx, args) -> {
+                .registerAwaited("player", (ctx, args) -> {
                     if (ctx.sender() instanceof Player player) {
-                        CommandExecution.asPlayer(player, ctx.resolve(args));
+                        return CommandExecution.asPlayer(player, ctx.resolve(args));
                     }
+                    return CompletableFuture.completedFuture(null);
                 })
-                .register("console", (ctx, args) -> CommandExecution.asConsole(ctx.resolve(args)))
+                .registerAwaited("console", (ctx, args) -> CommandExecution.asConsole(ctx.resolve(args)))
                 .register("sound", (ctx, args) -> send(ctx, "<sound:" + args.trim().replaceAll("\\s+", ":") + ">"))
                 .register("actionbar", (ctx, args) -> send(ctx, simpleTag("actionbar", args)))
                 .register("subtitle", (ctx, args) -> send(ctx, simpleTag("subtitle", args))) // inherits timing from a preceding [title] on the same list
