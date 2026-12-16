@@ -15,28 +15,73 @@ join:
   # Sent privately to the joining player.
   # first-join fires only on a player's very first connection.
   # returning uses per-group entries; _DEFAULT_ applies when no group matches.
-  motd:
-    first-join:
-      - " "
-      - "<green>Welcome <yellow>%player%</yellow> to the server!"
-      - "<gray>Type <white>/help</white> to get started."
-      - " "
-
-    returning:
-      _DEFAULT_:
+  first-join:
+    motd:
+      chat:
         - " "
-        - "<green>Welcome back, <yellow>%player%</yellow>!"
+        - "<green>Welcome <yellow>%player%</yellow> to the server!"
+        - "<gray>Type <white>/help</white> to get started."
         - " "
+      # title:
+      #   text: "<gold><bold>Welcome!</bold></gold>"
+      #   fade-in: 10
+      #   stay: 60
+      #   fade-out: 20
+      # subtitle: "<yellow>%player%</yellow>"
+      # sound:
+      #   key: "entity.player.levelup"
+      #   volume: 1.0
+      #   pitch: 1.0
+      # commands:
+      #   - command: "give %player_realname% bread 16"
+      #     run-as: CONSOLE
 
-  # --- Broadcast ---
-  # Sent to all online players.
-  # first-join is a single message; returning supports per-group entries.
-  broadcast:
-    first-join: "<yellow>%player% <gray>joined for the first time! <dark_gray>(Member <yellow>#%join_number%<dark_gray>)"
+    broadcast:
+      chat: "<yellow>%player% <gray>joined for the first time! <dark_gray>(Member <yellow>#%join_number%<dark_gray>)"
+      # sound:
+      #   key: "entity.player.levelup"
+      #   volume: 0.8
+      #   pitch: 1.2
 
-    returning:
-      _DEFAULT_: "<gray>[<green>+<gray>] <white>%player%</white> joined the game."
-      # vip: "<gray>[<green>+<gray>] <dark_green><bold>VIP</bold> <green>%player% <gray>joined the game."
+  returning:
+    _DEFAULT_:
+      motd:
+        chat:
+          - " "
+          - "<green>Welcome back, <yellow>%player%</yellow>!"
+          - " "
+
+      broadcast:
+        chat: "<gray>[<green>+<gray>] <white>%player%</white> joined the game."
+
+    # vip:
+    #   motd:
+    #     chat:
+    #       - "<gold>Welcome back, <yellow>%player%</yellow>!"
+    #     actionbar: "<gold>Your VIP perks are active"
+    #     bossbar:
+    #       text: "<gold><bold>VIP</bold> <yellow>%player%</yellow>"
+    #       duration: 5
+    #       color: YELLOW
+    #       overlay: PROGRESS
+    #       countdown: true
+    #     commands:
+    #       - command: "effect give %player_realname% speed 10 0"
+    #         run-as: CONSOLE
+    #       - command: "spawn"
+    #         run-as: PLAYER
+    #   broadcast:
+    #     chat: "<gray>[<green>+<gray>] <dark_green><bold>VIP</bold> <green>%player% <gray>joined the game."
+    #     sound:
+    #       key: "entity.experience_orb.pickup"
+    #       volume: 0.8
+    #       pitch: 1.5
+    #     # runs once per online player: %player_realname% is who joined, %recipient_realname% is who it runs for
+    #     commands:
+    #       - command: "give %recipient_realname% gold_nugget 1"
+    #         run-as: CONSOLE
+    #       - command: "msg %player_realname% welcome!"
+    #         run-as: PLAYER
 
 # --------------------------------------------------
 # LEAVE

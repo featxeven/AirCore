@@ -5,6 +5,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.UnaryOperator;
 
 public final class MessageComponents {
 
@@ -27,6 +28,20 @@ public final class MessageComponents {
 
         public boolean hasContent() {
             return !chat.isEmpty() || title != null || subtitle != null || actionbar != null || bossbar != null || sound != null;
+        }
+
+        public Bundle mapText(UnaryOperator<String> mapper) {
+            return new Bundle(
+                    chat.stream().map(mapper).toList(),
+                    title != null ? new Timed(mapper.apply(title.text()), title.fadeIn(), title.stay(), title.fadeOut()) : null,
+                    subtitle != null ? mapper.apply(subtitle) : null,
+                    actionbar != null ? mapper.apply(actionbar) : null,
+                    bossbar instanceof BossbarAction.Show show
+                            ? new BossbarAction.Show(mapper.apply(show.text()), show.duration(), show.color(), show.overlay(),
+                            show.countdown(), show.progress(), show.persist(), show.syncOnJoin())
+                            : bossbar,
+                    sound
+            );
         }
     }
 

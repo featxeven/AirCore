@@ -1,9 +1,13 @@
 package com.ftxeven.aircore.module.events;
 
 import com.ftxeven.aircore.config.BaseConfig;
+import com.ftxeven.aircore.config.MessageComponents;
+import com.ftxeven.aircore.module.GroupResolver;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -35,21 +39,37 @@ public final class EventsConfig extends BaseConfig {
 
     private Join readJoin(ConfigurationSection sec) {
         sec = orEmpty(sec);
+        ConfigurationSection returning = orEmpty(sec.getConfigurationSection("returning"));
+
+        Map<String, JoinActions> byGroup = new LinkedHashMap<>();
+        for (String group : returning.getKeys(false)) {
+            byGroup.put(group, readJoinActions(returning.getConfigurationSection(group)));
+        }
         return new Join(
                 getBoolean(sec, "enabled", true),
-                readMotd(sec.getConfigurationSection("motd")),
-                readJoinBroadcast(sec.getConfigurationSection("broadcast"))
+                readJoinActions(sec.getConfigurationSection("first-join")),
+                Collections.unmodifiableMap(byGroup)
         );
     }
 
-    private Motd readMotd(ConfigurationSection sec) {
+    private JoinActions readJoinActions(ConfigurationSection sec) {
         sec = orEmpty(sec);
-        return new Motd(getStringList(sec, "first-join"), readStringListMap(sec.getConfigurationSection("returning")));
+        return new JoinActions(readReaction(sec, "motd"), readReaction(sec, "broadcast"));
     }
 
-    private JoinBroadcast readJoinBroadcast(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-        return new JoinBroadcast(getString(sec, "first-join", ""), readStringMap(sec.getConfigurationSection("returning")));
+    // Null when the key is left out, so a group entry can fall back to _DEFAULT_ for just that part
+    private Reaction readReaction(ConfigurationSection parent, String key) {
+        if (!parent.isSet(key)) {
+            return null;
+        }
+        ConfigurationSection section = parent.getConfigurationSection(key);
+        if (section == null) {
+            return new Reaction(
+                    new MessageComponents.Bundle(readStringOrList(parent, key), null, null, null, null, null),
+                    List.of()
+            );
+        }
+        return new Reaction(MessageComponents.read(section), MessageComponents.readCommands(section, "commands"));
     }
 
     private Leave readLeave(ConfigurationSection sec) {
@@ -64,11 +84,36 @@ public final class EventsConfig extends BaseConfig {
 
     // Section types
 
-    public record Motd(List<String> firstJoin, Map<String, List<String>> returning) {}
+    /** What one part of a join delivers: the components, and the commands that run with them */
+    public record Reaction(MessageComponents.Bundle components, List<MessageComponents.CommandRun> commands) {}
 
-    public record JoinBroadcast(String firstJoin, Map<String, String> returning) {}
+    /** everything that happens on one kind of join. A null part means "not defined here" */
+    public record JoinActions(Reaction motd, Reaction broadcast) {
 
-    public record Join(boolean enabled, Motd motd, JoinBroadcast broadcast) {}
+        /** this entry's own parts, with _DEFAULT_'s filling in whichever part it leaves out */
+        public JoinActions orElse(JoinActions fallback) {
+            if (fallback == null) {
+                return this;
+            }
+            return new JoinActions(
+                    motd != null ? motd : fallback.motd,
+                    broadcast != null ? broadcast : fallback.broadcast
+            );
+        }
+    }
+
+    public record Join(boolean enabled, JoinActions firstJoin, Map<String, JoinActions> returning) {
+
+        /** null when a returning join has neither a matching group nor a _DEFAULT_. */
+        public JoinActions resolve(boolean first, String group) {
+            if (first) {
+                return firstJoin;
+            }
+            JoinActions fallback = returning.get(GroupResolver.DEFAULT_KEY);
+            JoinActions own = group != null ? returning.get(group) : null;
+            return own != null ? own.orElse(fallback) : fallback;
+        }
+    }
 
     public record Leave(boolean enabled, Map<String, String> broadcast) {}
 

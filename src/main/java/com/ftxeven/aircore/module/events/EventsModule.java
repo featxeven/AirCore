@@ -1,11 +1,15 @@
 package com.ftxeven.aircore.module.events;
 
 import com.ftxeven.aircore.config.ConfigManager;
+import com.ftxeven.aircore.config.MessageComponents;
+import com.ftxeven.aircore.core.command.CommandExecution;
 import com.ftxeven.aircore.model.PlayerProfile;
 import com.ftxeven.aircore.module.GroupResolver;
 import com.ftxeven.aircore.service.PlayerService;
 import com.ftxeven.aircore.service.ServiceManager;
 import com.ftxeven.aircore.util.Messenger;
+import com.ftxeven.aircore.util.Placeholders;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -16,6 +20,9 @@ import java.util.List;
 import java.util.Map;
 
 public final class EventsModule {
+
+    private static final String MOTD_BOSSBAR_KEY = "join-motd";
+    private static final String BROADCAST_BOSSBAR_KEY = "join-broadcast";
 
     private final EventsConfig config;
     private final ConfigManager configs;
@@ -47,8 +54,42 @@ public final class EventsModule {
         if (!joinEnabled()) {
             return;
         }
-        sendMotd(player, profile, firstJoin);
-        broadcastJoin(player, profile, firstJoin);
+
+        EventsConfig.JoinActions actions = config.join().resolve(firstJoin, groups.primaryGroup(player));
+        if (actions == null) {
+            return;
+        }
+
+        Map<String, String> placeholders = new HashMap<>();
+        players.formatDisplayName(placeholders, profile);
+        placeholders.put("join_number", String.valueOf(profile.joinNumber()));
+
+        sendMotd(player, actions.motd(), placeholders);
+        sendBroadcast(player, actions.broadcast(), placeholders);
+    }
+
+    private void sendMotd(Player player, EventsConfig.Reaction motd, Map<String, String> placeholders) {
+        if (motd == null) {
+            return;
+        }
+        messenger.send(player, motd.components(), placeholders, MOTD_BOSSBAR_KEY);
+        runCommands(player, player, motd.commands(), placeholders);
+    }
+
+    private void sendBroadcast(Player player, EventsConfig.Reaction broadcast, Map<String, String> placeholders) {
+        if (broadcast == null) {
+            return;
+        }
+        messenger.broadcast(player, broadcast.components(), placeholders, BROADCAST_BOSSBAR_KEY);
+
+        if (broadcast.commands().isEmpty()) {
+            return;
+        }
+        for (Player recipient : Bukkit.getOnlinePlayers()) {
+            Map<String, String> forRecipient = new HashMap<>(placeholders);
+            players.formatDisplayName(forRecipient, "recipient", recipient);
+            runCommands(player, recipient, broadcast.commands(), forRecipient);
+        }
     }
 
     // Quit
@@ -92,29 +133,18 @@ public final class EventsModule {
         return config.enabled() && config.death().enabled();
     }
 
-    private void sendMotd(Player player, PlayerProfile profile, boolean firstJoin) {
-        List<String> lines = firstJoin
-                ? config.join().motd().firstJoin()
-                : GroupResolver.resolve(config.join().motd().returning(), groups.primaryGroup(player));
-        if (lines == null || lines.isEmpty()) {
+    private void runCommands(Player subject, Player runner, List<MessageComponents.CommandRun> commands, Map<String, String> placeholders) {
+        if (commands == null || commands.isEmpty()) {
             return;
         }
-        Map<String, String> placeholders = new HashMap<>();
-        players.formatDisplayName(placeholders, profile);
-        messenger.send(player, lines, placeholders);
-    }
 
-    private void broadcastJoin(Player player, PlayerProfile profile, boolean firstJoin) {
-        String template = firstJoin
-                ? config.join().broadcast().firstJoin()
-                : GroupResolver.resolve(config.join().broadcast().returning(), groups.primaryGroup(player));
-        if (template == null || template.isEmpty()) {
-            return;
+        for (MessageComponents.CommandRun run : commands) {
+            String command = Placeholders.apply(subject, run.command(), placeholders);
+            switch (run.runAs()) {
+                case CONSOLE -> CommandExecution.asConsole(command);
+                case PLAYER -> CommandExecution.asPlayer(runner, command);
+            }
         }
-        Map<String, String> placeholders = new HashMap<>();
-        players.formatDisplayName(placeholders, profile);
-        placeholders.put("join_number", String.valueOf(profile.joinNumber()));
-        messenger.broadcast(player, List.of(template), placeholders);
     }
 
     private void broadcastLeave(Player player) {

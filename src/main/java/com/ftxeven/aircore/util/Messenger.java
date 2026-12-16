@@ -207,6 +207,21 @@ public final class Messenger {
         broadcast(bound, Map.of());
     }
 
+    // structured-components counterpart of the above: every text field is bound once to the subject,
+    // then fanned out; the console only gets the chat lines
+    public void broadcast(Player subject, MessageComponents.Bundle bundle, Map<String, String> placeholders, String bossbarKey) {
+        if (bundle == null || !bundle.hasContent()) {
+            return;
+        }
+        MessageComponents.Bundle bound = bundle.mapText(text -> Placeholders.apply(subject, text, placeholders));
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            send(player, bound, Map.of(), bossbarKey);
+        }
+        if (!bound.chat().isEmpty()) {
+            send(Bukkit.getConsoleSender(), bound.chat(), Map.of());
+        }
+    }
+
     public void broadcastWithInsertion(List<String> lines, Map<String, String> placeholders, String insertionTag, Component insertion) {
         for (Player player : Bukkit.getOnlinePlayers()) {
             Component resolved = resolveWithInsertion(player, lines, placeholders, insertionTag, insertion);
