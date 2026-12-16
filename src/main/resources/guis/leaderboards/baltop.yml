@@ -64,7 +64,7 @@ items:
     actions:
       any:
         - "[sound] $click"
-        - "[search] type:leaderboard page:1 restore:<page:current>"
+        - "[search] type:leaderboard page:1"
 
   info:
     template: leaderboards-info

@@ -87,4 +87,4 @@ items:
     actions:
       any:
         - "[sound] $click"
-        - "[search] type:worth page:1 restore:<page:current>"
+        - "[search] type:worth page:resume"
