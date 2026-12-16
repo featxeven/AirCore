@@ -127,7 +127,7 @@ items:
     actions:
       any:
         - "[sound] $click"
-        - "[search] type:home page:1 target:current restore:<page:current>"
+        - "[search] type:home page:1 target:current"
 
   sort-homes:
     template: homes-sort
