@@ -37,7 +37,10 @@ public final class Version {
     }
 
     private static void apply(HttpResponse<String> response) {
-        latestVersion = JsonParser.parseString(response.body()).getAsJsonObject().get("name").getAsString();
+        latestVersion = JsonParser.parseString(response.body())
+                .getAsJsonObject()
+                .get("name")
+                .getAsString();
 
         String current = PLUGIN.getPluginMeta().getVersion();
         outdated = !current.equals(latestVersion);
@@ -49,9 +52,15 @@ public final class Version {
         }
     }
 
-    public static String current() { return PLUGIN.getPluginMeta().getVersion(); }
+    public static String current() {
+        return PLUGIN.getPluginMeta().getVersion();
+    }
 
-    public static boolean isOutdated() { return outdated; }
+    public static boolean isOutdated() {
+        return outdated;
+    }
 
-    public static String getLatest() { return latestVersion; }
+    public static String getLatest() {
+        return latestVersion;
+    }
 }

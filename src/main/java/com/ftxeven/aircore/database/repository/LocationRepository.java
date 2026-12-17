@@ -7,7 +7,10 @@ import java.util.Optional;
 
 public interface LocationRepository {
 
-    enum Category { WARP, SPAWN }
+    enum Category {
+        WARP,
+        SPAWN
+    }
 
     String SPAWN_DEFAULT = "default";
     String SPAWN_FIRST_JOIN = "first-join";
@@ -18,14 +21,19 @@ public interface LocationRepository {
     }
 
     static Optional<String> groupNameFromSpawnKey(String key) {
-        return key.startsWith(SPAWN_GROUP_PREFIX) ? Optional.of(key.substring(SPAWN_GROUP_PREFIX.length())) : Optional.empty();
+        return key.startsWith(SPAWN_GROUP_PREFIX)
+                ? Optional.of(key.substring(SPAWN_GROUP_PREFIX.length()))
+                : Optional.empty();
     }
 
-    Optional<NamedLocation> find(Category category, String key);
+    Optional<NamedLocation> find(Category category,
+                                 String key);
 
     List<NamedLocation> findAll(Category category);
 
-    void save(Category category, NamedLocation location);
+    void save(Category category,
+              NamedLocation location);
 
-    boolean delete(Category category, String key);
+    boolean delete(Category category,
+                   String key);
 }

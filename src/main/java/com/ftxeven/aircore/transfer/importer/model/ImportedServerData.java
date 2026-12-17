@@ -6,7 +6,11 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
-public record ImportedServerData(List<NamedPosition> warps, List<NamedPosition> spawns, List<Kit> kits) {
+public record ImportedServerData(
+        List<NamedPosition> warps,
+        List<NamedPosition> spawns,
+        List<Kit> kits
+) {
 
     public static ImportedServerData empty() {
         return new ImportedServerData(List.of(), List.of(), List.of());
@@ -14,5 +18,10 @@ public record ImportedServerData(List<NamedPosition> warps, List<NamedPosition> 
 
     public record NamedPosition(String key, Position position) {}
 
-    public record Kit(String name, List<ItemStack> items, boolean oneTime, @Nullable Integer cooldownSeconds) {}
+    public record Kit(
+            String name,
+            List<ItemStack> items,
+            boolean oneTime,
+            @Nullable Integer cooldownSeconds
+    ) {}
 }

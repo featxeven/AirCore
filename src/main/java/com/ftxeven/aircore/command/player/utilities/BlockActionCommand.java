@@ -16,7 +16,8 @@ public abstract class BlockActionCommand extends BaseCommand {
 
     private final String key;
 
-    protected BlockActionCommand(Context ctx, String key) {
+    protected BlockActionCommand(Context ctx,
+                                 String key) {
         super(ctx, key);
         this.key = key;
     }
@@ -42,7 +43,10 @@ public abstract class BlockActionCommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Player player = (Player) sender;
 
         resolveTarget(sender, args[0], target -> {
@@ -52,7 +56,11 @@ public abstract class BlockActionCommand extends BaseCommand {
         });
     }
 
-    protected abstract void apply(BlockService blocks, UUID owner, UUID target, Player initiator, Consumer<BlockService.Result> callback);
+    protected abstract void apply(BlockService blocks,
+                                  UUID owner,
+                                  UUID target,
+                                  Player initiator,
+                                  Consumer<BlockService.Result> callback);
 
     private BlockService blocks() {
         return services().blocks();
@@ -64,7 +72,10 @@ public abstract class BlockActionCommand extends BaseCommand {
                 || result == BlockService.Result.LIMIT_REACHED;
     }
 
-    private void respond(Player player, BlockService.Result result, UUID targetUuid, String[] args) {
+    private void respond(Player player,
+                         BlockService.Result result,
+                         UUID targetUuid,
+                         String[] args) {
         BlockService blocks = blocks();
 
         Map<String, String> placeholders = new LinkedHashMap<>();

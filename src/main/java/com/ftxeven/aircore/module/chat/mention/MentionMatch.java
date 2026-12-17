@@ -2,11 +2,18 @@ package com.ftxeven.aircore.module.chat.mention;
 
 import org.bukkit.entity.Player;
 
-public record MentionMatch(String rawText, Player target, Kind kind) {
+public record MentionMatch(String rawText,
+                           Player target,
+                           Kind kind) {
 
-    public enum Kind { PLAYER, EVERYONE, HERE }
+    public enum Kind {
+        PLAYER,
+        EVERYONE,
+        HERE
+    }
 
-    public static MentionMatch player(String rawText, Player target) {
+    public static MentionMatch player(String rawText,
+                                      Player target) {
         return new MentionMatch(rawText, target, Kind.PLAYER);
     }
 

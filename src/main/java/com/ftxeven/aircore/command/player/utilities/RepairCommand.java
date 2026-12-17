@@ -7,8 +7,13 @@ import java.util.Optional;
 public final class RepairCommand extends LiveActionCommand {
 
     public RepairCommand(Context ctx) {
-        super(ctx, "repair", new Keys("utilities.repair.held.self", "utilities.repair.held.other", "utilities.repair.held.by",
-                "utilities.repair.held.all", "utilities.repair.errors."));
+        super(ctx, "repair", new Keys(
+                "utilities.repair.held.self",
+                "utilities.repair.held.other",
+                "utilities.repair.held.by",
+                "utilities.repair.held.all",
+                "utilities.repair.errors."
+        ));
     }
 
     @Override

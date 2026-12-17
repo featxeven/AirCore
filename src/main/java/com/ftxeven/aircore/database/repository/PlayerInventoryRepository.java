@@ -10,9 +10,12 @@ public interface PlayerInventoryRepository {
 
     Optional<PlayerInventory> find(UUID uuid);
 
-    void saveContents(UUID uuid, ItemStack[] contents, int heldSlot);
+    void saveContents(UUID uuid,
+                      ItemStack[] contents,
+                      int heldSlot);
 
-    void saveEnderChest(UUID uuid, ItemStack[] enderChest);
+    void saveEnderChest(UUID uuid,
+                        ItemStack[] enderChest);
 
     void delete(UUID uuid);
 }

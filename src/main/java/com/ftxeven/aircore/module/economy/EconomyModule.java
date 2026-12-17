@@ -35,8 +35,12 @@ public final class EconomyModule {
     private final SellHandler sell;
     private final @Nullable VaultEconomyProvider vault;
 
-    public EconomyModule(JavaPlugin plugin, ConfigManager configs, Messenger messenger,
-                         ServiceManager services, AfkModule afk, HookRegistry hooks,
+    public EconomyModule(JavaPlugin plugin,
+                         ConfigManager configs,
+                         Messenger messenger,
+                         ServiceManager services,
+                         AfkModule afk,
+                         HookRegistry hooks,
                          @Nullable VaultEconomyProvider vault) {
         this.plugin = plugin;
         this.configs = configs;
@@ -49,7 +53,13 @@ public final class EconomyModule {
         TaxCalculator taxCalculator = new TaxCalculator(configs::economy);
 
         this.balances = new BalanceLedger(configs::economy, services.players());
-        this.pay = new PayHandler(configs::economy, services.players(), balances, services.blocks(), afk, taxCalculator);
+        this.pay = new PayHandler(
+                configs::economy,
+                services.players(),
+                balances,
+                services.blocks(),
+                afk,
+                taxCalculator);
 
         this.worth = new WorthCalculator(configs::worthItems, configs::worthModifiers, hooks);
         this.sell = new SellHandler(configs::economy, worth, balances, taxCalculator);
@@ -65,16 +75,31 @@ public final class EconomyModule {
         return configs.economy().enabled();
     }
 
-    public AmountFormatter formatter() { return formatter; }
-    public BalanceLedger balances() { return balances; }
-    public PayHandler pay() { return pay; }
-    public WorthCalculator worth() { return worth; }
-    public SellHandler sell() { return sell; }
+    public AmountFormatter formatter() {
+        return formatter;
+    }
+
+    public BalanceLedger balances() {
+        return balances;
+    }
+
+    public PayHandler pay() {
+        return pay;
+    }
+
+    public WorthCalculator worth() {
+        return worth;
+    }
+
+    public SellHandler sell() {
+        return sell;
+    }
 
     public boolean payConfirmationRequired(Player sender) {
         if (!configs.economy().pay().requireConfirmation()) {
             return false;
         }
+
         return services.players().peek(sender.getUniqueId())
                 .map(profile -> profile.toggles().payConfirm())
                 .orElse(true);
@@ -103,6 +128,7 @@ public final class EconomyModule {
         if (!enabled() || Bukkit.getPluginManager().isPluginEnabled("Vault")) {
             return;
         }
+
         plugin.getLogger().severe("The economy module is enabled but Vault is not installed.");
         plugin.getLogger().severe("Commands (/balance, /pay, /sell...) still work, but other plugins cannot use it.");
         plugin.getLogger().severe("Install Vault, or set 'enabled: false' in modules/economy.yml if another plugin handles the economy.");
@@ -114,21 +140,26 @@ public final class EconomyModule {
         if (!enabled() || !configs.economy().pay().notifications().enabled()) {
             return;
         }
+
         UUID uuid = player.getUniqueId();
         int delay = configs.economy().pay().notifications().joinDelay();
+
         Scheduler.runEntityLater(player, () -> notifyPendingPayment(player, uuid), delay);
     }
 
-    private void notifyPendingPayment(Player player, UUID uuid) {
+    private void notifyPendingPayment(Player player,
+                                      UUID uuid) {
         services.players().peek(uuid).ifPresent(profile -> {
             double amount = profile.pendingPayment();
             double minAmount = configs.economy().pay().notifications().minAmount();
+
             if (amount <= 0 || amount < minAmount) {
                 return;
             }
 
             Map<String, String> placeholders = new HashMap<>();
             formatter.formatInto(placeholders, "amount", amount);
+
             messenger.send(player, configs.lang().get("economy.pay.offline-notification"), placeholders);
             services.players().clearPendingPayment(uuid);
         });

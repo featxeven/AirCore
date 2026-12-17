@@ -27,23 +27,33 @@ public final class TpaCommand extends BaseCommand {
     private final Supplier<TeleportModule> teleport;
     private final ConfirmationFlow confirmations;
 
-    public TpaCommand(Context ctx, Supplier<TeleportModule> teleport, PluginGuiManager guis) {
+    public TpaCommand(Context ctx,
+                      Supplier<TeleportModule> teleport,
+                      PluginGuiManager guis) {
         super(ctx, KEY);
         this.teleport = teleport;
         this.confirmations = new ConfirmationFlow(guis);
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public boolean playerOnly() { return true; }
+    public boolean playerOnly() {
+        return true;
+    }
 
     @Override
-    public int minArgs(CommandSender sender) { return 1; }
+    public int minArgs(CommandSender sender) {
+        return 1;
+    }
 
     @Override
-    public int maxArgs(CommandSender sender) { return 1; }
+    public int maxArgs(CommandSender sender) {
+        return 1;
+    }
 
     @Override
     public String usage(CommandSender sender) {
@@ -51,7 +61,10 @@ public final class TpaCommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Player player = (Player) sender;
 
         Optional<Player> target = requireFound(resolver().onlinePlayer(args[0]), sender, args[0]);
@@ -63,7 +76,9 @@ public final class TpaCommand extends BaseCommand {
 
     // Confirmation flow
 
-    private void proceed(Player sender, Player target, String[] args) {
+    private void proceed(Player sender,
+                         Player target,
+                         String[] args) {
         confirmations.gated(ctx, sender, CONFIRMATION_TYPE, target.getUniqueId(),
                 teleport.get().sendConfirmationRequired(sender),
                 () -> previewBlocked(sender, target, args),
@@ -76,10 +91,14 @@ public final class TpaCommand extends BaseCommand {
                 () -> send(sender, target, args));
     }
 
-    private Optional<Runnable> previewBlocked(Player sender, Player target, String[] args) {
+    private Optional<Runnable> previewBlocked(Player sender,
+                                              Player target,
+                                              String[] args) {
         return teleport.get().previewRequest(sender, target)
-                .map(result -> (Runnable) () -> TeleportMessages.notifySendResult(messenger(), configs(), services(), teleport.get(),
-                        sender, target, result, SENT_TO_SELF, RECEIVED_BY_TARGET, () -> completeCooldown(sender, args)));
+                .map(result -> (Runnable) () -> TeleportMessages.notifySendResult(
+                        messenger(), configs(), services(), teleport.get(),
+                        sender, target, result, SENT_TO_SELF, RECEIVED_BY_TARGET,
+                        () -> completeCooldown(sender, args)));
     }
 
     // carries both %player% (chat confirmation/expiry messages) and %target% (confirm GUI)
@@ -90,8 +109,11 @@ public final class TpaCommand extends BaseCommand {
         return placeholders;
     }
 
-    private void send(Player sender, Player target, String[] args) {
-        TeleportMessages.sendTeleportRequest(messenger(), configs(), services(), teleport.get(), sender, target, TeleportType.TPA,
-                SENT_TO_SELF, RECEIVED_BY_TARGET, () -> completeCooldown(sender, args));
+    private void send(Player sender,
+                      Player target,
+                      String[] args) {
+        TeleportMessages.sendTeleportRequest(messenger(), configs(), services(), teleport.get(),
+                sender, target, TeleportType.TPA, SENT_TO_SELF, RECEIVED_BY_TARGET,
+                () -> completeCooldown(sender, args));
     }
 }

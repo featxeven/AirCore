@@ -10,7 +10,8 @@ import java.util.UUID;
 
 public interface HomeRepository {
 
-    Optional<Home> find(UUID owner, String name);
+    Optional<Home> find(UUID owner,
+                        String name);
 
     List<Home> findAll(UUID owner);
 
@@ -18,11 +19,16 @@ public interface HomeRepository {
 
     Home save(Home home);
 
-    boolean setFavorite(UUID owner, String name, boolean favorite);
+    boolean setFavorite(UUID owner,
+                        String name,
+                        boolean favorite);
 
-    boolean setIcon(UUID owner, String name, @Nullable String icon);
+    boolean setIcon(UUID owner,
+                    String name,
+                    @Nullable String icon);
 
-    boolean delete(UUID owner, String name);
+    boolean delete(UUID owner,
+                   String name);
 
     int deleteAll(UUID owner);
 

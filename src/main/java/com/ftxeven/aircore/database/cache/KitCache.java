@@ -8,7 +8,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentSkipListMap;
 
 public final class KitCache {
@@ -19,7 +18,9 @@ public final class KitCache {
     private final WriteBehind writes;
     private final TtlCache<String, Map<String, Kit>> cache;
 
-    public KitCache(KitRepository repository, WriteBehind writes, Duration ttl) {
+    public KitCache(KitRepository repository,
+                    WriteBehind writes,
+                    Duration ttl) {
         this.repository = repository;
         this.writes = writes;
         this.cache = new TtlCache<>(ttl);
@@ -40,19 +41,24 @@ public final class KitCache {
 
     public boolean delete(String name) {
         Kit stored = all().remove(name);
+
         if (stored == null) {
             return false;
         }
+
         writes.submit(stored.name(), () -> repository.delete(stored.name()));
+
         return true;
     }
 
     private Map<String, Kit> all() {
         return cache.resolve(ALL_KEY, () -> {
             Map<String, Kit> loaded = new ConcurrentSkipListMap<>(String.CASE_INSENSITIVE_ORDER);
+
             for (Kit kit : repository.findAll()) {
                 loaded.put(kit.name(), kit);
             }
+
             return loaded;
         });
     }

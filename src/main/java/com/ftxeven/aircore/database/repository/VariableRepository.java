@@ -12,7 +12,10 @@ public interface VariableRepository {
 
     String GLOBAL_OWNER = "GLOBAL";
 
-    record Change(String owner, String key, @Nullable String value, @Nullable Double numeric) {}
+    record Change(String owner,
+                  String key,
+                  @Nullable String value,
+                  @Nullable Double numeric) {}
 
     Map<String, String> loadGlobal();
 
@@ -28,5 +31,8 @@ public interface VariableRepository {
 
     int backfillNumeric(String key);
 
-    List<Variable> top(String key, boolean descending, int limit, double minValue);
+    List<Variable> top(String key,
+                       boolean descending,
+                       int limit,
+                       double minValue);
 }

@@ -4,6 +4,7 @@ import com.ftxeven.aircore.config.MessageComponents;
 import com.ftxeven.aircore.core.message.BossbarStyles;
 import com.ftxeven.aircore.core.message.MessageTag;
 import com.ftxeven.aircore.database.repository.PersistentBossbarRepository;
+import com.ftxeven.aircore.database.repository.PersistentBossbarRepository.State;
 import com.ftxeven.aircore.util.Messenger;
 import com.ftxeven.aircore.util.Placeholders;
 import com.ftxeven.aircore.util.Scheduler;
@@ -21,25 +22,51 @@ final class PersistentBossbarCoordinator {
     private final Messenger messenger;
     private final PersistentBossbarRepository repository;
 
-    PersistentBossbarCoordinator(Logger logger, Messenger messenger, PersistentBossbarRepository repository) {
+    @FunctionalInterface
+    interface Gate {
+
+        boolean isEligible(String key,
+                           Player player,
+                           boolean force,
+                           List<String> conditions,
+                           Map<String, String> placeholders);
+    }
+
+    PersistentBossbarCoordinator(Logger logger,
+                                 Messenger messenger,
+                                 PersistentBossbarRepository repository) {
         this.logger = logger;
         this.messenger = messenger;
         this.repository = repository;
     }
 
-    void sync(String key, MessageComponents.Bundle bundle, Map<String, String> placeholders, boolean force, List<String> conditions) {
+    void sync(String key,
+              MessageComponents.Bundle bundle,
+              Map<String, String> placeholders,
+              boolean force,
+              List<String> conditions) {
         if (bundle == null || bundle.bossbar() == null) {
             return;
         }
+
         switch (bundle.bossbar()) {
-            case MessageComponents.BossbarAction.Clear ignored -> Scheduler.runAsync(() -> repository.clear(key));
+            case MessageComponents.BossbarAction.Clear ignored ->
+                    Scheduler.runAsync(() -> repository.clear(key));
             case MessageComponents.BossbarAction.Show show -> {
                 if (show.persist()) {
-                    Scheduler.runAsync(() -> repository.save(new PersistentBossbarRepository.State(
-                            key, show.text(), show.duration(), show.color(), show.overlay(),
-                            show.countdown(), show.progress(), System.currentTimeMillis(), placeholders,
-                            show.syncOnJoin(), force, conditions
-                    )));
+                    Scheduler.runAsync(() -> repository.save(new State(
+                            key,
+                            show.text(),
+                            show.duration(),
+                            show.color(),
+                            show.overlay(),
+                            show.countdown(),
+                            show.progress(),
+                            System.currentTimeMillis(),
+                            placeholders,
+                            show.syncOnJoin(),
+                            force,
+                            conditions)));
                 } else {
                     Scheduler.runAsync(() -> repository.clear(key));
                 }
@@ -49,40 +76,41 @@ final class PersistentBossbarCoordinator {
 
     void reconcile(Predicate<String> hasActivePersistentBossbar) {
         Scheduler.runAsync(() -> {
-            for (PersistentBossbarRepository.State state : repository.findAll()) {
+            for (State state : repository.findAll()) {
                 if (!hasActivePersistentBossbar.test(state.key())) {
                     repository.clear(state.key());
-                    logger.info("Cleared stale persistent bossbar '" + state.key() + "' (no longer declared active in config)");
+                    logger.info("Cleared stale persistent bossbar '" + state.key()
+                            + "' (no longer declared active in config)");
                 }
             }
         });
     }
 
-    @FunctionalInterface
-    interface Gate {
-        boolean isEligible(String key, Player player, boolean force, List<String> conditions, Map<String, String> placeholders);
-    }
-
-    void restore(Player player, Gate gate) {
+    void restore(Player player,
+                 Gate gate) {
         Scheduler.runAsync(() -> {
-            List<PersistentBossbarRepository.State> stored = repository.findAll();
+            List<State> stored = repository.findAll();
+
             if (stored.isEmpty()) {
                 return;
             }
 
             long now = System.currentTimeMillis();
-            List<PersistentBossbarRepository.State> live = new ArrayList<>(stored.size());
+            List<State> live = new ArrayList<>(stored.size());
             List<String> expiredKeys = new ArrayList<>();
-            for (PersistentBossbarRepository.State state : stored) {
+
+            for (State state : stored) {
                 if (!state.syncOnJoin()) {
                     continue;
                 }
+
                 if (Timing.of(state, now).expired()) {
                     expiredKeys.add(state.key()); // ran out while nobody was around to see it end
                 } else {
                     live.add(state);
                 }
             }
+
             expiredKeys.forEach(repository::clear);
 
             if (!live.isEmpty()) {
@@ -92,21 +120,31 @@ final class PersistentBossbarCoordinator {
     }
 
     // player's own thread
-    private void show(Player player, List<PersistentBossbarRepository.State> states, Gate gate) {
+    private void show(Player player,
+                      List<State> states,
+                      Gate gate) {
         if (!player.isOnline()) {
             return;
         }
+
         long now = System.currentTimeMillis();
-        for (PersistentBossbarRepository.State state : states) {
+
+        for (State state : states) {
             Timing timing = Timing.of(state, now);
+
             if (timing.expired()) {
                 continue; // ran out in the time since it was read; the next restore/reconcile clears the row
             }
-            if (!gate.isEligible(state.key(), player, state.force(), state.conditions(), state.placeholders())) {
+
+            boolean eligible = gate.isEligible(
+                    state.key(), player, state.force(), state.conditions(), state.placeholders());
+
+            if (!eligible) {
                 continue;
             }
 
             String text = Placeholders.apply(player, state.text(), state.placeholders());
+
             messenger.renderBossBar(player, new MessageTag.BossBar(
                     state.key(),
                     text,
@@ -120,9 +158,12 @@ final class PersistentBossbarCoordinator {
     }
 
     // where a stored bar is in its life at a given moment
-    private record Timing(boolean infinite, long totalTicks, long elapsedTicks) {
+    private record Timing(boolean infinite,
+                          long totalTicks,
+                          long elapsedTicks) {
 
-        static Timing of(PersistentBossbarRepository.State state, long nowMillis) {
+        static Timing of(State state,
+                         long nowMillis) {
             return new Timing(
                     state.durationSeconds() <= 0,
                     state.durationSeconds() * 20L,
@@ -141,6 +182,7 @@ final class PersistentBossbarCoordinator {
             if (infinite) {
                 return (float) initialProgress;
             }
+
             return (float) Math.max(0.0, initialProgress * (1.0 - (double) elapsedTicks / totalTicks));
         }
     }

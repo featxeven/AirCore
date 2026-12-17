@@ -19,26 +19,71 @@ public final class ServiceManager {
     private final LeaderboardService leaderboards;
 
     public ServiceManager(AirCore plugin) {
-        players = new PlayerService(plugin.cache(), plugin.database(), plugin.configs());
-        blocks = new BlockService(plugin.cache(), plugin.configs(), players);
-        profanity = new ProfanityFilter(plugin);
-        inventories = new InventoryService(plugin.getLogger(), plugin.database().inventories(), plugin.cache().writes());
+        players = new PlayerService(
+                plugin.cache(),
+                plugin.database(),
+                plugin.configs());
+        blocks = new BlockService(
+                plugin.cache(),
+                plugin.configs(),
+                players);
+        profanity = new ProfanityFilter(
+                plugin);
+        inventories = new InventoryService(
+                plugin.getLogger(),
+                plugin.database().inventories(),
+                plugin.cache().writes());
         holding = new HoldingService();
-        itemText = new ItemTextService(plugin.configs(), profanity);
+        itemText = new ItemTextService(
+                plugin.configs(),
+                profanity);
         confirmations = new ConfirmationService();
-        commandCooldowns = new CommandCooldownService(plugin.cache(), plugin.configs());
-        leaderboards = new LeaderboardService(plugin.getLogger(), plugin.configs(), players, () -> plugin.modules().variables());
+        commandCooldowns = new CommandCooldownService(
+                plugin.cache(),
+                plugin.configs());
+        leaderboards = new LeaderboardService(
+                plugin.getLogger(),
+                plugin.configs(),
+                players,
+                () -> plugin.modules().variables());
     }
 
-    public PlayerService players() { return players; }
-    public BlockService blocks() { return blocks; }
-    public ProfanityFilter profanity() { return profanity; }
-    public InventoryService inventories() { return inventories; }
-    public HoldingService holding() { return holding; }
-    public ItemTextService itemText() { return itemText; }
-    public ConfirmationService confirmations() { return confirmations; }
-    public CommandCooldownService commandCooldowns() { return commandCooldowns; }
-    public LeaderboardService leaderboards() { return leaderboards; }
+    public PlayerService players() {
+        return players;
+    }
+
+    public BlockService blocks() {
+        return blocks;
+    }
+
+    public ProfanityFilter profanity() {
+        return profanity;
+    }
+
+    public InventoryService inventories() {
+        return inventories;
+    }
+
+    public HoldingService holding() {
+        return holding;
+    }
+
+    public ItemTextService itemText() {
+        return itemText;
+    }
+
+    public ConfirmationService confirmations() {
+        return confirmations;
+    }
+
+    public CommandCooldownService commandCooldowns() {
+        return commandCooldowns;
+    }
+
+    public LeaderboardService leaderboards() {
+        return leaderboards;
+    }
+
 
     // Lifecycle
 

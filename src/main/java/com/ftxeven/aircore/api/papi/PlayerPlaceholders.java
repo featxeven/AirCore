@@ -22,25 +22,32 @@ final class PlayerPlaceholders {
     private final ChannelMembership channelMembership;
     private final BlockService blocks;
 
-    PlayerPlaceholders(PlayerService players, ConfigManager configs, ChannelMembership channelMembership, BlockService blocks) {
+    PlayerPlaceholders(PlayerService players,
+                       ConfigManager configs,
+                       ChannelMembership channelMembership,
+                       BlockService blocks) {
         this.players = players;
         this.configs = configs;
         this.channelMembership = channelMembership;
         this.blocks = blocks;
     }
 
-    @Nullable String resolve(@Nullable OfflinePlayer viewer, String key) {
+    @Nullable String resolve(@Nullable OfflinePlayer viewer,
+                             String key) {
         if (viewer == null) {
             return null;
         }
+
         String lower = key.toLowerCase(Locale.ROOT);
 
         if (lower.startsWith("block_")) {
             return resolveOwnBlockStat(viewer, lower.substring("block_".length()));
         }
+
         if (lower.startsWith("blocked_by_")) {
             return blockedBy(viewer, key.substring("blocked_by_".length()));
         }
+
         if (lower.startsWith("has_blocked_")) {
             return hasBlocked(viewer, key.substring("has_blocked_".length()));
         }
@@ -50,10 +57,13 @@ final class PlayerPlaceholders {
                 .orElse(null);
     }
 
-    private @Nullable String resolve(OfflinePlayer viewer, PlayerProfile profile, String key) {
+    private @Nullable String resolve(OfflinePlayer viewer,
+                                     PlayerProfile profile,
+                                     String key) {
         if (key.startsWith("toggle_")) {
             return toggle(profile, key.substring("toggle_".length()));
         }
+
         return switch (key) {
             case "displayname" -> players.displayName(profile);
             case "nickname" -> profile.nickname() != null ? profile.nickname() : "";
@@ -64,7 +74,10 @@ final class PlayerPlaceholders {
             case "first_join_time" -> TimeFormatter.time(profile.firstJoinAt(), configs.main().formatting());
             case "last_seen" -> viewer.isOnline()
                     ? ONLINE
-                    : TimeFormatter.duration(Duration.between(profile.lastSeenAt(), Instant.now()), configs.main().formatting(), configs.lang());
+                    : TimeFormatter.duration(
+                    Duration.between(profile.lastSeenAt(), Instant.now()),
+                    configs.main().formatting(),
+                    configs.lang());
             case "last_seen_date" -> viewer.isOnline()
                     ? ONLINE
                     : TimeFormatter.date(profile.lastSeenAt(), configs.main().formatting());
@@ -90,8 +103,10 @@ final class PlayerPlaceholders {
         };
     }
 
-    private @Nullable String toggle(PlayerProfile profile, String name) {
+    private @Nullable String toggle(PlayerProfile profile,
+                                    String name) {
         PlayerProfile.Toggles toggles = profile.toggles();
+
         return switch (name) {
             case "msg" -> String.valueOf(toggles.msg());
             case "socialspy" -> String.valueOf(toggles.socialSpy());
@@ -114,7 +129,8 @@ final class PlayerPlaceholders {
 
     // Block list - own count/limit/available, and this pair's relationship with a named player
 
-    private @Nullable String resolveOwnBlockStat(OfflinePlayer viewer, String stat) {
+    private @Nullable String resolveOwnBlockStat(OfflinePlayer viewer,
+                                                 String stat) {
         return switch (stat) {
             case "count" -> String.valueOf(blocks.countBlocked(viewer.getUniqueId()));
             case "limit" -> String.valueOf(blockLimit(viewer));
@@ -123,33 +139,41 @@ final class PlayerPlaceholders {
         };
     }
 
-    private @Nullable String blockedBy(OfflinePlayer viewer, String targetName) {
+    private @Nullable String blockedBy(OfflinePlayer viewer,
+                                       String targetName) {
         if (targetName.isEmpty()) {
             return null;
         }
+
         return players.findByRealName(targetName)
                 .map(target -> String.valueOf(blocks.isBlocked(target.uuid(), viewer.getUniqueId())))
                 .orElse(null);
     }
 
-    private @Nullable String hasBlocked(OfflinePlayer viewer, String targetName) {
+    private @Nullable String hasBlocked(OfflinePlayer viewer,
+                                        String targetName) {
         if (targetName.isEmpty()) {
             return null;
         }
+
         return players.findByRealName(targetName)
                 .map(target -> String.valueOf(blocks.isBlocked(viewer.getUniqueId(), target.uuid())))
                 .orElse(null);
     }
 
     private int blockLimit(OfflinePlayer viewer) {
-        return viewer.isOnline() ? blocks.maxBlocked(viewer.getPlayer()) : blocks.configuredMaxBlocked();
+        return viewer.isOnline()
+                ? blocks.maxBlocked(viewer.getPlayer())
+                : blocks.configuredMaxBlocked();
     }
 
     private String blockAvailable(OfflinePlayer viewer) {
         int limit = blockLimit(viewer);
+
         if (limit < 0) {
             return "-1";
         }
+
         return String.valueOf(Math.max(0, limit - blocks.countBlocked(viewer.getUniqueId())));
     }
 }

@@ -34,7 +34,8 @@ public final class GuiFlags {
         return new Builder(viewer);
     }
 
-    public static Function<String, String> custom(Player viewer, BiFunction<String, String, Boolean> checks) {
+    public static Function<String, String> custom(Player viewer,
+                                                  BiFunction<String, String, Boolean> checks) {
         return builder(viewer).can(checks).build();
     }
 
@@ -82,23 +83,28 @@ public final class GuiFlags {
                         return result;
                     }
                 }
+
                 return null;
             };
         }
 
-        private boolean isOnline(@Nullable UUID subject, @Nullable String arg) {
+        private boolean isOnline(@Nullable UUID subject,
+                                 @Nullable String arg) {
             if (arg != null) {
                 return playerOnline(arg);
             }
+
             if (subject != null) {
                 return Bukkit.getPlayer(subject) != null;
             }
+
             UUID self = viewer.getUniqueId();
             for (Player player : Bukkit.getOnlinePlayers()) {
                 if (!player.getUniqueId().equals(self)) {
                     return true;
                 }
             }
+
             return false;
         }
     }
@@ -109,9 +115,11 @@ public final class GuiFlags {
         if (token.isBlank()) {
             return false;
         }
+
         if (Bukkit.getPlayerExact(token) != null) {
             return true;
         }
+
         try {
             return Bukkit.getPlayer(UUID.fromString(token)) != null;
         } catch (IllegalArgumentException e) {
@@ -119,23 +127,28 @@ public final class GuiFlags {
         }
     }
 
-    private record Flag(String namespace, String value) {
+    private record Flag(String namespace,
+                        String value) {
+
         static @Nullable Flag parse(String key) {
             int sep = key.indexOf(':');
             return sep < 0 ? null : new Flag(key.substring(0, sep), key.substring(sep + 1));
         }
     }
 
-    private static Function<String, String> namespaced(String namespace, BiFunction<String, String, Boolean> checks) {
+    private static Function<String, String> namespaced(String namespace,
+                                                       BiFunction<String, String, Boolean> checks) {
         return key -> {
             Flag flag = Flag.parse(key);
             if (flag == null || !flag.namespace().equals(namespace)) {
                 return null;
             }
+
             int sep = flag.value().indexOf(':');
             String name = sep < 0 ? flag.value() : flag.value().substring(0, sep);
             String arg = sep < 0 ? null : flag.value().substring(sep + 1);
             Boolean result = checks.apply(name, arg);
+
             return result != null ? String.valueOf(result) : null;
         };
     }
@@ -143,7 +156,10 @@ public final class GuiFlags {
     // Economy
 
     // can:pay - true when 'sender' is able to pay 'targetUuid' 'amount'
-    public static Function<String, String> forPay(Player sender, EconomyModule economy, UUID targetUuid, double amount) {
+    public static Function<String, String> forPay(Player sender,
+                                                  EconomyModule economy,
+                                                  UUID targetUuid,
+                                                  double amount) {
         return builder(sender)
                 .can((flag, arg) -> flag.equals("pay") ? economy.pay().preview(sender, targetUuid, amount).isEmpty() : null)
                 .build();
@@ -152,7 +168,8 @@ public final class GuiFlags {
     // Worth
 
     // is:stackable - true when the entry's item stacks to more than one
-    public static Function<String, String> forWorth(Player viewer, WorthCalculator.Entry entry) {
+    public static Function<String, String> forWorth(Player viewer,
+                                                    WorthCalculator.Entry entry) {
         return builder(viewer)
                 .is((flag, arg) -> flag.equals("stackable") ? entry.stackSize() > 1 : null)
                 .build();
@@ -160,13 +177,20 @@ public final class GuiFlags {
 
     // Homes
 
-    public static Function<String, String> forHome(Player viewer, FilterConfig filter, UUID owner, @Nullable Home home,
+    public static Function<String, String> forHome(Player viewer,
+                                                   FilterConfig filter,
+                                                   UUID owner,
+                                                   @Nullable Home home,
                                                    Function<String, Optional<Home>> ownerHomes) {
         return new HomeContext(viewer, filter, owner, home, null, ownerHomes).resolver();
     }
 
-    public static Function<String, String> forIcon(Player viewer, FilterConfig filter, UUID owner, @Nullable Home home,
-                                                   FilterConfig.HomeIcon rendered, Function<String, Optional<Home>> ownerHomes) {
+    public static Function<String, String> forIcon(Player viewer,
+                                                   FilterConfig filter,
+                                                   UUID owner,
+                                                   @Nullable Home home,
+                                                   FilterConfig.HomeIcon rendered,
+                                                   Function<String, Optional<Home>> ownerHomes) {
         return new HomeContext(viewer, filter, owner, home, rendered, ownerHomes).resolver();
     }
 
@@ -186,8 +210,12 @@ public final class GuiFlags {
         private final @Nullable FilterConfig.HomeIcon rendered;
         private final Function<String, Optional<Home>> ownerHomes;
 
-        private HomeContext(Player viewer, FilterConfig filter, UUID owner, @Nullable Home home,
-                            @Nullable FilterConfig.HomeIcon rendered, Function<String, Optional<Home>> ownerHomes) {
+        private HomeContext(Player viewer,
+                            FilterConfig filter,
+                            UUID owner,
+                            @Nullable Home home,
+                            @Nullable FilterConfig.HomeIcon rendered,
+                            Function<String, Optional<Home>> ownerHomes) {
             this.viewer = viewer;
             this.filter = filter;
             this.owner = owner;
@@ -202,7 +230,8 @@ public final class GuiFlags {
 
         // =is:
 
-        private @Nullable Boolean isFlag(String flag, @Nullable String arg) {
+        private @Nullable Boolean isFlag(String flag,
+                                         @Nullable String arg) {
             return switch (flag) {
                 case VALID_HOME -> subjectHome(arg).isPresent();
                 case OWNED_HOME -> owner.equals(viewer.getUniqueId()) && (arg == null || subjectHome(arg).isPresent());
@@ -218,15 +247,18 @@ public final class GuiFlags {
             if (arg == null) {
                 return rendered != null && rendered.id().equals(current);
             }
+
             return arg.equalsIgnoreCase(FilterConfig.ALL_ID) ? current == null : arg.equals(current);
         }
 
         // =can:
 
-        private @Nullable Boolean canFlag(String flag, @Nullable String arg) {
+        private @Nullable Boolean canFlag(String flag,
+                                          @Nullable String arg) {
             if (!flag.equals(USE_ICON)) {
                 return null;
             }
+
             return canUse(arg);
         }
 
@@ -234,10 +266,12 @@ public final class GuiFlags {
             if (arg != null && arg.equalsIgnoreCase(FilterConfig.ALL_ID)) {
                 return true; // resetting to the default icon is never gated
             }
+
             Optional<FilterConfig.HomeIcon> icon = subjectIcon(arg);
             if (icon.isEmpty()) {
                 return arg == null; // nothing on show has nothing to gate
             }
+
             return icon.get().isAccessibleTo(viewer);
         }
 
@@ -247,6 +281,7 @@ public final class GuiFlags {
             if (arg == null) {
                 return Optional.ofNullable(home);
             }
+
             return arg.isBlank() ? Optional.empty() : ownerHomes.apply(arg);
         }
 
@@ -254,6 +289,7 @@ public final class GuiFlags {
             if (arg == null) {
                 return displayedIcon();
             }
+
             return arg.isBlank() ? Optional.empty() : filter.homeIcon(arg);
         }
 
@@ -261,6 +297,7 @@ public final class GuiFlags {
             if (rendered != null) {
                 return Optional.of(rendered);
             }
+
             return Optional.ofNullable(home).map(Home::icon).flatMap(filter::homeIcon);
         }
 
@@ -272,7 +309,9 @@ public final class GuiFlags {
 
     // Kits
 
-    public static Function<String, String> forKit(Player viewer, KitsModule kits, @Nullable Kit kit) {
+    public static Function<String, String> forKit(Player viewer,
+                                                  KitsModule kits,
+                                                  @Nullable Kit kit) {
         return new KitContext(viewer, kits, kit).resolver();
     }
 
@@ -285,7 +324,9 @@ public final class GuiFlags {
         private final KitsModule kits;
         private final @Nullable Kit kit;
 
-        private KitContext(Player viewer, KitsModule kits, @Nullable Kit kit) {
+        private KitContext(Player viewer,
+                           KitsModule kits,
+                           @Nullable Kit kit) {
             this.viewer = viewer;
             this.kits = kits;
             this.kit = kit;
@@ -297,22 +338,27 @@ public final class GuiFlags {
 
         // =is:
 
-        private @Nullable Boolean isFlag(String flag, @Nullable String arg) {
+        private @Nullable Boolean isFlag(String flag,
+                                         @Nullable String arg) {
             if (!flag.equals(ON_COOLDOWN)) {
                 return null;
             }
+
             return subjectKit(arg).map(subject -> kits.isOnCooldown(viewer, subject)).orElse(null);
         }
 
         // =can:
 
-        private @Nullable Boolean canFlag(String flag, @Nullable String arg) {
+        private @Nullable Boolean canFlag(String flag,
+                                          @Nullable String arg) {
             if (!flag.equals(CLAIM)) {
                 return null;
             }
+
             if (arg == null) {
                 return kit != null ? kits.hasInventorySpace(viewer, kit) : null;
             }
+
             return subjectKit(arg).map(subject -> kits.canClaim(viewer, subject)).orElse(null);
         }
 
@@ -321,61 +367,60 @@ public final class GuiFlags {
             if (arg == null) {
                 return Optional.ofNullable(kit);
             }
+
             return arg.isBlank() ? Optional.empty() : kits.find(arg);
         }
     }
 
     // Teleport
 
-    public static Function<String, String> forWarp(Player viewer, TeleportModule teleport, @Nullable NamedLocation warp) {
+    public static Function<String, String> forWarp(Player viewer,
+                                                   TeleportModule teleport,
+                                                   @Nullable NamedLocation warp) {
         return new TeleportContext(viewer, teleport, warp).resolver();
     }
 
-    public static Function<String, String> forBack(Player viewer, TeleportModule teleport) {
+    public static Function<String, String> forBack(Player viewer,
+                                                   TeleportModule teleport) {
         return new TeleportContext(viewer, teleport, null).resolver();
     }
 
-    private static final class TeleportContext {
+    private record TeleportContext(Player viewer,
+                                   TeleportModule teleport,
+                                   @Nullable NamedLocation warp) {
 
-        private static final String WARP_TO = "warp_to";
-        private static final String BACK_TO = "back_to";
-
-        private final Player viewer;
-        private final TeleportModule teleport;
-        private final @Nullable NamedLocation warp;
-
-        private TeleportContext(Player viewer, TeleportModule teleport, @Nullable NamedLocation warp) {
-            this.viewer = viewer;
-            this.teleport = teleport;
-            this.warp = warp;
-        }
+            private static final String WARP_TO = "warp_to";
+            private static final String BACK_TO = "back_to";
 
         private Function<String, String> resolver() {
-            return builder(viewer).can(this::canFlag).build();
-        }
-
-        // =can:
-
-        private @Nullable Boolean canFlag(String flag, @Nullable String arg) {
-            return switch (flag) {
-                case WARP_TO -> subjectWarp(arg).map(subject -> teleport.canWarp(viewer, subject)).orElse(null);
-                case BACK_TO -> teleport.canBack(viewer);
-                default -> null;
-            };
-        }
-
-        // the warp a flag is about: the screen's own, or the one named by the arg
-        private Optional<NamedLocation> subjectWarp(@Nullable String arg) {
-            if (arg == null) {
-                return Optional.ofNullable(warp);
+                return builder(viewer).can(this::canFlag).build();
             }
-            return arg.isBlank() ? Optional.empty() : teleport.findWarp(arg);
+
+            // =can:
+
+            private @Nullable Boolean canFlag(String flag,
+                                              @Nullable String arg) {
+                return switch (flag) {
+                    case WARP_TO -> subjectWarp(arg).map(subject -> teleport.canWarp(viewer, subject)).orElse(null);
+                    case BACK_TO -> teleport.canBack(viewer);
+                    default -> null;
+                };
+            }
+
+            // the warp a flag is about: the screen's own, or the one named by the arg
+            private Optional<NamedLocation> subjectWarp(@Nullable String arg) {
+                if (arg == null) {
+                    return Optional.ofNullable(warp);
+                }
+
+                return arg.isBlank() ? Optional.empty() : teleport.findWarp(arg);
+            }
         }
-    }
 
     // Item holding (disposal / sell)
 
-    public static Function<String, String> forDisposal(Player viewer, HoldingService holding) {
+    public static Function<String, String> forDisposal(Player viewer,
+                                                       HoldingService holding) {
         return new DisposalContext(viewer, holding).resolver();
     }
 
@@ -387,7 +432,8 @@ public final class GuiFlags {
         private final Player viewer;
         private final HoldingService holding;
 
-        private DisposalContext(Player viewer, HoldingService holding) {
+        private DisposalContext(Player viewer,
+                                HoldingService holding) {
             this.viewer = viewer;
             this.holding = holding;
         }
@@ -396,7 +442,8 @@ public final class GuiFlags {
             return builder(viewer).can(this::canFlag).build();
         }
 
-        private @Nullable Boolean canFlag(String flag, @Nullable String arg) {
+        private @Nullable Boolean canFlag(String flag,
+                                          @Nullable String arg) {
             return switch (flag) {
                 case DISPOSE -> holding.count(viewer.getUniqueId(), HoldingKind.DISPOSAL) > 0;
                 case DISPOSE_ALL -> holding.count(viewer.getUniqueId(), HoldingKind.DISPOSAL) > 0 || hasOwnedItems(viewer);
@@ -406,7 +453,11 @@ public final class GuiFlags {
     }
 
     // can:sell / can:sell_all
-    public static Function<String, String> forSell(Player viewer, SellHandler sell, ItemStack[] selected, ItemStack[] all, boolean skipInvalidItems) {
+    public static Function<String, String> forSell(Player viewer,
+                                                   SellHandler sell,
+                                                   ItemStack[] selected,
+                                                   ItemStack[] all,
+                                                   boolean skipInvalidItems) {
         return new SellContext(viewer, sell, selected, all, skipInvalidItems).resolver();
     }
 
@@ -426,7 +477,11 @@ public final class GuiFlags {
         private final ItemStack[] all;
         private final boolean skipInvalidItems;
 
-        private SellContext(Player viewer, SellHandler sell, ItemStack[] selected, ItemStack[] all, boolean skipInvalidItems) {
+        private SellContext(Player viewer,
+                            SellHandler sell,
+                            ItemStack[] selected,
+                            ItemStack[] all,
+                            boolean skipInvalidItems) {
             this.viewer = viewer;
             this.sell = sell;
             this.selected = selected;
@@ -438,7 +493,8 @@ public final class GuiFlags {
             return builder(viewer).can(this::canFlag).build();
         }
 
-        private @Nullable Boolean canFlag(String flag, @Nullable String arg) {
+        private @Nullable Boolean canFlag(String flag,
+                                          @Nullable String arg) {
             return switch (flag) {
                 case SELL -> sellable(sell.previewBatch(viewer, selected, skipInvalidItems));
                 case SELL_ALL -> sellable(sell.previewBatch(viewer, all, skipInvalidItems));
@@ -453,6 +509,7 @@ public final class GuiFlags {
                 return true;
             }
         }
+
         return false;
     }
 }

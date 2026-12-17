@@ -33,23 +33,33 @@ public final class TpahereCommand extends BaseCommand {
     private final Supplier<TeleportModule> teleport;
     private final ConfirmationFlow confirmations;
 
-    public TpahereCommand(Context ctx, Supplier<TeleportModule> teleport, PluginGuiManager guis) {
+    public TpahereCommand(Context ctx,
+                          Supplier<TeleportModule> teleport,
+                          PluginGuiManager guis) {
         super(ctx, KEY);
         this.teleport = teleport;
         this.confirmations = new ConfirmationFlow(guis);
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public boolean playerOnly() { return true; }
+    public boolean playerOnly() {
+        return true;
+    }
 
     @Override
-    public int minArgs(CommandSender sender) { return 1; }
+    public int minArgs(CommandSender sender) {
+        return 1;
+    }
 
     @Override
-    public int maxArgs(CommandSender sender) { return 1; }
+    public int maxArgs(CommandSender sender) {
+        return 1;
+    }
 
     @Override
     public String usage(CommandSender sender) {
@@ -57,7 +67,10 @@ public final class TpahereCommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Player anchor = (Player) sender;
         String targetToken = args[0];
 
@@ -88,7 +101,9 @@ public final class TpahereCommand extends BaseCommand {
 
     // Single target
 
-    private void proceedOne(Player anchor, Player target, String[] args) {
+    private void proceedOne(Player anchor,
+                            Player target,
+                            String[] args) {
         confirmations.gated(ctx, anchor, CONFIRMATION_TYPE, target.getUniqueId(),
                 teleport.get().sendConfirmationRequired(anchor),
                 () -> previewBlockedOne(anchor, target, args),
@@ -101,20 +116,28 @@ public final class TpahereCommand extends BaseCommand {
                 () -> sendOne(anchor, target, args));
     }
 
-    private Optional<Runnable> previewBlockedOne(Player anchor, Player target, String[] args) {
+    private Optional<Runnable> previewBlockedOne(Player anchor,
+                                                 Player target,
+                                                 String[] args) {
         return teleport.get().previewRequest(anchor, target)
-                .map(result -> (Runnable) () -> TeleportMessages.notifySendResult(messenger(), configs(), services(), teleport.get(),
-                        anchor, target, result, SENT_TO_SELF, RECEIVED_BY_TARGET, () -> completeCooldown(anchor, args)));
+                .map(result -> (Runnable) () -> TeleportMessages.notifySendResult(
+                        messenger(), configs(), services(), teleport.get(),
+                        anchor, target, result, SENT_TO_SELF, RECEIVED_BY_TARGET,
+                        () -> completeCooldown(anchor, args)));
     }
 
-    private void sendOne(Player anchor, Player target, String[] args) {
-        TeleportMessages.sendTeleportRequest(messenger(), configs(), services(), teleport.get(), anchor, target, TeleportType.TPAHERE,
-                SENT_TO_SELF, RECEIVED_BY_TARGET, () -> completeCooldown(anchor, args));
+    private void sendOne(Player anchor,
+                         Player target,
+                         String[] args) {
+        TeleportMessages.sendTeleportRequest(messenger(), configs(), services(), teleport.get(),
+                anchor, target, TeleportType.TPAHERE, SENT_TO_SELF, RECEIVED_BY_TARGET,
+                () -> completeCooldown(anchor, args));
     }
 
     // Everyone online
 
-    private void proceedAll(Player anchor, String[] args) {
+    private void proceedAll(Player anchor,
+                            String[] args) {
         String allToken = selectors().required(Selectors.ALL);
         confirmations.gated(ctx, anchor, CONFIRMATION_TYPE_ALL, Boolean.TRUE,
                 teleport.get().sendConfirmationRequired(anchor),
@@ -128,7 +151,8 @@ public final class TpahereCommand extends BaseCommand {
                 () -> sendAll(anchor, args));
     }
 
-    private void sendAll(Player anchor, String[] args) {
+    private void sendAll(Player anchor,
+                         String[] args) {
         List<Player> targets = onlineExcept(anchor.getUniqueId());
         if (targets.isEmpty()) {
             messenger().send(anchor, configs().lang().get("errors.access.no-players-online"));
@@ -136,10 +160,12 @@ public final class TpahereCommand extends BaseCommand {
         }
 
         completeCooldown(anchor, args);
-        TeleportMessages.sendTpahereToAll(messenger(), configs(), services(), teleport.get(), anchor, targets, RECEIVED_BY_TARGET);
+        TeleportMessages.sendTpahereToAll(
+                messenger(), configs(), services(), teleport.get(), anchor, targets, RECEIVED_BY_TARGET);
     }
 
-    private void sendCooldownAll(Player anchor, double remainingSeconds) {
+    private void sendCooldownAll(Player anchor,
+                                 double remainingSeconds) {
         Map<String, String> placeholders = Map.of("timeout",
                 TimeFormatter.duration(remainingSeconds, configs().main().formatting(), configs().lang()));
         messenger().send(anchor, configs().lang().get("teleport.tpa.errors.cooldown-all"), placeholders);

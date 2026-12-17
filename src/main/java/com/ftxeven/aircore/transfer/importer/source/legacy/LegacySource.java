@@ -59,19 +59,24 @@ public final class LegacySource implements ImportSource {
 
     @Override
     public List<String> notMigrated() {
-        return List.of("per-command cooldowns (the old ones were keyed by raw command text)",
-                "kit auto-equip (no equivalent setting)", "afk state and back locations");
+        return List.of(
+                "per-command cooldowns (the old ones were keyed by raw command text)",
+                "kit auto-equip (no equivalent setting)",
+                "afk state and back locations");
     }
 
     @Override
     public Reader open(Path path) throws Exception {
         Path database = resolveDatabase(path);
+
         try {
             Class.forName("org.sqlite.JDBC");
         } catch (ClassNotFoundException ignored) {
             // modern drivers register themselves
         }
+
         Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database.toAbsolutePath());
+
         return new AirCore1Reader(connection, database.getParent());
     }
 
@@ -79,13 +84,19 @@ public final class LegacySource implements ImportSource {
         if (Files.isRegularFile(path)) {
             return path;
         }
+
         if (Files.isDirectory(path)) {
-            for (Path candidate : List.of(path.resolve("database.db"), path.resolve("data").resolve("database.db"))) {
+            List<Path> candidates = List.of(
+                    path.resolve("database.db"),
+                    path.resolve("data").resolve("database.db"));
+
+            for (Path candidate : candidates) {
                 if (Files.isRegularFile(candidate)) {
                     return candidate;
                 }
             }
         }
+
         throw new IOException("No database.db found at " + path);
     }
 
@@ -95,14 +106,17 @@ public final class LegacySource implements ImportSource {
         private final Path base;
         private final Set<String> recordColumns = new HashSet<>();
 
-        private AirCore1Reader(Connection connection, Path base) throws SQLException {
+        private AirCore1Reader(Connection connection,
+                               Path base) throws SQLException {
             this.connection = connection;
             this.base = base;
+
             try (ResultSet columns = connection.getMetaData().getColumns(null, null, "player_records", null)) {
                 while (columns.next()) {
                     recordColumns.add(columns.getString("COLUMN_NAME").toLowerCase(Locale.ROOT));
                 }
             }
+
             if (recordColumns.isEmpty()) {
                 throw new SQLException("This database has no player_records table, it isn't an AirCore 1.x database");
             }
@@ -111,6 +125,7 @@ public final class LegacySource implements ImportSource {
         @Override
         public List<Candidate> players() throws SQLException {
             List<Candidate> candidates = new ArrayList<>();
+
             try (Statement statement = connection.createStatement();
                  ResultSet result = statement.executeQuery(
                          "SELECT join_index, uuid, name FROM player_records ORDER BY join_index ASC")) {
@@ -119,20 +134,28 @@ public final class LegacySource implements ImportSource {
                     if (uuid == null) {
                         continue;
                     }
+
                     String name = result.getString("name");
-                    candidates.add(new Candidate(uuid, name == null ? "" : name,
-                            result.getLong("join_index"), uuid + " (" + name + ")"));
+
+                    candidates.add(new Candidate(
+                            uuid,
+                            name == null ? "" : name,
+                            result.getLong("join_index"),
+                            uuid + " (" + name + ")"));
                 }
             }
+
             return candidates;
         }
 
         @Override
         public Optional<ImportedPlayer> load(Candidate candidate) throws SQLException {
             UUID uuid = candidate.uuid();
+            String sql = "SELECT * FROM player_records WHERE uuid = ?";
 
-            try (PreparedStatement statement = connection.prepareStatement("SELECT * FROM player_records WHERE uuid = ?")) {
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
                 statement.setString(1, uuid.toString());
+
                 try (ResultSet result = statement.executeQuery()) {
                     if (!result.next()) {
                         return Optional.empty();
@@ -172,30 +195,45 @@ public final class LegacySource implements ImportSource {
             }
         }
 
-        private void readHomes(UUID uuid, ImportedPlayer.Builder builder) throws SQLException {
-            String sql = "SELECT name, world, x, y, z, yaw, pitch, created_at FROM player_homes WHERE uuid = ? ORDER BY created_at ASC";
+        private void readHomes(UUID uuid,
+                               ImportedPlayer.Builder builder) throws SQLException {
+            String sql = "SELECT name, world, x, y, z, yaw, pitch, created_at "
+                    + "FROM player_homes WHERE uuid = ? ORDER BY created_at ASC";
+
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
                 statement.setString(1, uuid.toString());
+
                 try (ResultSet result = statement.executeQuery()) {
                     while (result.next()) {
                         String world = result.getString("world");
                         if (world == null || world.isBlank()) {
                             continue;
                         }
-                        Position position = new Position(world,
-                                result.getDouble("x"), result.getDouble("y"), result.getDouble("z"),
-                                result.getFloat("yaw"), result.getFloat("pitch"));
-                        builder.home(new ImportedPlayer.Home(result.getString("name"), position,
+
+                        Position position = new Position(
+                                world,
+                                result.getDouble("x"),
+                                result.getDouble("y"),
+                                result.getDouble("z"),
+                                result.getFloat("yaw"),
+                                result.getFloat("pitch"));
+
+                        builder.home(new ImportedPlayer.Home(
+                                result.getString("name"),
+                                position,
                                 instant(result.getLong("created_at"))));
                     }
                 }
             }
         }
 
-        private void readBlocks(UUID uuid, ImportedPlayer.Builder builder) throws SQLException {
-            try (PreparedStatement statement = connection.prepareStatement(
-                    "SELECT blocked_uuid FROM player_blocks WHERE uuid = ?")) {
+        private void readBlocks(UUID uuid,
+                                ImportedPlayer.Builder builder) throws SQLException {
+            String sql = "SELECT blocked_uuid FROM player_blocks WHERE uuid = ?";
+
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
                 statement.setString(1, uuid.toString());
+
                 try (ResultSet result = statement.executeQuery()) {
                     while (result.next()) {
                         UUID blocked = parseUuid(result.getString("blocked_uuid"));
@@ -207,24 +245,31 @@ public final class LegacySource implements ImportSource {
             }
         }
 
-        private void readKitClaims(UUID uuid, ImportedPlayer.Builder builder) throws SQLException {
+        private void readKitClaims(UUID uuid,
+                                   ImportedPlayer.Builder builder) throws SQLException {
             String sql = "SELECT kit, last_claim, one_time_claimed, last_cooldown FROM player_kits WHERE uuid = ?";
+
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
                 statement.setString(1, uuid.toString());
+
                 try (ResultSet result = statement.executeQuery()) {
                     while (result.next()) {
                         String kit = result.getString("kit");
                         if (kit == null || kit.isBlank()) {
                             continue;
                         }
+
                         if (result.getInt("one_time_claimed") != 0) {
                             builder.kitClaim(new ImportedPlayer.KitClaim(kit, null, true));
                             continue;
                         }
+
                         long cooldown = result.getLong("last_cooldown");
                         if (cooldown > 0) {
-                            builder.kitClaim(new ImportedPlayer.KitClaim(kit,
-                                    instant(result.getLong("last_claim")).plusSeconds(cooldown), false));
+                            builder.kitClaim(new ImportedPlayer.KitClaim(
+                                    kit,
+                                    instant(result.getLong("last_claim")).plusSeconds(cooldown),
+                                    false));
                         }
                     }
                 }
@@ -233,8 +278,10 @@ public final class LegacySource implements ImportSource {
 
         private @Nullable ImportedPlayer.Inventory readInventory(UUID uuid) throws SQLException {
             String sql = "SELECT contents, armor, offhand, enderchest FROM player_inventories WHERE uuid = ?";
+
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
                 statement.setString(1, uuid.toString());
+
                 try (ResultSet result = statement.executeQuery()) {
                     if (!result.next()) {
                         return null;
@@ -254,7 +301,12 @@ public final class LegacySource implements ImportSource {
                     }
 
                     ItemStack[] enderChest = new ItemStack[PlayerInventory.ENDERCHEST_SIZE];
-                    LegacyItemBlobs.copy(ender, 0, enderChest, 0, Math.min(ender.length, PlayerInventory.ENDERCHEST_SIZE));
+                    LegacyItemBlobs.copy(
+                            ender,
+                            0,
+                            enderChest,
+                            0,
+                            Math.min(ender.length, PlayerInventory.ENDERCHEST_SIZE));
 
                     return new ImportedPlayer.Inventory(contents, enderChest, 0);
                 }
@@ -268,16 +320,20 @@ public final class LegacySource implements ImportSource {
 
         private List<ImportedServerData.NamedPosition> warps() {
             YamlConfiguration yaml = yaml("warps.yml");
-            ConfigurationSection warps = yaml == null ? null : yaml.getConfigurationSection("warps");
+            ConfigurationSection warps = yaml == null
+                    ? null
+                    : yaml.getConfigurationSection("warps");
             if (warps == null) {
                 return List.of();
             }
 
             List<ImportedServerData.NamedPosition> result = new ArrayList<>();
+
             for (String key : warps.getKeys(false)) {
                 YamlPositions.read(warps.getConfigurationSection(key))
                         .ifPresent(position -> result.add(new ImportedServerData.NamedPosition(key, position)));
             }
+
             return result;
         }
 
@@ -286,30 +342,39 @@ public final class LegacySource implements ImportSource {
             if (yaml == null) {
                 return List.of();
             }
+
             return YamlPositions.read(yaml.getConfigurationSection("spawn"))
-                    .map(position -> List.of(new ImportedServerData.NamedPosition(LocationRepository.SPAWN_DEFAULT, position)))
+                    .map(position -> List.of(new ImportedServerData.NamedPosition(
+                            LocationRepository.SPAWN_DEFAULT,
+                            position)))
                     .orElse(List.of());
         }
 
         private List<ImportedServerData.Kit> kits() {
             YamlConfiguration yaml = yaml("kits.yml");
-            ConfigurationSection kits = yaml == null ? null : yaml.getConfigurationSection("kits");
+            ConfigurationSection kits = yaml == null
+                    ? null
+                    : yaml.getConfigurationSection("kits");
             if (kits == null) {
                 return List.of();
             }
 
             List<ImportedServerData.Kit> result = new ArrayList<>();
+
             for (String name : kits.getKeys(false)) {
                 List<ItemStack> items = new ArrayList<>();
                 List<?> serialized = kits.getList(name + ".items");
+
                 if (serialized != null) {
                     for (Object entry : serialized) {
                         if (!(entry instanceof Map<?, ?> map)) {
                             continue;
                         }
+
                         try {
                             @SuppressWarnings("unchecked")
                             ItemStack item = ItemStack.deserialize((Map<String, Object>) map);
+
                             if (!item.getType().isAir() && item.getAmount() > 0) {
                                 items.add(item);
                             }
@@ -318,24 +383,38 @@ public final class LegacySource implements ImportSource {
                         }
                     }
                 }
+
                 if (items.isEmpty()) {
                     continue;
                 }
 
                 long cooldown = kits.getLong(name + ".cooldown", 0);
-                Integer cooldownSeconds = cooldown > 0 ? (int) Math.min(cooldown, Integer.MAX_VALUE) : null;
-                result.add(new ImportedServerData.Kit(name, items, kits.getBoolean(name + ".one-time", false), cooldownSeconds));
+                Integer cooldownSeconds = cooldown > 0
+                        ? (int) Math.min(cooldown, Integer.MAX_VALUE)
+                        : null;
+
+                result.add(new ImportedServerData.Kit(
+                        name,
+                        items,
+                        kits.getBoolean(name + ".one-time", false),
+                        cooldownSeconds));
             }
+
             return result;
         }
 
         // the admin may have copied database.db on its own, or the whole old data folder
         private @Nullable YamlConfiguration yaml(String fileName) {
-            for (Path candidate : List.of(base.resolve(fileName), base.resolve("data").resolve(fileName))) {
+            List<Path> candidates = List.of(
+                    base.resolve(fileName),
+                    base.resolve("data").resolve(fileName));
+
+            for (Path candidate : candidates) {
                 if (Files.isRegularFile(candidate)) {
                     return YamlConfiguration.loadConfiguration(candidate.toFile());
                 }
             }
+
             return null;
         }
 
@@ -354,35 +433,53 @@ public final class LegacySource implements ImportSource {
             return recordColumns.contains(column);
         }
 
-        private @Nullable String nullableString(ResultSet result, String column) throws SQLException {
+        private @Nullable String nullableString(ResultSet result,
+                                                String column) throws SQLException {
             if (!has(column)) {
                 return null;
             }
+
             String value = result.getString(column);
-            return value == null || value.isBlank() ? null : value;
+
+            return value == null || value.isBlank()
+                    ? null
+                    : value;
         }
 
-        private @Nullable Double nullableDouble(ResultSet result, String column) throws SQLException {
+        private @Nullable Double nullableDouble(ResultSet result,
+                                                String column) throws SQLException {
             if (!has(column)) {
                 return null;
             }
+
             double value = result.getDouble(column);
-            return result.wasNull() ? null : value;
+
+            return result.wasNull()
+                    ? null
+                    : value;
         }
 
-        private @Nullable Boolean nullableBoolean(ResultSet result, String column) throws SQLException {
+        private @Nullable Boolean nullableBoolean(ResultSet result,
+                                                  String column) throws SQLException {
             if (!has(column)) {
                 return null;
             }
+
             int value = result.getInt(column);
-            return result.wasNull() ? null : value != 0;
+
+            return result.wasNull()
+                    ? null
+                    : value != 0;
         }
 
-        private @Nullable Float speed(ResultSet result, String column, float bukkitBase) throws SQLException {
+        private @Nullable Float speed(ResultSet result,
+                                      String column,
+                                      float bukkitBase) throws SQLException {
             Double multiplier = nullableDouble(result, column);
             if (multiplier == null) {
                 return null;
             }
+
             return Math.clamp((float) (multiplier * bukkitBase), 0f, 1f);
         }
 
@@ -390,10 +487,12 @@ public final class LegacySource implements ImportSource {
             if (!has("player_time")) {
                 return null;
             }
+
             long ticks = result.getLong("player_time");
             if (result.wasNull() || ticks < 0 || ticks > Integer.MAX_VALUE) {
                 return null; // 1.x used -1 for "synced with the world"
             }
+
             return (int) ticks;
         }
 
@@ -401,6 +500,7 @@ public final class LegacySource implements ImportSource {
             if (raw == null) {
                 return null;
             }
+
             return switch (raw.toUpperCase(Locale.ROOT)) {
                 case "CLEAR" -> PlayerProfile.PersonalWeather.CLEAR;
                 case "DOWNFALL", "RAIN", "THUNDER" -> PlayerProfile.PersonalWeather.THUNDER;
@@ -411,7 +511,10 @@ public final class LegacySource implements ImportSource {
         private @Nullable PlayerProfile.Skin skin(ResultSet result) throws SQLException {
             String value = nullableString(result, "skin_value");
             String signature = nullableString(result, "skin_signature");
-            return value != null && signature != null ? new PlayerProfile.Skin(value, signature) : null;
+
+            return value != null && signature != null
+                    ? new PlayerProfile.Skin(value, signature)
+                    : null;
         }
 
         private @Nullable Position position(ResultSet result) throws SQLException {
@@ -419,8 +522,14 @@ public final class LegacySource implements ImportSource {
             if (world == null) {
                 return null;
             }
-            return new Position(world, result.getDouble("x"), result.getDouble("y"), result.getDouble("z"),
-                    result.getFloat("yaw"), result.getFloat("pitch"));
+
+            return new Position(
+                    world,
+                    result.getDouble("x"),
+                    result.getDouble("y"),
+                    result.getDouble("z"),
+                    result.getFloat("yaw"),
+                    result.getFloat("pitch"));
         }
 
         // 1.x stored epoch seconds; be forgiving in case anything ever wrote millis
@@ -428,13 +537,17 @@ public final class LegacySource implements ImportSource {
             if (stored <= 0) {
                 return Instant.now();
             }
-            return stored > 100_000_000_000L ? Instant.ofEpochMilli(stored) : Instant.ofEpochSecond(stored);
+
+            return stored > 100_000_000_000L
+                    ? Instant.ofEpochMilli(stored)
+                    : Instant.ofEpochSecond(stored);
         }
 
         private static @Nullable UUID parseUuid(@Nullable String raw) {
             if (raw == null) {
                 return null;
             }
+
             try {
                 return UUID.fromString(raw.trim());
             } catch (IllegalArgumentException e) {

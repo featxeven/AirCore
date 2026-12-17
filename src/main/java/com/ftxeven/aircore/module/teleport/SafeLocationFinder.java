@@ -11,7 +11,8 @@ public final class SafeLocationFinder {
     private SafeLocationFinder() {
     }
 
-    public static Optional<Location> findNearestSafe(Location candidate, int radius) {
+    public static Optional<Location> findNearestSafe(Location candidate,
+                                                     int radius) {
         if (isSafe(candidate)) {
             return Optional.of(candidate);
         }
@@ -35,7 +36,10 @@ public final class SafeLocationFinder {
                         continue;
                     }
 
-                    Location test = (dx == 0 && dy == 0 && dz == 0) ? candidate : candidate.clone().add(dx, dy, dz);
+                    Location test = (dx == 0 && dy == 0 && dz == 0)
+                            ? candidate
+                            : candidate.clone().add(dx, dy, dz);
+
                     if (isSafe(test)) {
                         best = test;
                         bestDistanceSquared = distanceSquared;
@@ -43,6 +47,7 @@ public final class SafeLocationFinder {
                 }
             }
         }
+
         return Optional.ofNullable(best);
     }
 
@@ -51,11 +56,14 @@ public final class SafeLocationFinder {
         Block head = feet.getRelative(0, 1, 0);
         Block ground = feet.getRelative(0, -1, 0);
 
-        return isPassable(feet) && isPassable(head) && canLandOn(ground);
+        return isPassable(feet)
+                && isPassable(head)
+                && canLandOn(ground);
     }
 
     private static boolean isPassable(Block block) {
         Material type = block.getType();
+
         return !type.isSolid() && !isHarmful(type);
     }
 
@@ -64,6 +72,7 @@ public final class SafeLocationFinder {
         if (isHarmful(type)) {
             return false;
         }
+
         return type.isSolid() || type == Material.WATER;
     }
 

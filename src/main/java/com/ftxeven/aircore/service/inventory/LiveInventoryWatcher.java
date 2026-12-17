@@ -22,7 +22,9 @@ final class LiveInventoryWatcher {
     private volatile @Nullable ScheduledTask task;
     private volatile boolean stopped;
 
-    LiveInventoryWatcher(Player player, Supplier<Inventory> container, BiConsumer<Integer, ItemStack> onSlotChanged) {
+    LiveInventoryWatcher(Player player,
+                         Supplier<Inventory> container,
+                         BiConsumer<Integer, ItemStack> onSlotChanged) {
         this.player = player;
         this.container = container;
         this.onSlotChanged = onSlotChanged;
@@ -44,8 +46,16 @@ final class LiveInventoryWatcher {
         if (stopped) {
             return;
         }
-        ScheduledTask scheduled = Scheduler.runEntityTimer(player, this::poll, this::onRetired, PERIOD_TICKS, PERIOD_TICKS).orElse(null);
+        ScheduledTask scheduled = Scheduler.runEntityTimer(
+                player,
+                this::poll,
+                this::onRetired,
+                PERIOD_TICKS,
+                PERIOD_TICKS
+        ).orElse(null);
+
         task = scheduled;
+
         if (stopped && scheduled != null) {
             scheduled.cancel();
         }
@@ -61,13 +71,17 @@ final class LiveInventoryWatcher {
         stopped = true;
         ScheduledTask current = task;
         task = null;
+
         if (current != null) {
             current.cancel();
         }
     }
 
-    void acknowledge(int slot, @Nullable ItemStack item) {
-        if (lastSeen != null && slot >= 0 && slot < lastSeen.length) {
+    void acknowledge(int slot,
+                     @Nullable ItemStack item) {
+        if (lastSeen != null
+                && slot >= 0
+                && slot < lastSeen.length) {
             lastSeen[slot] = ItemStackSync.clone(item);
         }
     }
@@ -76,10 +90,13 @@ final class LiveInventoryWatcher {
         if (lastSeen == null) {
             return;
         }
+
         Inventory inventory = container.get();
         int size = Math.min(lastSeen.length, inventory.getSize());
+
         for (int slot = 0; slot < size; slot++) {
             ItemStack current = inventory.getItem(slot);
+
             if (!ItemStackSync.matches(current, lastSeen[slot])) {
                 ItemStack clone = ItemStackSync.clone(current);
                 lastSeen[slot] = clone;
@@ -91,9 +108,11 @@ final class LiveInventoryWatcher {
     private ItemStack[] snapshot() {
         Inventory inventory = container.get();
         ItemStack[] copy = new ItemStack[inventory.getSize()];
+
         for (int i = 0; i < copy.length; i++) {
             copy[i] = ItemStackSync.clone(inventory.getItem(i));
         }
+
         return copy;
     }
 }

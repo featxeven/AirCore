@@ -28,22 +28,31 @@ public final class TpofflineCommand extends BaseCommand {
 
     private final Supplier<TeleportModule> teleport;
 
-    public TpofflineCommand(Context ctx, Supplier<TeleportModule> teleport) {
+    public TpofflineCommand(Context ctx,
+                            Supplier<TeleportModule> teleport) {
         super(ctx, KEY);
         this.teleport = teleport;
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public boolean playerOnly() { return true; }
+    public boolean playerOnly() {
+        return true;
+    }
 
     @Override
-    public int minArgs(CommandSender sender) { return 1; }
+    public int minArgs(CommandSender sender) {
+        return 1;
+    }
 
     @Override
-    public int maxArgs(CommandSender sender) { return 1; }
+    public int maxArgs(CommandSender sender) {
+        return 1;
+    }
 
     @Override
     public String usage(CommandSender sender) {
@@ -51,12 +60,18 @@ public final class TpofflineCommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Player mover = (Player) sender;
         resolveTarget(sender, args[0], target -> resolveDestination(sender, mover, target, args));
     }
 
-    private void resolveDestination(CommandSender sender, Player mover, PlayerTargetResolver.Target target, String[] args) {
+    private void resolveDestination(CommandSender sender,
+                                    Player mover,
+                                    PlayerTargetResolver.Target target,
+                                    String[] args) {
         Player online = Bukkit.getPlayer(target.uuid());
         if (online != null) {
             teleportToOnline(sender, mover, online, args);
@@ -74,7 +89,8 @@ public final class TpofflineCommand extends BaseCommand {
         Location destination = switch (StoredLocations.resolve(lastLocation)) {
             case StoredLocations.Resolution.Ready(Location location) -> location;
             case StoredLocations.Resolution.WorldMissing(String world) -> {
-                messenger().send(sender, configs().lang().get("errors.general.world-not-found"), Map.of("world", world));
+                messenger().send(sender, configs().lang().get("errors.general.world-not-found"),
+                        Map.of("world", world));
                 yield null;
             }
         };
@@ -87,7 +103,10 @@ public final class TpofflineCommand extends BaseCommand {
 
     // Online target
 
-    private void teleportToOnline(CommandSender sender, Player mover, Player online, String[] args) {
+    private void teleportToOnline(CommandSender sender,
+                                  Player mover,
+                                  Player online,
+                                  String[] args) {
         UUID onlineUuid = online.getUniqueId();
 
         Map<String, String> cancelledPlaceholders = new LinkedHashMap<>();
@@ -97,8 +116,10 @@ public final class TpofflineCommand extends BaseCommand {
             DestinationSource destination = DestinationSource.ofPlayer(onlineUuid);
             World onlineWorld = online.getWorld();
 
-            Scheduler.runEntity(mover, () -> teleport.get().teleportWithCountdown(mover, sender, destination, TeleportType.TPOFFLINE,
-                    TeleportMessages.session(messenger(), configs(), services(), mover, sender, onlineWorld, onlineUuid,
+            Scheduler.runEntity(mover, () -> teleport.get().teleportWithCountdown(mover, sender,
+                    destination, TeleportType.TPOFFLINE,
+                    TeleportMessages.session(messenger(), configs(), services(), mover, sender,
+                            onlineWorld, onlineUuid,
                             "teleport.tp.cancelled", cancelledPlaceholders,
                             () -> {
                                 completeCooldown(sender, args);
@@ -107,7 +128,8 @@ public final class TpofflineCommand extends BaseCommand {
         });
     }
 
-    private void handleOnlineSuccess(CommandSender sender, Player online) {
+    private void handleOnlineSuccess(CommandSender sender,
+                                     Player online) {
         Map<String, String> placeholders = new LinkedHashMap<>();
         services().players().formatDisplayName(placeholders, "target", online.getUniqueId());
         messenger().send(sender, configs().lang().get("teleport.tp.self"), placeholders);
@@ -115,12 +137,18 @@ public final class TpofflineCommand extends BaseCommand {
 
     // Offline target
 
-    private void teleportToLastLocation(CommandSender sender, Player mover, PlayerTargetResolver.Target target, Location destination, String[] args) {
+    private void teleportToLastLocation(CommandSender sender,
+                                        Player mover,
+                                        PlayerTargetResolver.Target target,
+                                        Location destination,
+                                        String[] args) {
         Map<String, String> cancelledPlaceholders = new LinkedHashMap<>();
         services().players().formatDisplayName(cancelledPlaceholders, "target", target.profile());
 
-        teleport.get().teleportWithCountdown(mover, sender, DestinationSource.fixed(destination), TeleportType.TPOFFLINE,
-                TeleportMessages.session(messenger(), configs(), services(), mover, sender, destination.getWorld(), null,
+        teleport.get().teleportWithCountdown(mover, sender, DestinationSource.fixed(destination),
+                TeleportType.TPOFFLINE,
+                TeleportMessages.session(messenger(), configs(), services(), mover, sender,
+                        destination.getWorld(), null,
                         "teleport.tpoffline.cancelled", cancelledPlaceholders,
                         () -> {
                             completeCooldown(sender, args);
@@ -128,7 +156,8 @@ public final class TpofflineCommand extends BaseCommand {
                         }));
     }
 
-    private void handleOfflineSuccess(CommandSender sender, PlayerTargetResolver.Target target) {
+    private void handleOfflineSuccess(CommandSender sender,
+                                      PlayerTargetResolver.Target target) {
         Map<String, String> placeholders = new LinkedHashMap<>();
         services().players().formatDisplayName(placeholders, "target", target.profile());
         messenger().send(sender, configs().lang().get("teleport.tpoffline.success"), placeholders);

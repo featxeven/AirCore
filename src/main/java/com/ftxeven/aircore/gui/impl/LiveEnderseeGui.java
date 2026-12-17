@@ -26,19 +26,23 @@ public final class LiveEnderseeGui implements GuiRenderer.DynamicRenderer {
     private final LayoutGuiRegistry layouts;
     private final Logger logger;
 
-    public LiveEnderseeGui(PlayerService players, LayoutGuiRegistry layouts, Logger logger) {
+    public LiveEnderseeGui(PlayerService players,
+                           LayoutGuiRegistry layouts,
+                           Logger logger) {
         this.players = players;
         this.layouts = layouts;
         this.logger = logger;
     }
 
     @Override
-    public void prepare(Player viewer, GuiSession session) {
+    public void prepare(Player viewer,
+                        GuiSession session) {
         GuiPlaceholders.write(session, players);
     }
 
     @Override
-    public void render(Player viewer, GuiSession session) {
+    public void render(Player viewer,
+                       GuiSession session) {
         RemoteContainerRenderer container = session.attribute(ATTR_CONTAINER, RemoteContainerRenderer.class);
         if (container != null) {
             session.attachLiveContainer(container);
@@ -52,6 +56,7 @@ public final class LiveEnderseeGui implements GuiRenderer.DynamicRenderer {
             logger.warning("GUI '" + session.definition().id() + "' opened for " + viewer.getName() + " without an InventoryHandle attached");
             return;
         }
+
         boolean canModify = Boolean.TRUE.equals(session.attribute(ATTR_CAN_MODIFY, Boolean.class));
 
         LayoutConfig layout = layouts.layout(session.definition());

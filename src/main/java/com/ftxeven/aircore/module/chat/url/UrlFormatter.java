@@ -14,8 +14,7 @@ import java.util.regex.Pattern;
 public final class UrlFormatter {
 
     private static final Pattern URL = Pattern.compile(
-            "(?i)\\b((?:https?://|www\\.)[-a-z0-9+&@#/%?=~_|!:,.;]*[-a-z0-9+&@#/%=~_|])"
-    );
+            "(?i)\\b((?:https?://|www\\.)[-a-z0-9+&@#/%?=~_|!:,.;]*[-a-z0-9+&@#/%=~_|])");
 
     private final Supplier<ChatConfig> config;
 
@@ -23,9 +22,14 @@ public final class UrlFormatter {
         this.config = config;
     }
 
-    public Component format(String body, Component playerMessage, Permissible sender) {
+    public Component format(String body,
+                            Component playerMessage,
+                            Permissible sender) {
         ChatConfig.Urls urls = config.get().urls();
-        if (!urls.enabled() || urls.format().isEmpty() || !mightContainUrl(body)
+
+        if (!urls.enabled()
+                || urls.format().isEmpty()
+                || !mightContainUrl(body)
                 || !sender.hasPermission(Permissions.Access.URL_FORMATTING)) {
             return playerMessage;
         }
@@ -36,18 +40,22 @@ public final class UrlFormatter {
                 .build());
     }
 
-    private Component render(String rawText, String template) {
+    private Component render(String rawText,
+                             String template) {
         String href = hasScheme(rawText) ? rawText : "https://" + rawText;
+
         return MiniText.parseDynamic(template.replace("%url%", href));
     }
 
     private boolean hasScheme(String text) {
         String lower = text.toLowerCase(Locale.ROOT);
+
         return lower.startsWith("http://") || lower.startsWith("https://");
     }
 
     private boolean mightContainUrl(String body) {
         String lower = body.toLowerCase(Locale.ROOT);
+
         return lower.contains("http") || lower.contains("www.");
     }
 }

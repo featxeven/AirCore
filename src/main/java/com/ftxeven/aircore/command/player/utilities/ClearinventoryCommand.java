@@ -17,12 +17,18 @@ public final class ClearinventoryCommand extends LiveActionCommand {
 
     public static final String KEY = "clearinventory";
 
-    public static final Keys KEYS = new Keys("utilities.clear-inventory.self", "utilities.clear-inventory.other",
-            "utilities.clear-inventory.by", "utilities.clear-inventory.all", "utilities.clear-inventory.errors.");
+    public static final Keys KEYS = new Keys(
+            "utilities.clear-inventory.self",
+            "utilities.clear-inventory.other",
+            "utilities.clear-inventory.by",
+            "utilities.clear-inventory.all",
+            "utilities.clear-inventory.errors."
+    );
 
     private final ConfirmationFlow confirmations;
 
-    public ClearinventoryCommand(Context ctx, PluginGuiManager guis) {
+    public ClearinventoryCommand(Context ctx,
+                                 PluginGuiManager guis) {
         super(ctx, KEY, KEYS);
         this.confirmations = new ConfirmationFlow(guis);
     }
@@ -53,7 +59,9 @@ public final class ClearinventoryCommand extends LiveActionCommand {
     // Confirmation
 
     @Override
-    protected void onResolved(CommandSender sender, LiveScope scope, String[] args) {
+    protected void onResolved(CommandSender sender,
+                              LiveScope scope,
+                              String[] args) {
         if (!(sender instanceof Player viewer)) {
             act(sender, scope, args);
             return;
@@ -64,7 +72,9 @@ public final class ClearinventoryCommand extends LiveActionCommand {
         }
     }
 
-    private void confirmOne(Player viewer, LiveScope.Single single, String[] args) {
+    private void confirmOne(Player viewer,
+                            LiveScope.Single single,
+                            String[] args) {
         Player target = single.player();
 
         if (isInventoryEmpty(target)) {
@@ -73,7 +83,9 @@ public final class ClearinventoryCommand extends LiveActionCommand {
         }
 
         UUID targetUuid = target.getUniqueId();
-        Map<String, Object> attributes = single.self() ? Map.of() : Map.of("target", target.getName());
+        Map<String, Object> attributes = single.self()
+                ? Map.of()
+                : Map.of("target", target.getName());
 
         confirmations.guiOnly(viewer, config().gui("confirm", args),
                 attributes,
@@ -82,7 +94,9 @@ public final class ClearinventoryCommand extends LiveActionCommand {
                 () -> act(viewer, single, args));
     }
 
-    private void confirmAll(Player viewer, LiveScope.Online online, String[] args) {
+    private void confirmAll(Player viewer,
+                            LiveScope.Online online,
+                            String[] args) {
         confirmations.guiOnly(viewer, config().gui("confirm-all", args),
                 Map.of(),
                 Map.of(),

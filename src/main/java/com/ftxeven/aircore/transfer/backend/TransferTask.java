@@ -27,8 +27,11 @@ public final class TransferTask {
     private final Logger logger;
     private final TransferReport report = new TransferReport();
 
-    public TransferTask(AirCore plugin, StorageConfig.Database from, StorageConfig.Database to,
-                        TransferOptions options, Consumer<String> feedback) {
+    public TransferTask(AirCore plugin,
+                        StorageConfig.Database from,
+                        StorageConfig.Database to,
+                        TransferOptions options,
+                        Consumer<String> feedback) {
         this.plugin = plugin;
         this.from = from;
         this.to = to;
@@ -39,6 +42,7 @@ public final class TransferTask {
 
     public void run() {
         long start = System.currentTimeMillis();
+
         feedback.accept("Transferring " + label(from) + " -> " + label(to)
                 + (options.dryRun() ? " (dry run, nothing will be written)" : ""));
 
@@ -46,7 +50,8 @@ public final class TransferTask {
             // whatever is still queued in memory must reach the live database before anything is read
             plugin.cache().flush();
 
-            try (DatabaseManager source = open(from); DatabaseManager target = open(to)) {
+            try (DatabaseManager source = open(from);
+                 DatabaseManager target = open(to)) {
                 copy(source, target);
             }
         } catch (Exception e) {
@@ -60,23 +65,30 @@ public final class TransferTask {
 
     private DatabaseManager open(StorageConfig.Database settings) {
         DatabaseManager database = new DatabaseManager(plugin, settings);
+
         if (!database.connect()) {
-            throw new IllegalStateException("Could not connect to " + label(settings) + " storage, check the console for details");
+            throw new IllegalStateException(
+                    "Could not connect to " + label(settings) + " storage, check the console for details");
         }
+
         return database;
     }
 
-    private void copy(DatabaseManager source, DatabaseManager target) {
+    private void copy(DatabaseManager source,
+                      DatabaseManager target) {
         StorageCopier copier = new StorageCopier(source, target, options, report);
 
         List<UUID> uuids = List.copyOf(source.players().findAllUuids());
         feedback.accept("Found " + uuids.size() + " player record(s).");
 
         int processed = 0;
+
         for (int offset = 0; offset < uuids.size(); offset += PLAYER_CHUNK) {
             List<UUID> chunk = uuids.subList(offset, Math.min(uuids.size(), offset + PLAYER_CHUNK));
+
             for (PlayerProfile profile : source.players().findAll(chunk).values()) {
                 copyPlayer(copier, profile);
+
                 if (++processed % PROGRESS_INTERVAL == 0) {
                     feedback.accept("  " + processed + "/" + uuids.size() + " players processed");
                 }
@@ -87,7 +99,8 @@ public final class TransferTask {
         copier.finish();
     }
 
-    private void copyPlayer(StorageCopier copier, PlayerProfile profile) {
+    private void copyPlayer(StorageCopier copier,
+                            PlayerProfile profile) {
         try {
             copier.copyPlayer(profile);
         } catch (RuntimeException e) {
@@ -104,6 +117,7 @@ public final class TransferTask {
         if (options.dryRun()) {
             return;
         }
+
         feedback.accept(report.hasFailures()
                 ? "Some rows failed to backend. Fix the cause (see the warnings) and run the backend again before switching."
                 : "Set 'database.driver' to " + to.driver() + " in storage.yml if it isn't already, "

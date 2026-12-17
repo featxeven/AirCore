@@ -32,17 +32,25 @@ public final class TeleportMessages {
 
     // Teleport sessions
 
-    public static TeleportModule.TeleportSession session(Messenger messenger, ConfigManager configs, ServiceManager services, Player mover,
-                                                         CommandSender outcomeRecipient, World destinationWorld,
+    public static TeleportModule.TeleportSession session(Messenger messenger,
+                                                         ConfigManager configs,
+                                                         ServiceManager services,
+                                                         Player mover,
+                                                         CommandSender outcomeRecipient,
+                                                         World destinationWorld,
                                                          @Nullable UUID destinationUuid,
-                                                         String cancelledKey, Map<String, String> cancelledPlaceholders,
+                                                         String cancelledKey,
+                                                         Map<String, String> cancelledPlaceholders,
                                                          Runnable onSuccess) {
         return new TeleportModule.TeleportSession() {
             @Override
             public void onTick(int secondsRemaining) {
-                messenger.send(mover, configs.lang().get("teleport.countdown"), Map.of(
-                        "time", TimeFormatter.duration(Duration.ofSeconds(secondsRemaining), configs.main().formatting(), configs.lang())
-                ));
+                String time = TimeFormatter.duration(
+                        Duration.ofSeconds(secondsRemaining),
+                        configs.main().formatting(),
+                        configs.lang());
+
+                messenger.send(mover, configs.lang().get("teleport.countdown"), Map.of("time", time));
             }
 
             @Override
@@ -51,44 +59,74 @@ public final class TeleportMessages {
                         || reason instanceof Activity.CancelReason.Replaced) {
                     return; // the mover left, or already started another teleport
                 }
+
                 messenger.send(mover, configs.lang().get(cancelledKey), cancelledPlaceholders);
             }
 
             @Override
             public void onComplete(TeleportExecutor.Outcome outcome) {
-                dispatchTeleportOutcome(messenger, configs, services.players(), outcomeRecipient, destinationWorld, destinationUuid, outcome, onSuccess);
+                dispatchTeleportOutcome(
+                        messenger,
+                        configs,
+                        services.players(),
+                        outcomeRecipient,
+                        destinationWorld,
+                        destinationUuid,
+                        outcome,
+                        onSuccess);
             }
         };
     }
 
-    private static void dispatchTeleportOutcome(Messenger messenger, ConfigManager configs, PlayerService players, CommandSender recipient, World world,
-                                                @Nullable UUID destinationUuid, TeleportExecutor.Outcome outcome, Runnable onSuccess) {
+    private static void dispatchTeleportOutcome(Messenger messenger,
+                                                ConfigManager configs,
+                                                PlayerService players,
+                                                CommandSender recipient,
+                                                World world,
+                                                @Nullable UUID destinationUuid,
+                                                TeleportExecutor.Outcome outcome,
+                                                Runnable onSuccess) {
         switch (outcome) {
             case TeleportExecutor.Outcome.Teleported() -> onSuccess.run();
-            case TeleportExecutor.Outcome.DisabledWorld() -> messenger.send(recipient,
-                    configs.lang().get("teleport.errors.blocked-world"), Map.of("world", world.getName()));
-            case TeleportExecutor.Outcome.UnsafeDestination() -> messenger.send(recipient,
-                    configs.lang().get("teleport.errors.unsafe-destination"));
+
+            case TeleportExecutor.Outcome.DisabledWorld() -> messenger.send(
+                    recipient,
+                    configs.lang().get("teleport.errors.blocked-world"),
+                    Map.of("world", world.getName()));
+
+            case TeleportExecutor.Outcome.UnsafeDestination() ->
+                    messenger.send(recipient, configs.lang().get("teleport.errors.unsafe-destination"));
+
             case TeleportExecutor.Outcome.DestinationOffline() -> {
                 Map<String, String> placeholders = new LinkedHashMap<>();
                 if (destinationUuid != null) {
                     players.formatDisplayName(placeholders, "target", destinationUuid);
                 }
+
                 messenger.send(recipient, configs.lang().get("teleport.errors.destination-offline"), placeholders);
             }
         }
     }
 
-    public static TeleportModule.TeleportSession acceptSession(Messenger messenger, ConfigManager configs, ServiceManager services,
-                                                               UUID travellerUuid, UUID anchorUuid) {
+    public static TeleportModule.TeleportSession acceptSession(Messenger messenger,
+                                                               ConfigManager configs,
+                                                               ServiceManager services,
+                                                               UUID travellerUuid,
+                                                               UUID anchorUuid) {
         return new TeleportModule.TeleportSession() {
             @Override
             public void onTick(int secondsRemaining) {
                 Player traveller = Bukkit.getPlayer(travellerUuid);
-                if (traveller != null) {
-                    messenger.send(traveller, configs.lang().get("teleport.countdown"), Map.of(
-                            "time", TimeFormatter.duration(Duration.ofSeconds(secondsRemaining), configs.main().formatting(), configs.lang())));
+                if (traveller == null) {
+                    return;
                 }
+
+                String time = TimeFormatter.duration(
+                        Duration.ofSeconds(secondsRemaining),
+                        configs.main().formatting(),
+                        configs.lang());
+
+                messenger.send(traveller, configs.lang().get("teleport.countdown"), Map.of("time", time));
             }
 
             @Override
@@ -96,6 +134,7 @@ public final class TeleportMessages {
                 if (reason instanceof Activity.CancelReason.Replaced) {
                     return;
                 }
+
                 if (reason instanceof Activity.CancelReason.Disconnected) {
                     Player anchor = Bukkit.getPlayer(anchorUuid);
                     if (anchor != null) {
@@ -103,8 +142,10 @@ public final class TeleportMessages {
                         services.players().formatDisplayName(placeholders, "player", travellerUuid);
                         messenger.send(anchor, configs.lang().get("teleport.tpa.errors.mover-offline"), placeholders);
                     }
+
                     return;
                 }
+
                 Player traveller = Bukkit.getPlayer(travellerUuid);
                 if (traveller != null) {
                     Map<String, String> placeholders = new LinkedHashMap<>();
@@ -119,20 +160,27 @@ public final class TeleportMessages {
                 if (traveller == null) {
                     return;
                 }
+
                 Player anchor = Bukkit.getPlayer(anchorUuid);
 
                 switch (outcome) {
                     case TeleportExecutor.Outcome.DisabledWorld() -> {
-                        String world = anchor != null ? anchor.getWorld().getName() : "";
+                        String world = anchor != null
+                                ? anchor.getWorld().getName()
+                                : "";
+
                         messenger.send(traveller, configs.lang().get("teleport.errors.blocked-world"), Map.of("world", world));
                     }
+
                     case TeleportExecutor.Outcome.UnsafeDestination() ->
                             messenger.send(traveller, configs.lang().get("teleport.errors.unsafe-destination"));
+
                     case TeleportExecutor.Outcome.DestinationOffline() -> {
                         Map<String, String> placeholders = new LinkedHashMap<>();
                         services.players().formatDisplayName(placeholders, "target", anchorUuid);
                         messenger.send(traveller, configs.lang().get("teleport.errors.destination-offline"), placeholders);
                     }
+
                     case TeleportExecutor.Outcome.Teleported() -> {
                         if (anchor != null) {
                             Map<String, String> travellerPlaceholders = new LinkedHashMap<>();
@@ -151,9 +199,16 @@ public final class TeleportMessages {
 
     // Teleport requests (TPA / TPAHERE)
 
-    public static void sendTeleportRequest(Messenger messenger, ConfigManager configs, ServiceManager services, TeleportModule teleport,
-                                           Player sender, Player target, TeleportType type,
-                                           String sentToSelfKey, String receivedByTargetKey, Runnable onSent) {
+    public static void sendTeleportRequest(Messenger messenger,
+                                           ConfigManager configs,
+                                           ServiceManager services,
+                                           TeleportModule teleport,
+                                           Player sender,
+                                           Player target,
+                                           TeleportType type,
+                                           String sentToSelfKey,
+                                           String receivedByTargetKey,
+                                           Runnable onSent) {
         TeleportRequestHandler.SendResult result = teleport.sendRequest(sender, target, type);
 
         if (result instanceof TeleportRequestHandler.SendResult.Sent && teleport.targetAutoAccepts(target)) {
@@ -162,15 +217,30 @@ public final class TeleportMessages {
             return;
         }
 
-        notifySendResult(messenger, configs, services, teleport, sender, target, result, sentToSelfKey, receivedByTargetKey, onSent);
+        notifySendResult(
+                messenger,
+                configs,
+                services,
+                teleport,
+                sender,
+                target,
+                result,
+                sentToSelfKey,
+                receivedByTargetKey,
+                onSent);
 
         if (result instanceof TeleportRequestHandler.SendResult.Sent) {
             teleport.notifyIfAfk(sender, target);
         }
     }
 
-    public static void sendTpahereToAll(Messenger messenger, ConfigManager configs, ServiceManager services, TeleportModule teleport,
-                                        Player anchor, List<Player> targets, String receivedByTargetKey) {
+    public static void sendTpahereToAll(Messenger messenger,
+                                        ConfigManager configs,
+                                        ServiceManager services,
+                                        TeleportModule teleport,
+                                        Player anchor,
+                                        List<Player> targets,
+                                        String receivedByTargetKey) {
         teleport.markRequestAllSent(anchor);
 
         for (Player target : targets) {
@@ -184,19 +254,31 @@ public final class TeleportMessages {
                 continue;
             }
 
-            String expiresIn = TimeFormatter.expiresIn(sent.expireAfterSeconds(), configs.main().formatting(), configs.lang());
+            String expiresIn = TimeFormatter.expiresIn(
+                    sent.expireAfterSeconds(),
+                    configs.main().formatting(),
+                    configs.lang());
+
             Map<String, String> placeholders = pendingRequestPlaceholders(configs, teleport, target);
             services.players().formatDisplayName(placeholders, "player", anchor.getUniqueId());
             placeholders.put("expires", expiresIn);
+
             messenger.send(target, configs.lang().get(receivedByTargetKey), placeholders);
         }
 
         messenger.send(anchor, configs.lang().get("teleport.tpa.here-sent-all"));
     }
 
-    public static void notifySendResult(Messenger messenger, ConfigManager configs, ServiceManager services, TeleportModule teleport,
-                                        Player sender, Player target, TeleportRequestHandler.SendResult result,
-                                        String sentToSelfKey, String receivedByTargetKey, Runnable onSent) {
+    public static void notifySendResult(Messenger messenger,
+                                        ConfigManager configs,
+                                        ServiceManager services,
+                                        TeleportModule teleport,
+                                        Player sender,
+                                        Player target,
+                                        TeleportRequestHandler.SendResult result,
+                                        String sentToSelfKey,
+                                        String receivedByTargetKey,
+                                        Runnable onSent) {
         dispatchSendResult(messenger, configs, services.players(), sender, target, result, () -> {
             onSent.run();
 
@@ -216,15 +298,23 @@ public final class TeleportMessages {
         });
     }
 
-    private static Map<String, String> pendingRequestPlaceholders(ConfigManager configs, TeleportModule teleport, Player target) {
+    private static Map<String, String> pendingRequestPlaceholders(ConfigManager configs,
+                                                                  TeleportModule teleport,
+                                                                  Player target) {
         Map<String, String> placeholders = new LinkedHashMap<>();
         placeholders.put("count", String.valueOf(teleport.requests().incomingFor(target.getUniqueId()).size()));
         placeholders.put("limit", PermissionTiers.display(teleport.maxPendingFor(target), configs.lang()));
+
         return placeholders;
     }
 
-    private static void notifyAutoAccepted(Messenger messenger, ConfigManager configs, ServiceManager services, TeleportModule teleport,
-                                           Player sender, Player target, boolean notifySender) {
+    private static void notifyAutoAccepted(Messenger messenger,
+                                           ConfigManager configs,
+                                           ServiceManager services,
+                                           TeleportModule teleport,
+                                           Player sender,
+                                           Player target,
+                                           boolean notifySender) {
         Map<String, String> toTarget = new LinkedHashMap<>();
         services.players().formatDisplayName(toTarget, "player", sender.getUniqueId());
         messenger.send(target, configs.lang().get("teleport.tpa.auto-accepted.to-you"), toTarget);
@@ -235,12 +325,19 @@ public final class TeleportMessages {
             messenger.send(sender, configs.lang().get("teleport.tpa.auto-accepted.by-target"), toSender);
         }
 
-        teleport.acceptRequestWith(target.getUniqueId(), sender.getUniqueId(),
+        teleport.acceptRequestWith(
+                target.getUniqueId(),
+                sender.getUniqueId(),
                 request -> acceptSession(messenger, configs, services, request.travellerUuid(), request.anchorUuid()));
     }
 
-    public static void dispatchSendResult(Messenger messenger, ConfigManager configs, PlayerService players,
-                                          CommandSender sender, Player target, TeleportRequestHandler.SendResult result, Runnable onSent) {
+    public static void dispatchSendResult(Messenger messenger,
+                                          ConfigManager configs,
+                                          PlayerService players,
+                                          CommandSender sender,
+                                          Player target,
+                                          TeleportRequestHandler.SendResult result,
+                                          Runnable onSent) {
         switch (result) {
             case TeleportRequestHandler.SendResult.Sent ignored -> onSent.run();
 
@@ -306,6 +403,7 @@ public final class TeleportMessages {
         placeholders.put("x", blockCoordinate(position.x()));
         placeholders.put("y", blockCoordinate(position.y()));
         placeholders.put("z", blockCoordinate(position.z()));
+
         return placeholders;
     }
 

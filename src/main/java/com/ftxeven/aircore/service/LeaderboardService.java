@@ -37,11 +37,18 @@ public final class LeaderboardService {
     private static final long RANK_TIMEOUT_SECONDS = 30L;
 
     // value is the stored text of a variable row, null for balance and playtime rows (formatted from score at render
-    // time, score is the balance or the total seconds played). source tells the renderer which of those it is
-    public record Entry(int rank, PlayerRepository.Identity holder, double score, @Nullable String value, Source source) {}
+    // time, score is the balance or the total seconds played), source tells the renderer which of those it is
+    public record Entry(int rank,
+                        PlayerRepository.Identity holder,
+                        double score,
+                        @Nullable String value,
+                        Source source) {}
 
     // computedAt stays null until the first successful refresh
-    public record Snapshot(List<Entry> entries, Map<UUID, Entry> byHolder, @Nullable Instant computedAt) {
+    public record Snapshot(List<Entry> entries,
+                           Map<UUID, Entry> byHolder,
+                           @Nullable Instant computedAt) {
+
         public static final Snapshot EMPTY = new Snapshot(List.of(), Map.of(), null);
 
         private static Snapshot of(List<Entry> entries) {
@@ -49,6 +56,7 @@ public final class LeaderboardService {
             for (Entry entry : entries) {
                 byHolder.put(entry.holder().uuid(), entry);
             }
+
             return new Snapshot(List.copyOf(entries), Collections.unmodifiableMap(byHolder), Instant.now());
         }
 
@@ -62,12 +70,14 @@ public final class LeaderboardService {
     }
 
     private static final class Board {
+
         private final Leaderboard definition;
         private final AtomicReference<CompletableFuture<Snapshot>> running = new AtomicReference<>();
         private volatile Snapshot snapshot;
         private ScheduledTask task;
 
-        private Board(Leaderboard definition, Snapshot snapshot) {
+        private Board(Leaderboard definition,
+                      Snapshot snapshot) {
             this.definition = definition;
             this.snapshot = snapshot;
         }
@@ -95,7 +105,10 @@ public final class LeaderboardService {
 
     private volatile Map<String, Board> boards = Map.of();
 
-    public LeaderboardService(Logger logger, ConfigManager configs, PlayerService players, Supplier<VariablesModule> variables) {
+    public LeaderboardService(Logger logger,
+                              ConfigManager configs,
+                              PlayerService players,
+                              Supplier<VariablesModule> variables) {
         this.logger = logger;
         this.configs = configs;
         this.players = players;
@@ -113,42 +126,58 @@ public final class LeaderboardService {
             if (!usable(definition)) {
                 continue;
             }
+
             Board old = previous.get(definition.id());
-            Snapshot carried = old != null && old.ranksLike(definition) ? old.snapshot : Snapshot.EMPTY;
+            Snapshot carried = old != null && old.ranksLike(definition)
+                    ? old.snapshot
+                    : Snapshot.EMPTY;
+
             next.put(definition.id(), new Board(definition, carried));
         }
+
         boards = Map.copyOf(next);
         boards.values().forEach(this::schedule);
     }
 
     private void schedule(Board board) {
-        board.task = Scheduler.runAsyncTimer(() -> refresh(board), 1L, board.definition.refreshInterval(), TimeUnit.SECONDS);
+        board.task = Scheduler.runAsyncTimer(
+                () -> refresh(board),
+                1L,
+                board.definition.refreshInterval(),
+                TimeUnit.SECONDS);
     }
 
     private boolean usable(Leaderboard board) {
         if (!(board.source() instanceof Source.Variable source)) {
             return true;
         }
-        String where = "Leaderboard '" + board.id() + "' in " + configs.leaderboards().fileName() + " uses variable '" + source.id() + "', but ";
+
+        String where = "Leaderboard '" + board.id() + "' in " + configs.leaderboards().fileName()
+                + " uses variable '" + source.id() + "', but ";
+
         VariablesModule module = variables.get();
         if (module == null) {
             logger.warning(where + "the variables module is not loaded, skipping");
             return false;
         }
+
         Optional<VariableDefinition> definition = module.definition(source.id());
         if (definition.isEmpty()) {
             logger.warning(where + "it is not declared in modules/variables, skipping");
             return false;
         }
+
         if (definition.get().scope() != VariablesConfig.VariableScope.PLAYER) {
             logger.warning(where + "it is global, only player variables have holders to rank, skipping");
             return false;
         }
+
         VariablesConfig.VariableType type = definition.get().type();
         if (type != VariablesConfig.VariableType.INTEGER && type != VariablesConfig.VariableType.DOUBLE) {
             logger.warning(where + "it is not numeric, skipping");
             return false;
         }
+
         return true;
     }
 
@@ -156,26 +185,38 @@ public final class LeaderboardService {
 
     public Snapshot snapshot(String id) {
         Board board = boards.get(id);
-        return board != null ? board.snapshot : Snapshot.EMPTY;
+
+        return board != null
+                ? board.snapshot
+                : Snapshot.EMPTY;
     }
 
-    public PageResult<Entry> page(String id, int page, int pageSize) {
+    public PageResult<Entry> page(String id,
+                                  int page,
+                                  int pageSize) {
         return PageResult.of(snapshot(id).entries(), page, pageSize);
     }
 
-    public Optional<Entry> entryOf(String id, UUID holder) {
+    public Optional<Entry> entryOf(String id,
+                                   UUID holder) {
         return Optional.ofNullable(snapshot(id).byHolder().get(holder));
     }
 
-    public OptionalInt rankOf(String id, UUID holder) {
-        return entryOf(id, holder).map(entry -> OptionalInt.of(entry.rank())).orElseGet(OptionalInt::empty);
+    public OptionalInt rankOf(String id,
+                              UUID holder) {
+        return entryOf(id, holder)
+                .map(entry -> OptionalInt.of(entry.rank()))
+                .orElseGet(OptionalInt::empty);
     }
 
     // Refreshing
 
     public CompletableFuture<Snapshot> refresh(String id) {
         Board board = boards.get(id);
-        return board != null ? refresh(board) : CompletableFuture.completedFuture(Snapshot.EMPTY);
+
+        return board != null
+                ? refresh(board)
+                : CompletableFuture.completedFuture(Snapshot.EMPTY);
     }
 
     private CompletableFuture<Snapshot> refresh(Board board) {
@@ -193,14 +234,17 @@ public final class LeaderboardService {
                 }
             } catch (RuntimeException failure) {
                 if (owns(board)) {
-                    logger.log(Level.WARNING, "Could not refresh leaderboard '" + board.definition.id()
-                            + "', keeping the previous ranking", unwrap(failure));
+                    logger.log(
+                            Level.WARNING,
+                            "Could not refresh leaderboard '" + board.definition.id() + "', keeping the previous ranking",
+                            unwrap(failure));
                 }
             } finally {
                 board.running.set(null);
                 fresh.complete(board.snapshot);
             }
         });
+
         return fresh;
     }
 
@@ -210,6 +254,7 @@ public final class LeaderboardService {
 
     private Snapshot build(Leaderboard board) {
         boolean descending = board.order() == LeaderboardsConfig.Order.DESC;
+
         return Snapshot.of(switch (board.source()) {
             case Source.Balance ignored -> rankBalances(board, descending);
             case Source.Playtime ignored -> rankPlaytime(board, descending);
@@ -217,31 +262,59 @@ public final class LeaderboardService {
         });
     }
 
-    private List<Entry> rankBalances(Leaderboard board, boolean descending) {
-        List<PlayerRepository.BalanceEntry> rows = players.topBalances(descending, board.maxEntries(), board.minValue());
+    private List<Entry> rankBalances(Leaderboard board,
+                                     boolean descending) {
+        List<PlayerRepository.BalanceEntry> rows = players.topBalances(
+                descending,
+                board.maxEntries(),
+                board.minValue());
         List<Entry> entries = new ArrayList<>(rows.size());
+
         for (PlayerRepository.BalanceEntry row : rows) {
-            entries.add(new Entry(entries.size() + 1, row.holder(), row.balance(), null, board.source()));
+            entries.add(new Entry(
+                    entries.size() + 1,
+                    row.holder(),
+                    row.balance(),
+                    null,
+                    board.source()));
         }
+
         return entries;
     }
 
-    private List<Entry> rankPlaytime(Leaderboard board, boolean descending) {
+    private List<Entry> rankPlaytime(Leaderboard board,
+                                     boolean descending) {
         long minSeconds = (long) Math.ceil(board.minValue());
-        List<PlayerRepository.PlaytimeEntry> rows = players.topPlaytimes(descending, board.maxEntries(), minSeconds);
+        List<PlayerRepository.PlaytimeEntry> rows = players.topPlaytimes(
+                descending,
+                board.maxEntries(),
+                minSeconds);
         List<Entry> entries = new ArrayList<>(rows.size());
+
         for (PlayerRepository.PlaytimeEntry row : rows) {
-            entries.add(new Entry(entries.size() + 1, row.holder(), row.seconds(), null, board.source()));
+            entries.add(new Entry(
+                    entries.size() + 1,
+                    row.holder(),
+                    row.seconds(),
+                    null,
+                    board.source()));
         }
+
         return entries;
     }
 
-    private List<Entry> rankVariable(Source.Variable source, Leaderboard board, boolean descending) {
+    private List<Entry> rankVariable(Source.Variable source,
+                                     Leaderboard board,
+                                     boolean descending) {
         VariablesModule module = variables.get();
         if (module == null) {
             throw new IllegalStateException("Variables module is not loaded");
         }
-        VariablesModule.Order order = descending ? VariablesModule.Order.DESC : VariablesModule.Order.ASC;
+
+        VariablesModule.Order order = descending
+                ? VariablesModule.Order.DESC
+                : VariablesModule.Order.ASC;
+
         List<Variable> rows = module.top(source.id(), order, board.maxEntries(), board.minValue())
                 .orTimeout(RANK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .join()
@@ -249,18 +322,29 @@ public final class LeaderboardService {
                 .filter(row -> row.owner() != null && row.score() != null)
                 .toList();
 
-        Map<UUID, PlayerRepository.Identity> identities = players.identities(rows.stream().map(Variable::owner).toList());
+        Map<UUID, PlayerRepository.Identity> identities = players.identities(rows.stream()
+                .map(Variable::owner)
+                .toList());
         List<Entry> entries = new ArrayList<>(rows.size());
+
         for (Variable row : rows) {
             PlayerRepository.Identity holder = identities.get(row.owner());
             if (holder != null) {
-                entries.add(new Entry(entries.size() + 1, holder, row.score(), row.value(), source));
+                entries.add(new Entry(
+                        entries.size() + 1,
+                        holder,
+                        row.score(),
+                        row.value(),
+                        source));
             }
         }
+
         return entries;
     }
 
     private static Throwable unwrap(Throwable failure) {
-        return failure instanceof CompletionException && failure.getCause() != null ? failure.getCause() : failure;
+        return failure instanceof CompletionException && failure.getCause() != null
+                ? failure.getCause()
+                : failure;
     }
 }

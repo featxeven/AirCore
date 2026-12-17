@@ -26,14 +26,20 @@ public final class SpeedCommand extends BaseCommand {
     private static final float DEFAULT_FLY_SPEED = 0.1f;
     private static final float MAX_SPEED = 1.0f;
 
-    private enum SpeedType { WALK, FLY, BOTH }
+    private enum SpeedType {
+        WALK,
+        FLY,
+        BOTH
+    }
 
     public SpeedCommand(Context ctx) {
         super(ctx, KEY);
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
     public int minArgs(CommandSender sender) {
@@ -51,7 +57,10 @@ public final class SpeedCommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Optional<Integer> parsedLevel = parseLevel(args[0]);
         if (parsedLevel.isEmpty()) {
             messenger().send(sender, configs().lang().get("utilities.speed.errors.range"),
@@ -63,10 +72,15 @@ public final class SpeedCommand extends BaseCommand {
         String secondArg = args.length > 1 ? args[1] : null;
         Optional<String> maybeType = resolveAction(secondArg);
         String typed = maybeType.isPresent() ? (args.length > 2 ? args[2] : null) : secondArg;
-        SpeedType requestedType = maybeType.map(t -> t.equals("fly") ? SpeedType.FLY : SpeedType.WALK).orElse(null);
+        SpeedType requestedType = maybeType
+                .map(t -> t.equals("fly") ? SpeedType.FLY : SpeedType.WALK)
+                .orElse(null);
 
-        Scopes.BulkSummary summary = new Scopes.BulkSummary("utilities.speed.online", "utilities.speed.all",
-                speedPlaceholders(level, requestedType != null ? requestedType : SpeedType.BOTH));
+        Scopes.BulkSummary summary = new Scopes.BulkSummary(
+                "utilities.speed.online",
+                "utilities.speed.all",
+                speedPlaceholders(level, requestedType != null ? requestedType : SpeedType.BOTH)
+        );
 
         resolveScope(sender, typed, ACCESS, scope -> runScope(sender, scope, () -> completeCooldown(sender, args),
                 single -> applyOne(sender, single, level, requestedType, args),
@@ -77,7 +91,11 @@ public final class SpeedCommand extends BaseCommand {
 
     // Single target (self or explicit)
 
-    private void applyOne(CommandSender sender, Scope.Single target, int level, SpeedType requestedType, String[] args) {
+    private void applyOne(CommandSender sender,
+                          Scope.Single target,
+                          int level,
+                          SpeedType requestedType,
+                          String[] args) {
         runOnOwner(target, online -> {
             SpeedType type = requestedType != null ? requestedType
                     : online.map(p -> p.isFlying() ? SpeedType.FLY : SpeedType.WALK).orElse(SpeedType.BOTH);
@@ -86,7 +104,8 @@ public final class SpeedCommand extends BaseCommand {
 
             boolean unchanged = online
                     .map(p -> matches(type, walkValue, flyValue, p.getWalkSpeed(), p.getFlySpeed()))
-                    .orElseGet(() -> matches(type, walkValue, flyValue, target.profile().walkSpeed(), target.profile().flySpeed()));
+                    .orElseGet(() -> matches(type, walkValue, flyValue,
+                            target.profile().walkSpeed(), target.profile().flySpeed()));
             if (unchanged) {
                 sendAlready(sender, target.uuid(), target.self(), type);
                 return;
@@ -96,13 +115,17 @@ public final class SpeedCommand extends BaseCommand {
             persistSpeed(target.uuid(), type, walkValue, flyValue);
             completeCooldown(sender, args);
             announce(sender, target.uuid(), target.self(), true,
-                    "utilities.speed.self", "utilities.speed.other", "utilities.speed.by", speedPlaceholders(level, type));
+                    "utilities.speed.self", "utilities.speed.other", "utilities.speed.by",
+                    speedPlaceholders(level, type));
         });
     }
 
     // Bulk: one online player, already on its own thread
 
-    private void applyLive(CommandSender sender, Player player, int level, SpeedType requestedType) {
+    private void applyLive(CommandSender sender,
+                           Player player,
+                           int level,
+                           SpeedType requestedType) {
         SpeedType type = requestedType != null ? requestedType : (player.isFlying() ? SpeedType.FLY : SpeedType.WALK);
         float walkValue = walkSpeedFor(level);
         float flyValue = flySpeedFor(level);
@@ -111,12 +134,15 @@ public final class SpeedCommand extends BaseCommand {
         }
         applyLiveSpeed(player, type, walkValue, flyValue);
         persistSpeed(player.getUniqueId(), type, walkValue, flyValue);
-        notifyTarget(sender, player.getUniqueId(), configs().lang().get("utilities.speed.by"), speedPlaceholders(level, type));
+        notifyTarget(sender, player.getUniqueId(), configs().lang().get("utilities.speed.by"),
+                speedPlaceholders(level, type));
     }
 
     // Bulk: a stored player who isn't online
 
-    private void applyOffline(UUID uuid, int level, SpeedType requestedType) {
+    private void applyOffline(UUID uuid,
+                              int level,
+                              SpeedType requestedType) {
         SpeedType type = requestedType != null ? requestedType : SpeedType.BOTH;
         float walkValue = walkSpeedFor(level);
         float flyValue = flySpeedFor(level);
@@ -130,7 +156,11 @@ public final class SpeedCommand extends BaseCommand {
 
     // Shared
 
-    private boolean matches(SpeedType type, float walkValue, float flyValue, float currentWalk, float currentFly) {
+    private boolean matches(SpeedType type,
+                            float walkValue,
+                            float flyValue,
+                            float currentWalk,
+                            float currentFly) {
         return switch (type) {
             case WALK -> currentWalk == walkValue;
             case FLY -> currentFly == flyValue;
@@ -138,19 +168,29 @@ public final class SpeedCommand extends BaseCommand {
         };
     }
 
-    private void applyLiveSpeed(Player player, SpeedType type, float walkValue, float flyValue) {
+    private void applyLiveSpeed(Player player,
+                                SpeedType type,
+                                float walkValue,
+                                float flyValue) {
         if (type != SpeedType.FLY) player.setWalkSpeed(walkValue);
         if (type != SpeedType.WALK) player.setFlySpeed(flyValue);
     }
 
-    private void persistSpeed(UUID uuid, SpeedType type, float walkValue, float flyValue) {
+    private void persistSpeed(UUID uuid,
+                              SpeedType type,
+                              float walkValue,
+                              float flyValue) {
         if (type != SpeedType.FLY) services().players().updateWalkSpeed(uuid, walkValue);
         if (type != SpeedType.WALK) services().players().updateFlySpeed(uuid, flyValue);
     }
 
-    private void sendAlready(CommandSender sender, UUID targetUuid, boolean self, SpeedType type) {
+    private void sendAlready(CommandSender sender,
+                             UUID targetUuid,
+                             boolean self,
+                             SpeedType type) {
         if (self) {
-            messenger().send(sender, configs().lang().get("utilities.speed.errors.same"), Map.of("type", typeLabel(type)));
+            messenger().send(sender, configs().lang().get("utilities.speed.errors.same"),
+                    Map.of("type", typeLabel(type)));
             return;
         }
         Map<String, String> placeholders = new LinkedHashMap<>();
@@ -159,7 +199,8 @@ public final class SpeedCommand extends BaseCommand {
         messenger().send(sender, configs().lang().get("utilities.speed.errors.same-for"), placeholders);
     }
 
-    private Map<String, String> speedPlaceholders(int level, SpeedType type) {
+    private Map<String, String> speedPlaceholders(int level,
+                                                  SpeedType type) {
         return Map.of("speed", String.valueOf(level), "type", typeLabel(type));
     }
 
@@ -172,10 +213,16 @@ public final class SpeedCommand extends BaseCommand {
         return configs().lang().get("utilities.speed.values." + key).getFirst();
     }
 
-    private static float walkSpeedFor(int level) { return scaled(level, DEFAULT_WALK_SPEED); }
-    private static float flySpeedFor(int level) { return scaled(level, DEFAULT_FLY_SPEED); }
+    private static float walkSpeedFor(int level) {
+        return scaled(level, DEFAULT_WALK_SPEED);
+    }
 
-    private static float scaled(int level, float base) {
+    private static float flySpeedFor(int level) {
+        return scaled(level, DEFAULT_FLY_SPEED);
+    }
+
+    private static float scaled(int level,
+                                float base) {
         return base + (level - MIN_LEVEL) * (MAX_SPEED - base) / (MAX_LEVEL - MIN_LEVEL);
     }
 

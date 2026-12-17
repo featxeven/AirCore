@@ -25,15 +25,27 @@ public final class KitsConfig extends BaseConfig {
         defaults = readDefaults(yaml.getConfigurationSection("defaults"));
     }
 
-    public General general() { return general; }
-    public Cooldowns cooldowns() { return cooldowns; }
-    public OneTime oneTime() { return oneTime; }
-    public Defaults defaults() { return defaults; }
+    public General general() {
+        return general;
+    }
+
+    public Cooldowns cooldowns() {
+        return cooldowns;
+    }
+
+    public OneTime oneTime() {
+        return oneTime;
+    }
+
+    public Defaults defaults() {
+        return defaults;
+    }
 
     // Section readers
 
     private General readGeneral(ConfigurationSection sec) {
         sec = orEmpty(sec);
+
         return new General(
                 getString(sec, "first-join", ""),
                 getStringList(sec, "disabled-worlds")
@@ -42,16 +54,24 @@ public final class KitsConfig extends BaseConfig {
 
     private Cooldowns readCooldowns(ConfigurationSection sec) {
         sec = orEmpty(sec);
-        return new Cooldowns(getBoolean(sec, "reset-on-logout", false), getBoolean(sec, "reset-on-death", false));
+
+        return new Cooldowns(
+                getBoolean(sec, "reset-on-logout", false),
+                getBoolean(sec, "reset-on-death",
+                false));
     }
 
     private OneTime readOneTime(ConfigurationSection sec) {
         sec = orEmpty(sec);
-        return new OneTime(getBoolean(sec, "reset-on-logout", false), getBoolean(sec, "reset-on-death", false));
+
+        return new OneTime(
+                getBoolean(sec, "reset-on-logout", false),
+                getBoolean(sec, "reset-on-death", false));
     }
 
     private Defaults readDefaults(ConfigurationSection sec) {
         sec = orEmpty(sec);
+
         return new Defaults(
                 getInt(sec, "cooldown", 86400),
                 getBoolean(sec, "one-time", false),
@@ -63,11 +83,18 @@ public final class KitsConfig extends BaseConfig {
 
     // Section types
 
-    public record General(String firstJoin, List<String> disabledWorlds) {}
+    public record General(String firstJoin,
+                          List<String> disabledWorlds) {}
 
-    public record Cooldowns(boolean resetOnLogout, boolean resetOnDeath) {}
+    public record Cooldowns(boolean resetOnLogout,
+                            boolean resetOnDeath) {}
 
-    public record OneTime(boolean resetOnLogout, boolean resetOnDeath) {}
+    public record OneTime(boolean resetOnLogout,
+                          boolean resetOnDeath) {}
 
-    public record Defaults(int cooldown, boolean oneTime, boolean dropOnFullInventory, boolean exactSlots, boolean requiresPermission) {}
+    public record Defaults(int cooldown,
+                           boolean oneTime,
+                           boolean dropOnFullInventory,
+                           boolean exactSlots,
+                           boolean requiresPermission) {}
 }

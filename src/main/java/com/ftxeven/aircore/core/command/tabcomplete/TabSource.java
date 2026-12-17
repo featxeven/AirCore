@@ -8,7 +8,12 @@ import java.util.Map;
 @FunctionalInterface
 public interface TabSource {
 
-    List<String> resolve(Context context, String param);
+    List<String> resolve(Context context,
+                         String param);
 
-    record Context(CommandSender sender, String[] args, Map<String, String> actions, String basePermission) {}
+    record Context(CommandSender sender,
+                   String[] args,
+                   Map<String, String> actions,
+                   String basePermission) {
+    }
 }

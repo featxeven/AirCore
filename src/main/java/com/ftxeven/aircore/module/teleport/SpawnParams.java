@@ -8,7 +8,8 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
-public record SpawnParams(boolean firstJoin, @Nullable String group) {
+public record SpawnParams(boolean firstJoin,
+                          @Nullable String group) {
 
     public sealed interface Result {
         record Success(SpawnParams params) implements Result {}
@@ -34,11 +35,18 @@ public record SpawnParams(boolean firstJoin, @Nullable String group) {
             switch (key) {
                 case FIRST_JOIN -> {
                     Boolean parsed = FlagTokens.parseBoolean(value);
-                    if (parsed == null) return new Result.InvalidValue(key, value);
+                    if (parsed == null) {
+                        return new Result.InvalidValue(key, value);
+                    }
+
                     firstJoin = parsed;
                 }
+
                 case GROUP -> {
-                    if (value.isBlank()) return new Result.InvalidValue(key, value);
+                    if (value.isBlank()) {
+                        return new Result.InvalidValue(key, value);
+                    }
+
                     group = value;
                 }
             }
@@ -47,11 +55,17 @@ public record SpawnParams(boolean firstJoin, @Nullable String group) {
         if (firstJoin && group != null) {
             return new Result.ConflictingParams();
         }
+
         return new Result.Success(new SpawnParams(firstJoin, group));
     }
 
-    public static List<String> suggestTokens(String[] priorTokens, String currentToken, List<String> knownGroups) {
-        return FlagTokens.suggestTokens(FLAGS, priorTokens, currentToken,
+    public static List<String> suggestTokens(String[] priorTokens,
+                                             String currentToken,
+                                             List<String> knownGroups) {
+        return FlagTokens.suggestTokens(
+                FLAGS,
+                priorTokens,
+                currentToken,
                 key -> key.equals(GROUP) ? knownGroups : List.of());
     }
 
@@ -59,9 +73,11 @@ public record SpawnParams(boolean firstJoin, @Nullable String group) {
         if (firstJoin) {
             return LocationRepository.SPAWN_FIRST_JOIN;
         }
+
         if (group != null) {
             return LocationRepository.spawnGroup(group);
         }
+
         return LocationRepository.SPAWN_DEFAULT;
     }
 }

@@ -20,7 +20,9 @@ import java.util.Map;
 
 final class DeathMessageResolver {
 
-    record Result(String langKey, Map<String, String> placeholders) {
+    record Result(String langKey,
+                  Map<String, String> placeholders) {
+
         private static Result of(String langKey) {
             return new Result(langKey, Map.of());
         }
@@ -29,13 +31,15 @@ final class DeathMessageResolver {
     private final LangConfig lang;
     private final PlayerService players;
 
-    DeathMessageResolver(LangConfig lang, PlayerService players) {
+    DeathMessageResolver(LangConfig lang,
+                         PlayerService players) {
         this.lang = lang;
         this.players = players;
     }
 
     Result resolve(Player player) {
         EntityDamageEvent cause = player.getLastDamageCause();
+
         if (cause == null) {
             return Result.of("death.generic");
         }
@@ -75,35 +79,49 @@ final class DeathMessageResolver {
         if (!(cause instanceof EntityDamageByEntityEvent byEntity)) {
             return Result.of("death.generic");
         }
+
         Entity damager = byEntity.getDamager();
-        return damager instanceof Player killer ? byPlayer(killer, weaponOf(killer)) : byMob(damager);
+
+        return damager instanceof Player killer
+                ? byPlayer(killer, weaponOf(killer))
+                : byMob(damager);
     }
 
     private Result byProjectile(EntityDamageEvent cause) {
-        if (!(cause instanceof EntityDamageByEntityEvent byEntity) || !(byEntity.getDamager() instanceof Projectile projectile)) {
+        if (!(cause instanceof EntityDamageByEntityEvent byEntity)
+                || !(byEntity.getDamager() instanceof Projectile projectile)) {
             return Result.of("death.generic");
         }
+
         ProjectileSource shooter = projectile.getShooter();
+
         if (shooter instanceof Player killer) {
             return byPlayer(killer, weaponOf(killer));
         }
+
         if (shooter instanceof LivingEntity mob) {
             return byMob(mob);
         }
+
         String key = "death.entities.projectiles." + projectile.getType().getKey().getKey();
+
         return new Result("death.by-projectile", Map.of("projectile", lang.get(key).getFirst()));
     }
 
     private Result byFallingBlock(EntityDamageEvent cause) {
-        if (cause instanceof EntityDamageByEntityEvent byEntity && byEntity.getDamager() instanceof FallingBlock block
+        if (cause instanceof EntityDamageByEntityEvent byEntity
+                && byEntity.getDamager() instanceof FallingBlock block
                 && block.getBlockData().getMaterial() == Material.POINTED_DRIPSTONE) {
             return Result.of("death.environmental.stalactite");
         }
+
         return Result.of("death.environmental.falling-block");
     }
 
     private Result byExplosion(EntityDamageEvent cause) {
-        boolean crystal = cause instanceof EntityDamageByEntityEvent byEntity && byEntity.getDamager() instanceof EnderCrystal;
+        boolean crystal = cause instanceof EntityDamageByEntityEvent byEntity
+                && byEntity.getDamager() instanceof EnderCrystal;
+
         return Result.of(crystal ? "death.explosions.crystal" : "death.explosions.generic");
     }
 
@@ -111,14 +129,18 @@ final class DeathMessageResolver {
         if (cause instanceof EntityDamageByEntityEvent byEntity) {
             Map<String, String> placeholders = new HashMap<>();
             putEntityName(placeholders, "target", byEntity.getDamager());
+
             return new Result("death.environmental.thorns", placeholders);
         }
+
         return Result.of("death.generic");
     }
 
-    private Result byPlayer(Player killer, ItemStack weapon) {
+    private Result byPlayer(Player killer,
+                            ItemStack weapon) {
         Map<String, String> placeholders = new HashMap<>();
         players.formatDisplayName(placeholders, "killer", killer);
+
         if (weapon != null) {
             ItemDisplay.formatInto(placeholders, "item", weapon, lang);
         } else {
@@ -126,6 +148,7 @@ final class DeathMessageResolver {
             placeholders.put("item", unarmed);
             placeholders.put("item_no_tooltip", unarmed);
         }
+
         return new Result("death.by-player", placeholders);
     }
 
@@ -135,14 +158,19 @@ final class DeathMessageResolver {
 
     private ItemStack weaponOf(Player player) {
         ItemStack main = player.getInventory().getItemInMainHand();
+
         if (!main.getType().isAir()) {
             return main;
         }
+
         ItemStack off = player.getInventory().getItemInOffHand();
+
         return off.getType().isAir() ? null : off;
     }
 
-    private void putEntityName(Map<String, String> placeholders, String key, Entity entity) {
+    private void putEntityName(Map<String, String> placeholders,
+                               String key,
+                               Entity entity) {
         if (entity instanceof Player player) {
             players.formatDisplayName(placeholders, key, player);
         } else {

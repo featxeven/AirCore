@@ -30,9 +30,11 @@ public final class HookRegistry implements MaterialResolver.HookResolver {
 
     public void reload() {
         Map<String, ItemHook> found = new LinkedHashMap<>();
+
         register(found, "Nexo", NexoHook::new);
         register(found, "ItemsAdder", ItemsAdderHook::new);
         register(found, "CraftEngine", CraftEngineHook::new);
+
         hooks = Collections.unmodifiableMap(found);
     }
 
@@ -50,13 +52,17 @@ public final class HookRegistry implements MaterialResolver.HookResolver {
 
     public @Nullable ItemStack resolve(String id) {
         int split = id.indexOf(':');
+
         if (split < 0) {
             return null;
         }
+
         ItemHook hook = hooks.get(id.substring(0, split).toLowerCase(Locale.ROOT));
+
         if (hook == null) {
             return null;
         }
+
         try {
             return hook.buildItem(id.substring(split + 1));
         } catch (Throwable e) {
@@ -69,6 +75,7 @@ public final class HookRegistry implements MaterialResolver.HookResolver {
         for (Map.Entry<String, ItemHook> entry : hooks.entrySet()) {
             try {
                 String rawId = entry.getValue().rawId(item);
+
                 if (rawId != null) {
                     return entry.getKey() + ":" + rawId;
                 }
@@ -76,13 +83,17 @@ public final class HookRegistry implements MaterialResolver.HookResolver {
                 plugin.getLogger().warning("Hook '" + entry.getKey() + "' threw while identifying an item, skipping: " + e.getMessage());
             }
         }
+
         return null;
     }
 
-    private void register(Map<String, ItemHook> target, String pluginName, Supplier<ItemHook> factory) {
+    private void register(Map<String, ItemHook> target,
+                          String pluginName,
+                          Supplier<ItemHook> factory) {
         if (!plugin.getServer().getPluginManager().isPluginEnabled(pluginName)) {
             return;
         }
+
         try {
             ItemHook hook = factory.get();
             target.put(hook.prefix(), hook);
@@ -95,6 +106,7 @@ public final class HookRegistry implements MaterialResolver.HookResolver {
         if (!plugin.getServer().getPluginManager().isPluginEnabled("packetevents")) {
             return GuiManager.TitleUpdater.NONE;
         }
+
         try {
             return new PacketEventsHook(plugin.getLogger());
         } catch (Throwable e) {

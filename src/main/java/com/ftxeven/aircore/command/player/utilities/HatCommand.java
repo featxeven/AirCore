@@ -22,13 +22,20 @@ public final class HatCommand extends BaseCommand {
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public boolean playerOnly() { return true; }
+    public boolean playerOnly() {
+        return true;
+    }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Player player = (Player) sender;
         PlayerInventory inventory = player.getInventory();
 
@@ -64,13 +71,15 @@ public final class HatCommand extends BaseCommand {
         messenger().send(sender, configs().lang().get("utilities.hat.success"), placeholders);
     }
 
-    private static boolean isBound(Player player, ItemStack hat) {
+    private static boolean isBound(Player player,
+                                   ItemStack hat) {
         return !isAir(hat)
                 && player.getGameMode() != GameMode.CREATIVE
                 && hat.containsEnchantment(Enchantment.BINDING_CURSE);
     }
 
-    private static void giveBack(Player player, ItemStack item) {
+    private static void giveBack(Player player,
+                                 ItemStack item) {
         if (isAir(item)) {
             return;
         }

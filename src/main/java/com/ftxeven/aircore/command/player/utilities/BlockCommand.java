@@ -15,7 +15,11 @@ public final class BlockCommand extends BlockActionCommand {
     }
 
     @Override
-    protected void apply(BlockService blocks, UUID owner, UUID target, Player initiator, Consumer<BlockService.Result> callback) {
+    protected void apply(BlockService blocks,
+                         UUID owner,
+                         UUID target,
+                         Player initiator,
+                         Consumer<BlockService.Result> callback) {
         blocks.block(owner, target, initiator, callback);
     }
 }

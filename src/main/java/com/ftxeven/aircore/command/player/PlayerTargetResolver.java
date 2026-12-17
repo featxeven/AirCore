@@ -23,12 +23,14 @@ public final class PlayerTargetResolver {
     private final PlayerService players;
     private final Supplier<MainConfig> mainConfig;
 
-    public PlayerTargetResolver(PlayerService players, Supplier<MainConfig> mainConfig) {
+    public PlayerTargetResolver(PlayerService players,
+                                Supplier<MainConfig> mainConfig) {
         this.players = players;
         this.mainConfig = mainConfig;
     }
 
-    public boolean matchesSelf(Player sender, String typed) {
+    public boolean matchesSelf(Player sender,
+                               String typed) {
         if (typed == null || typed.equalsIgnoreCase(sender.getName())) {
             return true;
         }
@@ -94,7 +96,8 @@ public final class PlayerTargetResolver {
         return null;
     }
 
-    private boolean matchesNickname(PlayerProfile profile, String typed) {
+    private boolean matchesNickname(PlayerProfile profile,
+                                    String typed) {
         String nickname = profile.nickname();
         return nickname != null && !nickname.isEmpty() && normalize(nickname).equals(normalize(typed));
     }

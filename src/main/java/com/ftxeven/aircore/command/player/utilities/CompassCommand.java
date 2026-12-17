@@ -18,13 +18,20 @@ public final class CompassCommand extends BaseCommand {
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public boolean playerOnly() { return true; }
+    public boolean playerOnly() {
+        return true;
+    }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Player player = (Player) sender;
         double bearing = Headings.bearing(player.getLocation().getYaw());
         String heading = Headings.key(bearing);

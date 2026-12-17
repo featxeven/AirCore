@@ -23,10 +23,15 @@ public final class LayoutConfigReader {
         this.itemReader = new ItemConfigReader(logger);
     }
 
-    public LayoutConfig read(@Nullable ConfigurationSection sec, SharedConfig shared, AliasExpander expander, int rows, String context) {
+    public LayoutConfig read(@Nullable ConfigurationSection sec,
+                             SharedConfig shared,
+                             AliasExpander expander,
+                             int rows,
+                             String context) {
         if (sec == null) {
             return LayoutConfig.EMPTY;
         }
+
         int inventorySize = rows * 9;
 
         return new LayoutConfig(
@@ -50,33 +55,55 @@ public final class LayoutConfigReader {
                 template(sec, "icon", shared, expander, context),
                 template(sec, "entry", shared, expander, context),
                 template(sec, "worth", shared, expander, context),
-                sec.isSet("leaderboard") ? expander.expand(sec.getString("leaderboard", ""), context + " leaderboard") : null,
-                readAvailableSlots(sec.getConfigurationSection("available-slots"), shared, expander, context + " available-slots")
+                sec.isSet("leaderboard")
+                        ? expander.expand(sec.getString("leaderboard", ""), context + " leaderboard")
+                        : null,
+                readAvailableSlots(
+                        sec.getConfigurationSection("available-slots"),
+                        shared,
+                        expander,
+                        context + " available-slots")
         );
     }
 
-    private @Nullable Set<Integer> slots(ConfigurationSection sec, String key, int inventorySize, String context) {
-        return sec.isSet(key) ? SlotParser.parse(sec.get(key), inventorySize, context + " " + key, logger) : null;
+    private @Nullable Set<Integer> slots(ConfigurationSection sec,
+                                         String key,
+                                         int inventorySize,
+                                         String context) {
+        return sec.isSet(key)
+                ? SlotParser.parse(sec.get(key), inventorySize, context + " " + key, logger)
+                : null;
     }
 
-    private @Nullable ItemConfig.Template template(ConfigurationSection sec, String key, SharedConfig shared, AliasExpander expander, String context) {
+    private @Nullable ItemConfig.Template template(ConfigurationSection sec,
+                                                   String key,
+                                                   SharedConfig shared,
+                                                   AliasExpander expander,
+                                                   String context) {
         ConfigurationSection entry = sec.getConfigurationSection(key);
-        return entry != null ? itemReader.readTemplateRef(entry, shared, expander, context + " " + key) : null;
+
+        return entry != null
+                ? itemReader.readTemplateRef(entry, shared, expander, context + " " + key)
+                : null;
     }
 
-    private @Nullable LayoutConfig.Cycler readCycler(@Nullable ConfigurationSection sec, AliasExpander expander, String context) {
+    private @Nullable LayoutConfig.Cycler readCycler(@Nullable ConfigurationSection sec,
+                                                     AliasExpander expander,
+                                                     String context) {
         if (sec == null) {
             return null;
         }
 
         Map<String, LayoutConfig.Cycler.Format> format = new LinkedHashMap<>();
         ConfigurationSection formatSec = sec.getConfigurationSection("format");
+
         if (formatSec != null) {
             for (String key : formatSec.getKeys(false)) {
                 ConfigurationSection entry = formatSec.getConfigurationSection(key);
                 if (entry == null) {
                     continue;
                 }
+
                 format.put(key, new LayoutConfig.Cycler.Format(
                         expander.expand(entry.getString("selected", ""), context + " format." + key + " selected"),
                         expander.expand(entry.getString("unselected", ""), context + " format." + key + " unselected")
@@ -87,10 +114,16 @@ public final class LayoutConfigReader {
         return new LayoutConfig.Cycler(sec.getStringList("excluded"), format);
     }
 
-    private @Nullable LayoutConfig.AvailableSlots readAvailableSlots(@Nullable ConfigurationSection sec, SharedConfig shared, AliasExpander expander, String context) {
+    private @Nullable LayoutConfig.AvailableSlots readAvailableSlots(@Nullable ConfigurationSection sec,
+                                                                     SharedConfig shared,
+                                                                     AliasExpander expander,
+                                                                     String context) {
         if (sec == null) {
             return null;
         }
-        return new LayoutConfig.AvailableSlots(sec.getBoolean("enabled", false), itemReader.readTemplateRef(sec, shared, expander, context));
+
+        return new LayoutConfig.AvailableSlots(
+                sec.getBoolean("enabled", false),
+                itemReader.readTemplateRef(sec, shared, expander, context));
     }
 }

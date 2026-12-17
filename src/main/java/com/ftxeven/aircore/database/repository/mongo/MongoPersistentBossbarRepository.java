@@ -17,16 +17,19 @@ public final class MongoPersistentBossbarRepository implements PersistentBossbar
 
     private final MongoCollection<Document> collection;
 
-    public MongoPersistentBossbarRepository(MongoDatabase database, String tablePrefix) {
+    public MongoPersistentBossbarRepository(MongoDatabase database,
+                                            String tablePrefix) {
         this.collection = database.getCollection(tablePrefix + "persistent_bossbar");
     }
 
     @Override
     public List<State> findAll() {
         List<State> results = new ArrayList<>();
+
         for (Document doc : collection.find()) {
             results.add(mapState(doc));
         }
+
         return results;
     }
 
@@ -47,7 +50,12 @@ public final class MongoPersistentBossbarRepository implements PersistentBossbar
                 .append("syncOnJoin", state.syncOnJoin())
                 .append("force", state.force())
                 .append("conditions", state.conditions());
-        collection.replaceOne(eq("_id", state.key()), doc, new ReplaceOptions().upsert(true));
+
+        collection.replaceOne(
+                eq("_id", state.key()),
+                doc,
+                new ReplaceOptions().upsert(true)
+        );
     }
 
     @Override
@@ -58,6 +66,7 @@ public final class MongoPersistentBossbarRepository implements PersistentBossbar
     private State mapState(Document doc) {
         Document placeholdersDoc = doc.get("placeholders", Document.class);
         Map<String, String> placeholders = new LinkedHashMap<>();
+
         if (placeholdersDoc != null) {
             placeholdersDoc.forEach((key, value) -> placeholders.put(key, String.valueOf(value)));
         }

@@ -32,39 +32,55 @@ public final class TeleportExecutor {
     private final BackLocationTracker backLocations;
     private final Cooldowns<UUID> immunity = new Cooldowns<>();
 
-    public TeleportExecutor(Supplier<TeleportConfig> config, BackLocationTracker backLocations) {
+    public TeleportExecutor(Supplier<TeleportConfig> config,
+                            BackLocationTracker backLocations) {
         this.config = config;
         this.backLocations = backLocations;
     }
 
-    public boolean isDisabledWorld(Player player, CommandSender initiator, World world) {
+    public boolean isDisabledWorld(Player player,
+                                   CommandSender initiator,
+                                   World world) {
         String permission = Permissions.Bypass.teleportDisabledWorlds("general");
         if (player.hasPermission(permission) || initiator.hasPermission(permission)) {
             return false;
         }
+
         return config.get().general().disabledWorlds().contains(world.getName());
     }
 
-    public boolean blocksDisabledWorld(Player player, CommandSender initiator, World world, TeleportType type) {
-        return !config.get().general().isRestrictionExempt(type) && isDisabledWorld(player, initiator, world);
+    public boolean blocksDisabledWorld(Player player,
+                                       CommandSender initiator,
+                                       World world,
+                                       TeleportType type) {
+        return !config.get().general().isRestrictionExempt(type)
+                && isDisabledWorld(player, initiator, world);
     }
 
-    public void teleport(Player player, CommandSender initiator, Location destination, TeleportType type, Consumer<Outcome> callback) {
+    public void teleport(Player player,
+                         CommandSender initiator,
+                         Location destination,
+                         TeleportType type,
+                         Consumer<Outcome> callback) {
         if (blocksDisabledWorld(player, initiator, destination.getWorld(), type)) {
             callback.accept(new Outcome.DisabledWorld());
             return;
         }
+
         resolveDestination(destination, type, resolved -> {
             if (resolved.isEmpty()) {
                 callback.accept(new Outcome.UnsafeDestination());
                 return;
             }
+
             finish(player, resolved.get(), type);
             callback.accept(new Outcome.Teleported());
         });
     }
 
-    public void resolveDestination(Location destination, TeleportType type, Consumer<Optional<Location>> callback) {
+    public void resolveDestination(Location destination,
+                                   TeleportType type,
+                                   Consumer<Optional<Location>> callback) {
         boolean exempt = config.get().general().isRestrictionExempt(type);
         if (!config.get().general().safeLanding() || exempt) {
             callback.accept(Optional.of(prepare(destination)));
@@ -72,6 +88,7 @@ public final class TeleportExecutor {
         }
 
         int radius = config.get().general().safeLandingRadius();
+
         destination.getWorld().getChunkAtAsync(destination)
                 .thenRun(() -> Scheduler.runRegion(destination, () ->
                         callback.accept(SafeLocationFinder.findNearestSafe(prepare(destination), radius))))
@@ -82,15 +99,20 @@ public final class TeleportExecutor {
     }
 
     private Location prepare(Location destination) {
-        return config.get().general().teleportToCenter() ? Positions.toBlockCenter(destination) : destination.clone();
+        return config.get().general().teleportToCenter()
+                ? Positions.toBlockCenter(destination)
+                : destination.clone();
     }
 
-    public void finish(Player player, Location resolved, TeleportType type) {
+    public void finish(Player player,
+                       Location resolved,
+                       TeleportType type) {
         Runnable action = () -> {
             recordBackLocation(player, type);
             player.teleportAsync(resolved, PlayerTeleportEvent.TeleportCause.PLUGIN);
             grantImmunity(player);
         };
+
         if (Bukkit.isOwnedByCurrentRegion(player)) {
             action.run();
         } else {
@@ -98,20 +120,24 @@ public final class TeleportExecutor {
         }
     }
 
-    private void recordBackLocation(Player player, TeleportType type) {
+    private void recordBackLocation(Player player,
+                                    TeleportType type) {
         if (shouldSaveBack(type) && !blocksBackInWorld(player, player.getWorld())) {
             backLocations.push(player.getUniqueId(), Positions.of(player.getLocation()));
         }
     }
 
     private boolean shouldSaveBack(TeleportType type) {
-        return config.get().back().saveOn().teleport() && type != TeleportType.BACK;
+        return config.get().back().saveOn().teleport()
+                && type != TeleportType.BACK;
     }
 
-    public boolean blocksBackInWorld(Player player, World world) {
+    public boolean blocksBackInWorld(Player player,
+                                     World world) {
         if (player.hasPermission(Permissions.Bypass.teleportDisabledWorlds("back"))) {
             return false;
         }
+
         return config.get().back().disabledWorlds().contains(world.getName());
     }
 
@@ -125,6 +151,7 @@ public final class TeleportExecutor {
 
     public boolean isImmune(UUID uuid) {
         int duration = config.get().postTeleport().immunityDuration();
+
         return duration > 0 && immunity.remainingSeconds(uuid, duration) > 0;
     }
 

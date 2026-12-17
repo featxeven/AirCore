@@ -45,15 +45,23 @@ public final class PluginGuiManager {
     private final ServiceManager services;
     private final Logger logger;
 
-    private PluginGuiManager(GuiManager guis, LayoutGuiRegistry layouts, ServiceManager services, Logger logger) {
+    private PluginGuiManager(GuiManager guis,
+                             LayoutGuiRegistry layouts,
+                             ServiceManager services,
+                             Logger logger) {
         this.guis = guis;
         this.layouts = layouts;
         this.services = services;
         this.logger = logger;
     }
 
-    public static @Nullable PluginGuiManager create(JavaPlugin plugin, Messenger messenger, ConfigManager configs,
-                                                    HookRegistry hooks, ServiceManager services, ModuleManager modules, AnimationManager animations) {
+    public static @Nullable PluginGuiManager create(JavaPlugin plugin,
+                                                    Messenger messenger,
+                                                    ConfigManager configs,
+                                                    HookRegistry hooks,
+                                                    ServiceManager services,
+                                                    ModuleManager modules,
+                                                    AnimationManager animations) {
         GuiManager guis = GuiManager.builder(plugin, messenger, animations)
                 .hooks(hooks)
                 .titles(hooks.titles())
@@ -62,6 +70,7 @@ public final class PluginGuiManager {
                 .reservedPaths(RESERVED_PATHS)
                 .layoutReplaceKeys(LayoutConfig.TEMPLATE_KEYS)
                 .build();
+
         if (guis == null) {
             return null;
         }
@@ -86,24 +95,65 @@ public final class PluginGuiManager {
         return layouts;
     }
 
-    private void registerActions(ConfigManager configs, ServiceManager services, ModuleManager modules, Messenger messenger) {
+    private void registerActions(ConfigManager configs,
+                                 ServiceManager services,
+                                 ModuleManager modules,
+                                 Messenger messenger) {
         PlayerTargetResolver resolver = new PlayerTargetResolver(services.players(), configs::main);
         Selectors selectors = new Selectors(() -> configs.commands().selectors());
         Feedback feedback = new Feedback(configs, messenger, services);
         Scopes scopes = new Scopes(configs, messenger, services, resolver, selectors, feedback);
 
-        ClaimAction claim = new ClaimAction(configs, modules::kits, logger);
-        TeleportAction teleport = new TeleportAction(configs, modules::teleport, modules::homes, services, logger);
-        RequestAction request = new RequestAction(configs, modules::teleport, modules::economy, resolver, selectors, services);
-        PreviewAction preview = new PreviewAction(guis, logger);
-        CustomizeAction customize = new CustomizeAction(configs, modules::homes, guis, logger);
-        FavoriteAction favorite = new FavoriteAction(modules::homes, logger);
-        DeleteAction delete = new DeleteAction(configs, modules::homes, services, logger);
-        FilterAction filter = new FilterAction(configs, this);
-        SortAction sort = new SortAction(configs, this);
-        SearchAction search = new SearchAction(this);
-        ItemAction item = new ItemAction(configs, services, modules::economy);
-        ClearAction clear = new ClearAction(configs, services, scopes, new LiveActionRunner(configs, messenger, feedback));
+        ClaimAction claim = new ClaimAction(
+                configs,
+                modules::kits,
+                logger);
+        TeleportAction teleport = new TeleportAction(
+                configs,
+                modules::teleport,
+                modules::homes,
+                services,
+                logger);
+        RequestAction request = new RequestAction(
+                configs,
+                modules::teleport,
+                modules::economy,
+                resolver,
+                selectors,
+                services);
+        PreviewAction preview = new PreviewAction(
+                guis,
+                logger);
+        CustomizeAction customize = new CustomizeAction(
+                configs,
+                modules::homes,
+                guis,
+                logger);
+        FavoriteAction favorite = new FavoriteAction(
+                modules::homes,
+                logger);
+        DeleteAction delete = new DeleteAction(
+                configs,
+                modules::homes,
+                services,
+                logger);
+        FilterAction filter = new FilterAction(
+                configs,
+                this);
+        SortAction sort = new SortAction(
+                configs,
+                this);
+        SearchAction search = new SearchAction(
+                this);
+        ItemAction item = new ItemAction(
+                configs,
+                services,
+                modules::economy);
+        ClearAction clear = new ClearAction(
+                configs,
+                services,
+                scopes,
+                new LiveActionRunner(configs, messenger, feedback));
 
         guis.actions().register("claim", claim.dispatcher(configs));
         guis.actions().register("teleport", teleport.dispatcher(configs));
@@ -119,7 +169,9 @@ public final class PluginGuiManager {
         guis.actions().register("clear", clear);
     }
 
-    private void registerGuis(ServiceManager services, ConfigManager configs, ModuleManager modules) {
+    private void registerGuis(ServiceManager services,
+                              ConfigManager configs,
+                              ModuleManager modules) {
         builtinRoles.put(PreviewItemGui.ROLE, new PreviewItemGui(services.players(), layouts, configs::lang));
         builtinRoles.put(PreviewInventoryGui.ROLE, new PreviewInventoryGui(services.players(), layouts));
         builtinRoles.put(PreviewEnderchestGui.ROLE, new PreviewEnderchestGui(services.players(), layouts));
@@ -163,12 +215,14 @@ public final class PluginGuiManager {
                 if (role == null) {
                     return;
                 }
+
                 GuiRenderer.DynamicRenderer renderer = builtinRoles.get(role);
                 if (renderer == null) {
                     logger.warning("GUI '" + id + "' declares role '" + role + "', which isn't a recognized "
                             + "role - it will render with only its own static items");
                     return;
                 }
+
                 guis.dynamicRenderer(id, renderer);
                 stillBound.add(id);
                 boundIdsByRole.computeIfAbsent(role, key -> new ArrayList<>()).add(id);
@@ -180,6 +234,7 @@ public final class PluginGuiManager {
                 guis.renderer().removeDynamicRenderer(previouslyBound);
             }
         }
+
         roleBoundIds.clear();
         roleBoundIds.addAll(stillBound);
 
@@ -203,15 +258,26 @@ public final class PluginGuiManager {
     }
 
     public sealed interface RoleResolution {
-        record Found(String guiId) implements RoleResolution {}
-        record NotFound() implements RoleResolution {}
-        record Ambiguous(List<String> guiIds) implements RoleResolution {}
+
+        record Found(String guiId) implements RoleResolution {
+        }
+
+        record NotFound() implements RoleResolution {
+        }
+
+        record Ambiguous(List<String> guiIds) implements RoleResolution {
+        }
     }
 
-    public void openForTarget(Player viewer, String commandName, @Nullable String guiId, UUID target, Map<String, ?> attributes) {
+    public void openForTarget(Player viewer,
+                              String commandName,
+                              @Nullable String guiId,
+                              UUID target,
+                              Map<String, ?> attributes) {
         if (!requireGui(commandName, guiId)) {
             return;
         }
+
         Map<String, Object> merged = new HashMap<>(attributes);
         merged.put(GuiSession.ATTR_TARGET, target);
         guis.open(viewer, guiId, new HashMap<>(), OpenOptions.entry(merged, List.of()));
@@ -240,7 +306,11 @@ public final class PluginGuiManager {
                 });
     }
 
-    public void openLiveInventory(Player viewer, UUID target, InventoryKind kind, boolean canModify, @Nullable String guiId) {
+    public void openLiveInventory(Player viewer,
+                                  UUID target,
+                                  InventoryKind kind,
+                                  boolean canModify,
+                                  @Nullable String guiId) {
         String commandName = kind == InventoryKind.MAIN ? "invsee" : "endersee";
         if (!requireGui(commandName, guiId)) {
             return;
@@ -267,10 +337,13 @@ public final class PluginGuiManager {
                 });
     }
 
-    public void openMenu(Player viewer, String commandName, @Nullable String guiId) {
+    public void openMenu(Player viewer,
+                         String commandName,
+                         @Nullable String guiId) {
         if (!requireGui(commandName, guiId)) {
             return;
         }
+
         guis.open(viewer, guiId, new HashMap<>());
     }
 
@@ -280,11 +353,13 @@ public final class PluginGuiManager {
                     + "it will not do anything until this is fixed");
             return false;
         }
+
         if (!ActionSupport.guiEnabled(guis, guiId)) {
             logger.warning("Command '" + commandName + "' points at gui '" + guiId
                     + "', which isn't a registered/enabled GUI - it will not do anything until this is fixed");
             return false;
         }
+
         return true;
     }
 

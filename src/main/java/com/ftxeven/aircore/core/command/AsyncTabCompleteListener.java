@@ -17,7 +17,8 @@ public final class AsyncTabCompleteListener implements Listener {
     private final JavaPlugin plugin;
     private final DynamicCommandRegistry commands;
 
-    public AsyncTabCompleteListener(JavaPlugin plugin, DynamicCommandRegistry commands) {
+    public AsyncTabCompleteListener(JavaPlugin plugin,
+                                    DynamicCommandRegistry commands) {
         this.plugin = plugin;
         this.commands = commands;
     }
@@ -59,18 +60,23 @@ public final class AsyncTabCompleteListener implements Listener {
         }
     }
 
-    private record ParsedBuffer(String label, String[] args) {
+    private record ParsedBuffer(String label,
+                                String[] args) {
+
         static ParsedBuffer parse(String buffer) {
             if (buffer.isEmpty() || buffer.charAt(0) != '/') {
                 return null;
             }
+
             String withoutSlash = buffer.substring(1);
             int firstSpace = withoutSlash.indexOf(' ');
             if (firstSpace < 0) {
                 return null;
             }
+
             String label = withoutSlash.substring(0, firstSpace);
             String[] args = withoutSlash.substring(firstSpace + 1).split(" ", -1);
+
             return new ParsedBuffer(label, args);
         }
     }

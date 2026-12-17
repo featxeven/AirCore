@@ -25,13 +25,18 @@ public final class NicknameCommand extends BaseCommand {
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public int minArgs() { return 1; }
+    public int minArgs() {
+        return 1;
+    }
 
     @Override
-    public int maxArgs(CommandSender sender, String[] args) {
+    public int maxArgs(CommandSender sender,
+                       String[] args) {
         boolean isReset = args.length > 0 && resolveAction(args[0]).filter(ACTION_RESET::equals).isPresent();
         int required = isReset ? 1 : 2;
         return CommandDispatch.maxArgs(required, Availability.ofPermission(sender, OTHERS_PERMISSION));
@@ -43,7 +48,10 @@ public final class NicknameCommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Optional<String> action = resolveAction(args[0]);
         if (action.isEmpty()) {
             sendUsageError(sender, label, subLabel);
@@ -60,7 +68,10 @@ public final class NicknameCommand extends BaseCommand {
         return modules().chat().nicknames();
     }
 
-    private void handleSet(CommandSender sender, String label, String subLabel, String[] args) {
+    private void handleSet(CommandSender sender,
+                           String label,
+                           String subLabel,
+                           String[] args) {
         if (args.length < 2) {
             sendUsageError(sender, label, subLabel);
             return;
@@ -69,7 +80,9 @@ public final class NicknameCommand extends BaseCommand {
         String typedPlayer = args.length >= 3 ? args[2] : null;
 
         NicknameHandler.FormatVerdict formatVerdict = nicknames().validateFormat(sender, rawNick);
-        if (formatVerdict instanceof NicknameHandler.FormatVerdict.Invalid(NameValidator.Reason reason, String tagged, String plain)) {
+        if (formatVerdict instanceof NicknameHandler.FormatVerdict.Invalid(NameValidator.Reason reason,
+                                                                           String tagged,
+                                                                           String plain)) {
             sendRejection(sender, reason, tagged, plain);
             return;
         }
@@ -79,8 +92,10 @@ public final class NicknameCommand extends BaseCommand {
             UUID targetUuid = target.uuid();
             switch (nicknames().finishSet(targetUuid, validFormat)) {
                 case NicknameHandler.Verdict.AlreadyTaken(String existingNickname) ->
-                        messenger().send(sender, configs().lang().get("chat.nickname.errors.already-taken"), Map.of("nickname", existingNickname));
-                case NicknameHandler.Verdict.Unchanged(String currentNickname) -> sendUnchanged(sender, targetUuid, currentNickname);
+                        messenger().send(sender, configs().lang().get("chat.nickname.errors.already-taken"),
+                                Map.of("nickname", existingNickname));
+                case NicknameHandler.Verdict.Unchanged(String currentNickname) ->
+                        sendUnchanged(sender, targetUuid, currentNickname);
                 case NicknameHandler.Verdict.Allow(String nickname) -> {
                     completeCooldown(sender, args);
                     announce(sender, targetUuid, isSelf(sender, targetUuid), true,
@@ -93,7 +108,8 @@ public final class NicknameCommand extends BaseCommand {
         });
     }
 
-    private void handleReset(CommandSender sender, String[] args) {
+    private void handleReset(CommandSender sender,
+                             String[] args) {
         String typedPlayer = args.length >= 2 ? args[1] : null;
 
         resolveNicknameTarget(sender, typedPlayer, target -> {
@@ -110,7 +126,9 @@ public final class NicknameCommand extends BaseCommand {
         });
     }
 
-    private void resolveNicknameTarget(CommandSender sender, String typedPlayer, Consumer<PlayerTargetResolver.Target> onFound) {
+    private void resolveNicknameTarget(CommandSender sender,
+                                       String typedPlayer,
+                                       Consumer<PlayerTargetResolver.Target> onFound) {
         if (typedPlayer == null) {
             requirePlayer(sender).flatMap(player -> resolver().online(player.getName())).ifPresent(onFound);
             return;
@@ -121,21 +139,29 @@ public final class NicknameCommand extends BaseCommand {
         resolveTarget(sender, typedPlayer, onFound);
     }
 
-    private void sendUnchanged(CommandSender sender, UUID targetUuid, String currentNickname) {
+    private void sendUnchanged(CommandSender sender,
+                               UUID targetUuid,
+                               String currentNickname) {
         if (isSelf(sender, targetUuid)) {
-            messenger().send(sender, configs().lang().get("chat.nickname.errors.same"), Map.of("nickname", currentNickname));
+            messenger().send(sender, configs().lang().get("chat.nickname.errors.same"),
+                    Map.of("nickname", currentNickname));
         } else {
-            messenger().send(sender, configs().lang().get("chat.nickname.errors.same-for"), targetPlaceholders(targetUuid, currentNickname));
+            messenger().send(sender, configs().lang().get("chat.nickname.errors.same-for"),
+                    targetPlaceholders(targetUuid, currentNickname));
         }
     }
 
-    private Map<String, String> targetPlaceholders(UUID targetUuid, String nickname) {
+    private Map<String, String> targetPlaceholders(UUID targetUuid,
+                                                   String nickname) {
         Map<String, String> placeholders = targetPlaceholders(targetUuid);
         placeholders.put("nickname", nickname);
         return placeholders;
     }
 
-    private void sendRejection(CommandSender sender, NameValidator.Reason reason, String tagged, String plain) {
+    private void sendRejection(CommandSender sender,
+                               NameValidator.Reason reason,
+                               String tagged,
+                               String plain) {
         String langKey = nicknames().langKeyFor(reason);
         Map<String, String> placeholders = switch (reason) {
             case TOO_LONG -> Map.of(
@@ -148,11 +174,13 @@ public final class NicknameCommand extends BaseCommand {
         messenger().send(sender, configs().lang().get(langKey), placeholders);
     }
 
-    private void sendNoneSet(CommandSender sender, UUID targetUuid) {
+    private void sendNoneSet(CommandSender sender,
+                             UUID targetUuid) {
         if (isSelf(sender, targetUuid)) {
             messenger().send(sender, configs().lang().get("chat.nickname.errors.none-set"), Map.of());
         } else {
-            messenger().send(sender, configs().lang().get("chat.nickname.errors.none-set-for"), targetPlaceholders(targetUuid));
+            messenger().send(sender, configs().lang().get("chat.nickname.errors.none-set-for"),
+                    targetPlaceholders(targetUuid));
         }
     }
 }

@@ -6,5 +6,7 @@ import org.jetbrains.annotations.Nullable;
 import java.time.Instant;
 import java.util.List;
 
-record AfkSession(Instant since, @Nullable String reason, boolean auto, List<ScheduledTask> scheduledActions) {
-}
+record AfkSession(Instant since,
+                  @Nullable String reason,
+                  boolean auto,
+                  List<ScheduledTask> scheduledActions) {}

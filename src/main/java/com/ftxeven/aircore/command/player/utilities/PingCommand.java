@@ -22,7 +22,9 @@ public final class PingCommand extends BaseCommand {
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
     public int minArgs(CommandSender sender) {
@@ -40,7 +42,10 @@ public final class PingCommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         String typed = args.length > 0 ? args[0] : null;
         resolveLiveScope(sender, typed, ACCESS, scope -> {
             if (scope instanceof LiveScope.Single single) {
@@ -50,9 +55,12 @@ public final class PingCommand extends BaseCommand {
         });
     }
 
-    private void sendPing(CommandSender sender, Player target, boolean self) {
+    private void sendPing(CommandSender sender,
+                          Player target,
+                          boolean self) {
         if (self) {
-            messenger().send(sender, configs().lang().get("utilities.ping.self"), Map.of("ping", String.valueOf(target.getPing())));
+            messenger().send(sender, configs().lang().get("utilities.ping.self"),
+                    Map.of("ping", String.valueOf(target.getPing())));
             return;
         }
         Map<String, String> placeholders = new LinkedHashMap<>();

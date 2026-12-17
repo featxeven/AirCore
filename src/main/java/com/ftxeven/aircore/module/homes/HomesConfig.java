@@ -27,40 +27,68 @@ public final class HomesConfig extends BaseConfig {
         gui = readGui(yaml.getConfigurationSection("gui"));
     }
 
-    public General general() { return general; }
-    public Naming naming() { return naming; }
-    public Behaviour behaviour() { return behaviour; }
-    public Gui gui() { return gui; }
+    public General general() {
+        return general;
+    }
+
+    public Naming naming() {
+        return naming;
+    }
+
+    public Behaviour behaviour() {
+        return behaviour;
+    }
+
+    public Gui gui() {
+        return gui;
+    }
 
     private General readGeneral(ConfigurationSection sec) {
         sec = orEmpty(sec);
+
         return new General(
                 getInt(sec, "max-homes", 3),
-                getStringList(sec, "disabled-worlds")
-        );
+                getStringList(sec, "disabled-worlds"));
     }
 
     private Naming readNaming(ConfigurationSection sec) {
         sec = orEmpty(sec);
+
         NameValidation nv = readNameValidation(sec, 16, "^[a-zA-Z0-9_]+$");
-        return new Naming(getBoolean(sec, "enabled", true), nv.maxLength(), nv.validationRegex(), nv.blacklist(), nv.extendProfanityWords());
+
+        return new Naming(
+                getBoolean(sec, "enabled", true),
+                nv.maxLength(),
+                nv.validationRegex(),
+                nv.blacklist(),
+                nv.extendProfanityWords());
     }
 
     private Behaviour readBehaviour(ConfigurationSection sec) {
         sec = orEmpty(sec);
-        return new Behaviour(getBoolean(sec, "overwrite-on-set", true), getBoolean(sec, "teleport-to-bed", false));
+
+        return new Behaviour(
+                getBoolean(sec, "overwrite-on-set", true),
+                getBoolean(sec, "teleport-to-bed", false));
     }
 
     private Gui readGui(ConfigurationSection sec) {
         sec = orEmpty(sec);
+
         return new Gui(readLabelMap(sec.getConfigurationSection("sort")));
     }
 
-    public record General(int maxHomes, List<String> disabledWorlds) {}
+    public record General(int maxHomes,
+                          List<String> disabledWorlds) {}
 
-    public record Naming(boolean enabled, int maxLength, Pattern validationRegex, List<Pattern> blacklist, boolean extendProfanityWords) {}
+    public record Naming(boolean enabled,
+                         int maxLength,
+                         Pattern validationRegex,
+                         List<Pattern> blacklist,
+                         boolean extendProfanityWords) {}
 
-    public record Behaviour(boolean overwriteOnSet, boolean teleportToBed) {}
+    public record Behaviour(boolean overwriteOnSet,
+                            boolean teleportToBed) {}
 
     public record Gui(Map<String, String> sort) {}
 }

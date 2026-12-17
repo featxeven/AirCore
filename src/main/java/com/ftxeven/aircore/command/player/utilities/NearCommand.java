@@ -51,7 +51,9 @@ public final class NearCommand extends BaseCommand {
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
     public int minArgs(CommandSender sender) {
@@ -69,7 +71,10 @@ public final class NearCommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         MainConfig.Near near = configs().main().utilityDefaults().near();
 
         String radiusArg = null;
@@ -100,7 +105,9 @@ public final class NearCommand extends BaseCommand {
 
     // Radius
 
-    private OptionalDouble resolveRadius(CommandSender sender, MainConfig.Near near, String raw) {
+    private OptionalDouble resolveRadius(CommandSender sender,
+                                         MainConfig.Near near,
+                                         String raw) {
         if (raw == null) {
             return OptionalDouble.of(near.defaultRadius());
         }
@@ -127,7 +134,11 @@ public final class NearCommand extends BaseCommand {
 
     // Search
 
-    private void search(CommandSender sender, LiveScope.Single scope, double radius, MainConfig.Near near, String[] args) {
+    private void search(CommandSender sender,
+                        LiveScope.Single scope,
+                        double radius,
+                        MainConfig.Near near,
+                        String[] args) {
         Player center = scope.player();
         boolean self = scope.self();
 
@@ -153,8 +164,13 @@ public final class NearCommand extends BaseCommand {
         });
     }
 
-    private void collect(CommandSender sender, Player center, boolean self, Location origin, double radius,
-                         MainConfig.Near near, List<Player> candidates) {
+    private void collect(CommandSender sender,
+                         Player center,
+                         boolean self,
+                         Location origin,
+                         double radius,
+                         MainConfig.Near near,
+                         List<Player> candidates) {
         if (candidates.isEmpty()) {
             finish(sender, center, self, radius, near, List.of());
             return;
@@ -185,7 +201,11 @@ public final class NearCommand extends BaseCommand {
     }
 
     // Runs on the candidate's own thread
-    private Optional<Hit> measure(Player candidate, Location origin, double radius, MainConfig.Near near) {
+
+    private Optional<Hit> measure(Player candidate,
+                                  Location origin,
+                                  double radius,
+                                  MainConfig.Near near) {
         Location at = candidate.getLocation();
         if (!Objects.equals(at.getWorld(), origin.getWorld())) {
             return Optional.empty();
@@ -202,9 +222,11 @@ public final class NearCommand extends BaseCommand {
         if (near.hide().spectators() && candidate.getGameMode() == GameMode.SPECTATOR) {
             return Optional.empty();
         }
+
         if (candidate.hasPermission(Permissions.Bypass.NEAR_HIDDEN)) {
             return Optional.empty();
         }
+
         boolean afk = modules().afk().isAfk(candidate.getUniqueId());
         if (afk && near.hide().afk()) {
             return Optional.empty();
@@ -216,8 +238,12 @@ public final class NearCommand extends BaseCommand {
 
     // Output
 
-    private void finish(CommandSender sender, Player center, boolean self, double radius,
-                        MainConfig.Near near, List<Hit> found) {
+    private void finish(CommandSender sender,
+                        Player center,
+                        boolean self,
+                        double radius,
+                        MainConfig.Near near,
+                        List<Hit> found) {
         Map<String, String> placeholders = new LinkedHashMap<>();
         if (!self) {
             placeholders.putAll(targetPlaceholders(center));
@@ -226,7 +252,8 @@ public final class NearCommand extends BaseCommand {
         placeholders.put("count", String.valueOf(found.size()));
 
         if (found.isEmpty()) {
-            messenger().send(sender, configs().lang().get(LANG + "list." + (self ? "empty" : "empty-other")), placeholders);
+            messenger().send(sender, configs().lang().get(LANG + "list." + (self ? "empty" : "empty-other")),
+                    placeholders);
             return;
         }
 
@@ -239,14 +266,18 @@ public final class NearCommand extends BaseCommand {
             entries.add(renderEntry(hit, near));
         }
         if (shown < sorted.size()) {
-            entries.add(fill(text(LANG + "list.more"), Map.of("remaining", String.valueOf(sorted.size() - shown))));
+            entries.add(fill(text(LANG + "list.more"),
+                    Map.of("remaining", String.valueOf(sorted.size() - shown))));
         }
         placeholders.put("players", entries.toString());
 
-        messenger().send(sender, configs().lang().get(LANG + "list." + (self ? "header" : "header-other")), placeholders);
+        messenger().send(sender,
+                configs().lang().get(LANG + "list." + (self ? "header" : "header-other")),
+                placeholders);
     }
 
-    private String renderEntry(Hit hit, MainConfig.Near near) {
+    private String renderEntry(Hit hit,
+                               MainConfig.Near near) {
         Map<String, String> placeholders = new LinkedHashMap<>();
         services().players().formatDisplayName(placeholders, "player", hit.player());
         placeholders.put("distance", formatDistance(hit.distance(), near.distanceDecimals()));
@@ -258,7 +289,10 @@ public final class NearCommand extends BaseCommand {
     }
 
     private static Comparator<Hit> comparator(MainConfig.NearSort sort) {
-        Comparator<Hit> byName = Comparator.comparing(hit -> hit.player().getName(), String.CASE_INSENSITIVE_ORDER);
+        Comparator<Hit> byName = Comparator.comparing(
+                hit -> hit.player().getName(),
+                String.CASE_INSENSITIVE_ORDER
+        );
         return switch (sort) {
             case DISTANCE -> Comparator.comparingDouble(Hit::distance).thenComparing(byName);
             case NAME -> byName;
@@ -271,7 +305,8 @@ public final class NearCommand extends BaseCommand {
         return configs().lang().get(key).getFirst();
     }
 
-    private static String fill(String template, Map<String, String> values) {
+    private static String fill(String template,
+                               Map<String, String> values) {
         String result = template;
         for (Map.Entry<String, String> value : values.entrySet()) {
             result = result.replace("%" + value.getKey() + "%", value.getValue());
@@ -279,7 +314,8 @@ public final class NearCommand extends BaseCommand {
         return result;
     }
 
-    private static String formatDistance(double distance, int decimals) {
+    private static String formatDistance(double distance,
+                                         int decimals) {
         return String.format(Locale.ROOT, "%." + decimals + "f", distance);
     }
 

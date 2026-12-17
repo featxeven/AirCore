@@ -34,8 +34,11 @@ public final class PlayerhomeCommand extends BaseCommand {
     private final ConfirmationFlow confirmations;
     private final HomeCommand homeCommand;
 
-    public PlayerhomeCommand(Context ctx, Supplier<HomesModule> homes, Supplier<TeleportModule> teleport,
-                             PluginGuiManager guis, HomeCommand homeCommand) {
+    public PlayerhomeCommand(Context ctx,
+                             Supplier<HomesModule> homes,
+                             Supplier<TeleportModule> teleport,
+                             PluginGuiManager guis,
+                             HomeCommand homeCommand) {
         super(ctx, KEY);
         this.homes = homes;
         this.teleport = teleport;
@@ -45,13 +48,19 @@ public final class PlayerhomeCommand extends BaseCommand {
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public boolean playerOnly() { return true; }
+    public boolean playerOnly() {
+        return true;
+    }
 
     @Override
-    public int minArgs() { return 1; }
+    public int minArgs() {
+        return 1;
+    }
 
     @Override
     public int maxArgs(CommandSender sender) {
@@ -64,7 +73,10 @@ public final class PlayerhomeCommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Player player = (Player) sender;
         String targetToken = args[0];
 
@@ -89,7 +101,9 @@ public final class PlayerhomeCommand extends BaseCommand {
 
     // Browsing another player's homes
 
-    private void openHomesMenu(Player player, UUID targetUuid, String[] args) {
+    private void openHomesMenu(Player player,
+                               UUID targetUuid,
+                               String[] args) {
         Scheduler.continueOn(player, homes.get().warm(targetUuid), (ignored, error) -> {
             Optional<String> guiId = config().gui("menu", args);
             if (guiId.isPresent()) {
@@ -101,7 +115,10 @@ public final class PlayerhomeCommand extends BaseCommand {
 
     // Teleporting to another player's named home
 
-    private void teleportToNamedHome(Player player, UUID targetUuid, String name, String[] args) {
+    private void teleportToNamedHome(Player player,
+                                     UUID targetUuid,
+                                     String name,
+                                     String[] args) {
         Scheduler.continueOn(player, homes.get().warm(targetUuid), (ignored, error) -> {
             Optional<Home> resolved = homes.get().find(targetUuid, name);
             if (resolved.isEmpty()) {
@@ -117,7 +134,8 @@ public final class PlayerhomeCommand extends BaseCommand {
 
             confirmations.guiOnly(player, config().gui("confirm", args),
                     Map.of(GuiSession.ATTR_TARGET, targetUuid, "id", home.name()),
-                    placeholders, GuiFlags.forHome(player, configs().filter(), targetUuid, home, homes.get().homeResolver(targetUuid)),
+                    placeholders,
+                    GuiFlags.forHome(player, configs().filter(), targetUuid, home, homes.get().homeResolver(targetUuid)),
                     () -> HomeTeleporter.to(messenger(), configs(), services(), homes, teleport, player, home.position(),
                             "homes.teleported.other", "homes.cancelled.other", placeholders,
                             () -> completeCooldown(player, args)));

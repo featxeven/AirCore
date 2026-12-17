@@ -15,6 +15,7 @@ import java.util.stream.Collectors;
 public final class TabCompleteEngine {
 
     public static final class RegionThreadRequired extends RuntimeException {
+
         private RegionThreadRequired(String source) {
             super("tab source '" + source + "' must be resolved on the sender's region thread", null, false, false);
         }
@@ -23,12 +24,16 @@ public final class TabCompleteEngine {
     private final TabSourceRegistry sources;
     private final ConditionEvaluator conditions;
 
-    public TabCompleteEngine(TabSourceRegistry sources, ConditionEvaluator conditions) {
+    public TabCompleteEngine(TabSourceRegistry sources,
+                             ConditionEvaluator conditions) {
         this.sources = sources;
         this.conditions = conditions;
     }
 
-    public List<String> complete(CommandSender sender, DynamicCommand command, String basePermission, String[] args) {
+    public List<String> complete(CommandSender sender,
+                                 DynamicCommand command,
+                                 String basePermission,
+                                 String[] args) {
         if (args.length == 0) {
             return List.of();
         }
@@ -46,6 +51,7 @@ public final class TabCompleteEngine {
             if (!passes(sender, entry, args)) {
                 continue;
             }
+
             for (String value : resolveSources(entry.sources(), context)) {
                 suggestions.add(entry.suffixMode() ? partial + value : value);
             }
@@ -57,42 +63,54 @@ public final class TabCompleteEngine {
 
         String lowerPartial = partial.toLowerCase(Locale.ROOT);
         List<String> matches = new ArrayList<>(suggestions.size());
+
         for (String suggestion : suggestions) {
             if (suggestion.toLowerCase(Locale.ROOT).startsWith(lowerPartial)) {
                 matches.add(suggestion);
             }
         }
+
         return matches;
     }
 
-    public static Optional<String> sourceParam(Map<Integer, TabPosition> tabComplete, int position, String token) {
+    public static Optional<String> sourceParam(Map<Integer, TabPosition> tabComplete,
+                                               int position,
+                                               String token) {
         if (!(tabComplete.get(position) instanceof EntriesPosition entries)) {
             return Optional.empty();
         }
+
         for (TabEntry entry : entries.entries()) {
             for (String source : entry.sources()) {
                 int colon = source.indexOf(':');
                 String base = colon >= 0 ? source.substring(0, colon) : source;
+
                 if (base.equalsIgnoreCase(token)) {
                     return Optional.of(colon >= 0 ? source.substring(colon + 1) : "");
                 }
             }
         }
+
         return Optional.empty();
     }
 
-    private List<TabEntry> resolveEntries(int position, Map<Integer, TabPosition> positions) {
+    private List<TabEntry> resolveEntries(int position,
+                                          Map<Integer, TabPosition> positions) {
         TabPosition tabPosition = positions.get(position);
+
         if (tabPosition instanceof EntriesPosition entries) {
             return entries.entries();
         }
+
         if (tabPosition instanceof CopyPosition copy) {
             return resolveCopy(copy, positions);
         }
+
         return List.of();
     }
 
-    private List<TabEntry> resolveCopy(CopyPosition copy, Map<Integer, TabPosition> positions) {
+    private List<TabEntry> resolveCopy(CopyPosition copy,
+                                       Map<Integer, TabPosition> positions) {
         if (!(positions.get(copy.copyArg()) instanceof EntriesPosition source)) {
             return copy.appendSources();
         }
@@ -102,21 +120,30 @@ public final class TabCompleteEngine {
             List<String> remaining = entry.sources().stream()
                     .filter(token -> !excluded(token, copy.excludeSources()))
                     .toList();
+
             if (!remaining.isEmpty()) {
-                merged.add(new TabEntry(remaining, entry.requires(), entry.conditions(), entry.suffixMode()));
+                merged.add(new TabEntry(
+                        remaining,
+                        entry.requires(),
+                        entry.conditions(),
+                        entry.suffixMode()));
             }
         }
+
         merged.addAll(copy.appendSources());
         return merged;
     }
 
-    private boolean excluded(String token, List<String> excludeSources) {
+    private boolean excluded(String token,
+                             List<String> excludeSources) {
         String base = baseToken(token);
+
         for (String exclude : excludeSources) {
             if (base.equalsIgnoreCase(baseToken(exclude))) {
                 return true;
             }
         }
+
         return false;
     }
 
@@ -125,30 +152,44 @@ public final class TabCompleteEngine {
         return colon >= 0 ? token.substring(0, colon) : token;
     }
 
-    private boolean passes(CommandSender sender, TabEntry entry, String[] args) {
+    private boolean passes(CommandSender sender,
+                           TabEntry entry,
+                           String[] args) {
         if (!entry.requires().isEmpty()) {
             String permission = CommandArgs.substitute(entry.requires(), args);
             if (!sender.hasPermission(permission)) {
                 return false;
             }
         }
-        return entry.conditions().isEmpty() || conditions.evaluate(entry.conditions(), CommandArgs.resolver(sender, args));
+
+        return entry.conditions().isEmpty()
+                || conditions.evaluate(entry.conditions(), CommandArgs.resolver(sender, args));
     }
 
-    private List<String> resolveSources(List<String> tokens, TabSource.Context context) {
+    private List<String> resolveSources(List<String> tokens,
+                                        TabSource.Context context) {
         List<String> resolved = new ArrayList<>();
+
         for (String token : tokens) {
             String substituted = CommandArgs.substitute(token, context.args());
-            resolved.addAll(isComposite(substituted) ? resolveComposite(substituted, context) : resolveSingle(substituted, context));
+
+            resolved.addAll(
+                    isComposite(substituted)
+                            ? resolveComposite(substituted, context)
+                            : resolveSingle(substituted, context));
         }
+
         return resolved;
     }
 
     private boolean isComposite(String token) {
-        return token.replaceAll("\\{[^}]*}", "").replaceAll("<[^>]*>", "").indexOf(' ') >= 0;
+        return token.replaceAll("\\{[^}]*}", "")
+                .replaceAll("<[^>]*>", "")
+                .indexOf(' ') >= 0;
     }
 
-    private List<String> resolveSingle(String token, TabSource.Context context) {
+    private List<String> resolveSingle(String token,
+                                       TabSource.Context context) {
         int colon = token.indexOf(':');
         String name = colon >= 0 ? token.substring(0, colon) : token;
         String param = colon >= 0 ? token.substring(colon + 1) : null;
@@ -157,21 +198,33 @@ public final class TabCompleteEngine {
         if (source.isEmpty()) {
             return List.of(token);
         }
+
         // region-bound sources read world state, so off their owner's thread the server has to resolve them instead
-        if (sources.isRegionBound(name) && context.sender() instanceof Entity entity && !Bukkit.isOwnedByCurrentRegion(entity)) {
+        if (sources.isRegionBound(name)
+                && context.sender() instanceof Entity entity
+                && !Bukkit.isOwnedByCurrentRegion(entity)) {
             throw new RegionThreadRequired(name);
         }
+
         return source.get().resolve(context, param);
     }
 
-    private List<String> resolveComposite(String token, TabSource.Context context) {
-        List<List<String>> parts = Arrays.stream(token.split(" ")).map(p -> resolveSingle(p, context)).toList();
+    private List<String> resolveComposite(String token,
+                                          TabSource.Context context) {
+        List<List<String>> parts = Arrays.stream(token.split(" "))
+                .map(part -> resolveSingle(part, context))
+                .toList();
+
         int shortest = parts.stream().mapToInt(List::size).min().orElse(0);
         List<String> combined = new ArrayList<>(shortest);
+
         for (int i = 0; i < shortest; i++) {
             int index = i;
-            combined.add(parts.stream().map(p -> p.get(index)).collect(Collectors.joining(" ")));
+            combined.add(parts.stream()
+                    .map(part -> part.get(index))
+                    .collect(Collectors.joining(" ")));
         }
+
         return combined;
     }
 }

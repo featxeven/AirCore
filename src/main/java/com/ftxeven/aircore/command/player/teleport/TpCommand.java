@@ -26,13 +26,16 @@ public final class TpCommand extends BaseCommand {
 
     private final Supplier<TeleportModule> teleport;
 
-    public TpCommand(Context ctx, Supplier<TeleportModule> teleport) {
+    public TpCommand(Context ctx,
+                     Supplier<TeleportModule> teleport) {
         super(ctx, KEY);
         this.teleport = teleport;
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
     public int minArgs(CommandSender sender) {
@@ -50,7 +53,10 @@ public final class TpCommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         if (args.length >= 2) {
             if (!checkPermission(sender, OTHERS_PERMISSION)) {
                 return;
@@ -80,7 +86,10 @@ public final class TpCommand extends BaseCommand {
 
     // Internal
 
-    private void beginTeleport(CommandSender sender, Player mover, Player destinationPlayer, String[] args) {
+    private void beginTeleport(CommandSender sender,
+                               Player mover,
+                               Player destinationPlayer,
+                               String[] args) {
         boolean moverIsSender = isSelf(sender, mover.getUniqueId());
         boolean destIsSender = isSelf(sender, destinationPlayer.getUniqueId());
         UUID destinationUuid = destinationPlayer.getUniqueId();
@@ -92,8 +101,10 @@ public final class TpCommand extends BaseCommand {
             DestinationSource destination = DestinationSource.ofPlayer(destinationUuid);
             World destinationWorld = destinationPlayer.getWorld();
 
-            Scheduler.runEntity(mover, () -> teleport.get().teleportWithCountdown(mover, sender, destination, TeleportType.TP,
-                    TeleportMessages.session(messenger(), configs(), services(), mover, sender, destinationWorld, destinationUuid,
+            Scheduler.runEntity(mover, () -> teleport.get().teleportWithCountdown(mover, sender, destination,
+                    TeleportType.TP,
+                    TeleportMessages.session(messenger(), configs(), services(), mover, sender,
+                            destinationWorld, destinationUuid,
                             "teleport.tp.cancelled", cancelledPlaceholders,
                             () -> {
                                 completeCooldown(sender, args);
@@ -102,7 +113,11 @@ public final class TpCommand extends BaseCommand {
         });
     }
 
-    private void handleSuccess(CommandSender sender, Player mover, Player destinationPlayer, boolean moverIsSender, boolean destIsSender) {
+    private void handleSuccess(CommandSender sender,
+                               Player mover,
+                               Player destinationPlayer,
+                               boolean moverIsSender,
+                               boolean destIsSender) {
         if (moverIsSender) {
             Map<String, String> placeholders = new LinkedHashMap<>();
             services().players().formatDisplayName(placeholders, "target", destinationPlayer.getUniqueId());
@@ -123,7 +138,8 @@ public final class TpCommand extends BaseCommand {
 
             Map<String, String> targetPlaceholders = new LinkedHashMap<>();
             services().players().formatDisplayName(targetPlaceholders, "target", destinationPlayer.getUniqueId());
-            notifyTarget(sender, mover.getUniqueId(), configs().lang().get("teleport.tp.by.to-player"), targetPlaceholders);
+            notifyTarget(sender, mover.getUniqueId(), configs().lang().get("teleport.tp.by.to-player"),
+                    targetPlaceholders);
         }
     }
 }

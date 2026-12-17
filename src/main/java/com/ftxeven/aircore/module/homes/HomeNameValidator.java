@@ -13,15 +13,24 @@ public final class HomeNameValidator {
     private final ConfigManager configs;
     private final Supplier<ChatModule> chatModule;
 
-    public HomeNameValidator(ConfigManager configs, Supplier<ChatModule> chatModule) {
+    public HomeNameValidator(ConfigManager configs,
+                             Supplier<ChatModule> chatModule) {
         this.configs = configs;
         this.chatModule = chatModule;
     }
 
-    public NameValidator.Verdict validate(Permissible sender, String requested) {
+    public NameValidator.Verdict validate(Permissible sender,
+                                          String requested) {
         HomesConfig.Naming rules = configs.homes().naming();
-        NameValidator.Verdict verdict = NameValidator.validate(sender, Permissions.Bypass.HOME_BLACKLIST, requested,
-                rules.maxLength(), rules.validationRegex(), rules.blacklist());
+
+        NameValidator.Verdict verdict = NameValidator.validate(
+                sender,
+                Permissions.Bypass.HOME_BLACKLIST,
+                requested,
+                rules.maxLength(),
+                rules.validationRegex(),
+                rules.blacklist());
+
         if (verdict instanceof NameValidator.Verdict.Reject) {
             return verdict;
         }
@@ -29,6 +38,7 @@ public final class HomeNameValidator {
         if (containsProfanity(sender, rules.extendProfanityWords(), requested)) {
             return new NameValidator.Verdict.Reject(NameValidator.Reason.PROFANITY);
         }
+
         return verdict;
     }
 
@@ -40,12 +50,21 @@ public final class HomeNameValidator {
         };
     }
 
-    private boolean containsProfanity(Permissible sender, boolean extendProfanityWords, String requested) {
+    private boolean containsProfanity(Permissible sender,
+                                      boolean extendProfanityWords,
+                                      String requested) {
         ChatModule chat = chatModule.get();
+
         if (chat == null) {
             return false;
         }
+
         String wordsFile = configs.chat().filters().profanity().wordsFile();
-        return chat.filters().profanity().containsExtendedProfanity(sender, extendProfanityWords, wordsFile, requested);
+
+        return chat.filters().profanity().containsExtendedProfanity(
+                sender,
+                extendProfanityWords,
+                wordsFile,
+                requested);
     }
 }

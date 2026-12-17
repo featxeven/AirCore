@@ -3,18 +3,24 @@ package com.ftxeven.aircore.module.economy.worth;
 import java.util.List;
 import java.util.Locale;
 
-public record MatchRules(
-        List<String> materials,
-        List<String> names,
-        List<String> lores,
-        List<String> enchantments,
-        List<String> nbtKeys,
-        List<String> customModelData,
-        List<String> itemModels,
-        List<String> pluginItems
-) {
+public record MatchRules(List<String> materials,
+                         List<String> names,
+                         List<String> lores,
+                         List<String> enchantments,
+                         List<String> nbtKeys,
+                         List<String> customModelData,
+                         List<String> itemModels,
+                         List<String> pluginItems) {
+
     public static final MatchRules EMPTY = new MatchRules(
-            List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of());
 
     public MatchRules {
         materials = List.copyOf(materials);
@@ -28,11 +34,19 @@ public record MatchRules(
     }
 
     public boolean isEmpty() {
-        return materials.isEmpty() && names.isEmpty() && lores.isEmpty() && enchantments.isEmpty()
-                && nbtKeys.isEmpty() && customModelData.isEmpty() && itemModels.isEmpty() && pluginItems.isEmpty();
+        return materials.isEmpty()
+                && names.isEmpty()
+                && lores.isEmpty()
+                && enchantments.isEmpty()
+                && nbtKeys.isEmpty()
+                && customModelData.isEmpty()
+                && itemModels.isEmpty()
+                && pluginItems.isEmpty();
     }
 
     private static List<String> lowercased(List<String> values) {
-        return values.stream().map(value -> value.toLowerCase(Locale.ROOT)).toList();
+        return values.stream()
+                .map(value -> value.toLowerCase(Locale.ROOT))
+                .toList();
     }
 }

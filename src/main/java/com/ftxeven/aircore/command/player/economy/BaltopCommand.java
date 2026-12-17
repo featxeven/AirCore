@@ -25,20 +25,29 @@ public final class BaltopCommand extends BaseCommand {
     private final Supplier<EconomyModule> economyModule;
     private final PluginGuiManager guis;
 
-    public BaltopCommand(Context ctx, Supplier<EconomyModule> economyModule, PluginGuiManager guis) {
+    public BaltopCommand(Context ctx,
+                         Supplier<EconomyModule> economyModule,
+                         PluginGuiManager guis) {
         super(ctx, KEY);
         this.economyModule = economyModule;
         this.guis = guis;
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public boolean playerOnly() { return true; }
+    public boolean playerOnly() {
+        return true;
+    }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         completeCooldown(sender, args);
 
         Optional<String> guiId = resolveGui("menu", args);
@@ -50,7 +59,8 @@ public final class BaltopCommand extends BaseCommand {
         listChat(sender);
     }
 
-    private Optional<String> resolveGui(String key, String[] args) {
+    private Optional<String> resolveGui(String key,
+                                        String[] args) {
         return config().gui(key, args).filter(guiId -> ActionSupport.guiEnabled(guis.guis(), guiId));
     }
 
@@ -58,7 +68,8 @@ public final class BaltopCommand extends BaseCommand {
 
     private void listChat(CommandSender sender) {
         EconomyConfig.Baltop settings = configs().economy().baltop();
-        List<PlayerRepository.BalanceEntry> top = services().players().topBalances(true, settings.maxEntries(), settings.minBalance());
+        List<PlayerRepository.BalanceEntry> top = services().players()
+                .topBalances(true, settings.maxEntries(), settings.minBalance());
 
         if (top.isEmpty()) {
             messenger().send(sender, configs().lang().get("economy.baltop.list.empty"));

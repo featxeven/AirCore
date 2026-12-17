@@ -29,16 +29,21 @@ public final class TpposCommand extends BaseCommand {
 
     private final Supplier<TeleportModule> teleport;
 
-    public TpposCommand(Context ctx, Supplier<TeleportModule> teleport) {
+    public TpposCommand(Context ctx,
+                        Supplier<TeleportModule> teleport) {
         super(ctx, KEY);
         this.teleport = teleport;
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public int minArgs(CommandSender sender) { return 3; }
+    public int minArgs(CommandSender sender) {
+        return 3;
+    }
 
     @Override
     public int maxArgs(CommandSender sender) {
@@ -55,7 +60,10 @@ public final class TpposCommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         String playerArg = args.length >= 4 ? args[3] : null;
 
         if (playerArg == null) {
@@ -90,25 +98,32 @@ public final class TpposCommand extends BaseCommand {
 
     // Self path
 
-    private void teleportSelf(CommandSender sender, Player player, String[] args) {
+    private void teleportSelf(CommandSender sender,
+                              Player player,
+                              String[] args) {
         Optional<Location> parsed = parseDestination(sender, player.getLocation(), args);
         if (parsed.isEmpty()) {
             return;
         }
         Location destination = parsed.get();
 
-        teleport.get().teleportWithCountdown(player, sender, DestinationSource.fixed(destination), TeleportType.TPPOS,
-                TeleportMessages.session(messenger(), configs(), services(), player, sender, destination.getWorld(), null,
+        teleport.get().teleportWithCountdown(player, sender, DestinationSource.fixed(destination),
+                TeleportType.TPPOS,
+                TeleportMessages.session(messenger(), configs(), services(), player, sender,
+                        destination.getWorld(), null,
                         "teleport.tppos.cancelled", coords(destination),
                         () -> {
                             completeCooldown(sender, args);
-                            messenger().send(player, configs().lang().get("teleport.tppos.self"), coords(destination));
+                            messenger().send(player, configs().lang().get("teleport.tppos.self"),
+                                    coords(destination));
                         }));
     }
 
     // Single-target path
 
-    private void teleportOther(CommandSender sender, Player mover, String[] args) {
+    private void teleportOther(CommandSender sender,
+                               Player mover,
+                               String[] args) {
         Scheduler.runEntity(mover, () -> {
             Optional<Location> parsed = parseDestination(sender, mover.getLocation(), args);
             if (parsed.isEmpty()) {
@@ -116,8 +131,10 @@ public final class TpposCommand extends BaseCommand {
             }
             Location destination = parsed.get();
 
-            teleport.get().teleportWithCountdown(mover, sender, DestinationSource.fixed(destination), TeleportType.TPPOS,
-                    TeleportMessages.session(messenger(), configs(), services(), mover, sender, destination.getWorld(), null,
+            teleport.get().teleportWithCountdown(mover, sender, DestinationSource.fixed(destination),
+                    TeleportType.TPPOS,
+                    TeleportMessages.session(messenger(), configs(), services(), mover, sender,
+                            destination.getWorld(), null,
                             "teleport.tppos.cancelled", coords(destination),
                             () -> {
                                 completeCooldown(sender, args);
@@ -126,14 +143,19 @@ public final class TpposCommand extends BaseCommand {
         });
     }
 
-    private void handleOtherSuccess(CommandSender sender, Player mover, Location destination) {
-        messenger().send(sender, configs().lang().get("teleport.tppos.other"), coordsWithPlayer(mover, destination));
-        notifyTarget(sender, mover.getUniqueId(), configs().lang().get("teleport.tppos.by"), coords(destination));
+    private void handleOtherSuccess(CommandSender sender,
+                                    Player mover,
+                                    Location destination) {
+        messenger().send(sender, configs().lang().get("teleport.tppos.other"),
+                coordsWithPlayer(mover, destination));
+        notifyTarget(sender, mover.getUniqueId(), configs().lang().get("teleport.tppos.by"),
+                coords(destination));
     }
 
     // Everyone-online path
 
-    private void teleportAll(CommandSender sender, String[] args) {
+    private void teleportAll(CommandSender sender,
+                             String[] args) {
         if (!checkPermission(sender, ALL_PERMISSION)) {
             return;
         }
@@ -156,23 +178,31 @@ public final class TpposCommand extends BaseCommand {
 
         for (Player target : List.copyOf(Bukkit.getOnlinePlayers())) {
             Scheduler.runEntity(target, () ->
-                    teleport.get().teleportWithCountdown(target, sender, DestinationSource.fixed(destination.clone()), TeleportType.TPPOS,
-                            TeleportMessages.session(messenger(), configs(), services(), target, target, destination.getWorld(), null,
+                    teleport.get().teleportWithCountdown(target, sender,
+                            DestinationSource.fixed(destination.clone()), TeleportType.TPPOS,
+                            TeleportMessages.session(messenger(), configs(), services(), target, target,
+                                    destination.getWorld(), null,
                                     "teleport.tppos.cancelled", cancelledPlaceholders,
                                     () -> handleAllSuccess(sender, target, senderUuid, destination))));
         }
         messenger().send(sender, configs().lang().get("teleport.tppos.all"), coords(destination));
     }
 
-    private void handleAllSuccess(CommandSender sender, Player target, UUID senderUuid, Location destination) {
+    private void handleAllSuccess(CommandSender sender,
+                                  Player target,
+                                  UUID senderUuid,
+                                  Location destination) {
         if (!target.getUniqueId().equals(senderUuid)) {
-            notifyTarget(sender, target.getUniqueId(), configs().lang().get("teleport.tppos.by"), coords(destination));
+            notifyTarget(sender, target.getUniqueId(), configs().lang().get("teleport.tppos.by"),
+                    coords(destination));
         }
     }
 
     // Shared
 
-    private Optional<Location> parseDestination(CommandSender sender, Location current, String[] args) {
+    private Optional<Location> parseDestination(CommandSender sender,
+                                                Location current,
+                                                String[] args) {
         OptionalDouble x = parseCoordinate(args[0], current.getX());
         OptionalDouble y = parseCoordinate(args[1], current.getY());
         OptionalDouble z = parseCoordinate(args[2], current.getZ());
@@ -192,7 +222,8 @@ public final class TpposCommand extends BaseCommand {
         );
     }
 
-    private Map<String, String> coordsWithPlayer(Player mover, Location location) {
+    private Map<String, String> coordsWithPlayer(Player mover,
+                                                 Location location) {
         Map<String, String> map = new LinkedHashMap<>(coords(location));
         services().players().formatDisplayName(map, "player", mover.getUniqueId());
         return map;
@@ -202,13 +233,16 @@ public final class TpposCommand extends BaseCommand {
         return "%.2f".formatted(value);
     }
 
-    private OptionalDouble parseCoordinate(String token, double current) {
+    private OptionalDouble parseCoordinate(String token,
+                                           double current) {
         if (token.equals("~")) {
             return OptionalDouble.of(current);
         }
         if (token.startsWith("~")) {
             OptionalDouble offset = parseDouble(token.substring(1));
-            return offset.isPresent() ? OptionalDouble.of(current + offset.getAsDouble()) : OptionalDouble.empty();
+            return offset.isPresent()
+                    ? OptionalDouble.of(current + offset.getAsDouble())
+                    : OptionalDouble.empty();
         }
         return parseDouble(token);
     }

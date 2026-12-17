@@ -26,8 +26,11 @@ public final class HoldingContainerRenderer implements LiveContainer {
     private final ItemStack[] buffer;
     private final Map<Integer, ItemStack> background = new LinkedHashMap<>(); // decorative fallback, keyed by slot
 
-    public HoldingContainerRenderer(Player viewer, Function<Player, GuiSession> activeSession,
-                                    HoldingService holding, HoldingKind kind, List<Integer> slots) {
+    public HoldingContainerRenderer(Player viewer,
+                                    Function<Player, GuiSession> activeSession,
+                                    HoldingService holding,
+                                    HoldingKind kind,
+                                    List<Integer> slots) {
         this.viewer = viewer;
         this.activeSession = activeSession;
         this.holding = holding;
@@ -39,6 +42,7 @@ public final class HoldingContainerRenderer implements LiveContainer {
     public void initialize(GuiSession session) {
         session.attribute(ATTR_KIND, kind);
         captureBackground(session);
+
         for (int i = 0; i < slots.size(); i++) {
             paint(session, slots.get(i), buffer[i]);
         }
@@ -50,7 +54,9 @@ public final class HoldingContainerRenderer implements LiveContainer {
         }
     }
 
-    private void paint(GuiSession session, int slot, @Nullable ItemStack item) {
+    private void paint(GuiSession session,
+                       int slot,
+                       @Nullable ItemStack item) {
         ItemStack clone = clone(item);
         session.inventory().setItem(slot, clone != null ? clone : clone(background.get(slot)));
         session.claim(slot);
@@ -71,7 +77,8 @@ public final class HoldingContainerRenderer implements LiveContainer {
     }
 
     @Override
-    public boolean accepts(int slot, @Nullable ItemStack incoming) {
+    public boolean accepts(int slot,
+                           @Nullable ItemStack incoming) {
         return isBound(slot);
     }
 
@@ -82,7 +89,8 @@ public final class HoldingContainerRenderer implements LiveContainer {
     }
 
     @Override
-    public @Nullable ItemStack receive(GuiSession session, ItemStack incoming) {
+    public @Nullable ItemStack receive(GuiSession session,
+                                       ItemStack incoming) {
         ItemStack remaining = incoming.clone();
 
         // pass 1: top up compatible stacks already placed
@@ -91,10 +99,12 @@ public final class HoldingContainerRenderer implements LiveContainer {
             if (isEmpty(current) || !current.isSimilar(remaining)) {
                 continue;
             }
+
             int room = current.getMaxStackSize() - current.getAmount();
             if (room <= 0) {
                 continue;
             }
+
             int move = Math.min(room, remaining.getAmount());
             current.setAmount(current.getAmount() + move);
             remaining.setAmount(remaining.getAmount() - move);
@@ -106,6 +116,7 @@ public final class HoldingContainerRenderer implements LiveContainer {
             if (!isEmpty(buffer[i])) {
                 continue;
             }
+
             int move = Math.min(remaining.getMaxStackSize(), remaining.getAmount());
             ItemStack placed = remaining.clone();
             placed.setAmount(move);
@@ -119,11 +130,14 @@ public final class HoldingContainerRenderer implements LiveContainer {
     }
 
     @Override
-    public void placeDirect(GuiSession session, int slot, ItemStack incoming) {
+    public void placeDirect(GuiSession session,
+                            int slot,
+                            ItemStack incoming) {
         int index = indexOf(slot);
         if (index < 0) {
             return;
         }
+
         buffer[index] = incoming.clone();
         paint(session, slot, buffer[index]);
         persist();
@@ -141,15 +155,18 @@ public final class HoldingContainerRenderer implements LiveContainer {
                 changed = true;
             }
         }
+
         if (changed) {
             persist();
         }
     }
 
-    private @Nullable ItemStack normalizeForCompare(int slot, @Nullable ItemStack current) {
+    private @Nullable ItemStack normalizeForCompare(int slot,
+                                                    @Nullable ItemStack current) {
         if (isEmpty(current)) {
             return null;
         }
+
         return itemsMatch(current, background.get(slot)) ? null : current;
     }
 
@@ -174,12 +191,14 @@ public final class HoldingContainerRenderer implements LiveContainer {
         return item == null || item.getType().isAir();
     }
 
-    private static boolean itemsMatch(@Nullable ItemStack a, @Nullable ItemStack b) {
+    private static boolean itemsMatch(@Nullable ItemStack a,
+                                      @Nullable ItemStack b) {
         boolean aEmpty = isEmpty(a);
         boolean bEmpty = isEmpty(b);
         if (aEmpty || bEmpty) {
             return aEmpty == bEmpty;
         }
+
         return a.isSimilar(b) && a.getAmount() == b.getAmount();
     }
 

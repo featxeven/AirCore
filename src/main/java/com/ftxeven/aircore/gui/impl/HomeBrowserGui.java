@@ -21,12 +21,16 @@ public final class HomeBrowserGui extends BaseHomeGui {
 
     public static final String ROLE = "homes-browser";
 
-    public HomeBrowserGui(ConfigManager configs, ServiceManager services, Supplier<HomesModule> homes, PluginGuiManager guis) {
+    public HomeBrowserGui(ConfigManager configs,
+                          ServiceManager services,
+                          Supplier<HomesModule> homes,
+                          PluginGuiManager guis) {
         super(configs, services, homes, guis);
     }
 
     @Override
-    public void prepare(Player viewer, GuiSession session) {
+    public void prepare(Player viewer,
+                        GuiSession session) {
         GuiPlaceholders.write(session, services.players());
         installFlags(viewer, session, null);
 
@@ -44,14 +48,16 @@ public final class HomeBrowserGui extends BaseHomeGui {
         int totalOwned = homes.get().count(owner);
         writePageResult(session, clamped.result(), totalOwned);
 
-        HomeQuery facetsQuery = homeQueryBuilder(session, owner, pageSize, clamped.page()).build()
-                .withoutWorld().withoutIcons();
+        HomeQuery facetsQuery = homeQueryBuilder(session, owner, pageSize, clamped.page())
+                .build().withoutWorld().withoutIcons();
+
         writeFilterCyclers(session, layout.filters(), () -> homes.get().facets(facetsQuery));
         writeSortCycler(session, layout.sorts());
     }
 
     @Override
-    public void render(Player viewer, GuiSession session) {
+    public void render(Player viewer,
+                       GuiSession session) {
         LayoutConfig layout = layout(session);
         UUID owner = owner(viewer, session);
         int pageSize = layout.homeSlots().size();
@@ -59,9 +65,14 @@ public final class HomeBrowserGui extends BaseHomeGui {
             return;
         }
 
-        PageResult<Home> pageResult = homes.get().query(homeQueryBuilder(session, owner, pageSize, session.page()).build());
+        PageResult<Home> pageResult = homes.get().query(
+                homeQueryBuilder(session, owner, pageSize, session.page()).build());
+
         Iterator<Integer> slots = layout.homeSlots().iterator();
-        slots = drawEntries(viewer, session, homeEntries(viewer, session, owner, pageResult.items()), slots);
+        slots = drawEntries(viewer, session,
+                homeEntries(viewer, session, owner, pageResult.items()),
+                slots);
+
         drawAvailableSlots(viewer, session, owner, homes.get().count(owner), slots);
     }
 }

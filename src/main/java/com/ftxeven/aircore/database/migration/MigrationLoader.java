@@ -47,43 +47,60 @@ public final class MigrationLoader {
                 : loadFromJar(source, prefix);
 
         migrations.sort(Comparator.comparingInt(Migration::version));
+
         return migrations;
     }
 
-    private List<Migration> loadFromJar(File jarFile, String prefix) throws IOException {
+    private List<Migration> loadFromJar(File jarFile,
+                                        String prefix) throws IOException {
         List<Migration> migrations = new ArrayList<>();
+
         try (JarFile jar = new JarFile(jarFile)) {
             Enumeration<JarEntry> entries = jar.entries();
+
             while (entries.hasMoreElements()) {
                 JarEntry entry = entries.nextElement();
+
                 if (entry.isDirectory() || !entry.getName().startsWith(prefix)) {
                     continue;
                 }
-                parse(entry.getName().substring(prefix.length()), () -> jar.getInputStream(entry))
-                        .ifPresent(migrations::add);
+
+                parse(
+                        entry.getName().substring(prefix.length()),
+                        () -> jar.getInputStream(entry)
+                ).ifPresent(migrations::add);
             }
         }
+
         return migrations;
     }
 
-    private List<Migration> loadFromDirectory(File classesDir, String prefix) throws IOException {
+    private List<Migration> loadFromDirectory(File classesDir,
+                                              String prefix) throws IOException {
         Path directory = classesDir.toPath().resolve(prefix);
+
         if (!Files.isDirectory(directory)) {
             return new ArrayList<>();
         }
 
         List<Migration> migrations = new ArrayList<>();
+
         try (Stream<Path> files = Files.list(directory)) {
             for (Path file : files.toList()) {
-                parse(file.getFileName().toString(), () -> Files.newInputStream(file))
-                        .ifPresent(migrations::add);
+                parse(
+                        file.getFileName().toString(),
+                        () -> Files.newInputStream(file)
+                ).ifPresent(migrations::add);
             }
         }
+
         return migrations;
     }
 
-    private Optional<Migration> parse(String fileName, InputStreamSupplier opener) throws IOException {
+    private Optional<Migration> parse(String fileName,
+                                      InputStreamSupplier opener) throws IOException {
         Matcher matcher = FILE_PATTERN.matcher(fileName);
+
         if (!matcher.matches()) {
             plugin.getLogger().warning("Skipping migration file with invalid name: " + fileName);
             return Optional.empty();
@@ -91,14 +108,22 @@ public final class MigrationLoader {
 
         int version = Integer.parseInt(matcher.group(1));
         String description = matcher.group(2).replace('_', ' ');
+
         try (InputStream in = opener.open()) {
             String content = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-            return Optional.of(new Migration(version, description, fileName, content));
+
+            return Optional.of(new Migration(
+                    version,
+                    description,
+                    fileName,
+                    content
+            ));
         }
     }
 
     private File codeSourceFile() {
         URL location = plugin.getClass().getProtectionDomain().getCodeSource().getLocation();
+
         try {
             return new File(location.toURI());
         } catch (URISyntaxException e) {
@@ -108,6 +133,7 @@ public final class MigrationLoader {
 
     @FunctionalInterface
     private interface InputStreamSupplier {
+
         InputStream open() throws IOException;
     }
 }

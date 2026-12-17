@@ -29,7 +29,8 @@ public final class MongoVariableRepository implements VariableRepository {
 
     private final MongoCollection<Document> variables;
 
-    public MongoVariableRepository(MongoDatabase database, String tablePrefix) {
+    public MongoVariableRepository(MongoDatabase database,
+                                   String tablePrefix) {
         this.variables = database.getCollection(tablePrefix + "variables");
     }
 
@@ -45,20 +46,29 @@ public final class MongoVariableRepository implements VariableRepository {
 
     private Map<String, String> load(String owner) {
         Map<String, String> values = new HashMap<>();
+
         for (Document doc : variables.find(eq("owner", owner)).projection(include("key", "value"))) {
             values.put(doc.getString("key"), doc.getString("value"));
         }
+
         return values;
     }
 
     @Override
     public List<Change> export(String owner) {
         List<Change> rows = new ArrayList<>();
+
         for (Document doc : variables.find(eq("owner", owner)).projection(include("key", "value", "numeric"))) {
             Number numeric = doc.get("numeric", Number.class);
-            rows.add(new Change(owner, doc.getString("key"), doc.getString("value"),
-                    numeric != null ? numeric.doubleValue() : null));
+
+            rows.add(new Change(
+                    owner,
+                    doc.getString("key"),
+                    doc.getString("value"),
+                    numeric != null ? numeric.doubleValue() : null
+            ));
         }
+
         return rows;
     }
 
@@ -67,17 +77,32 @@ public final class MongoVariableRepository implements VariableRepository {
         if (changes.isEmpty()) {
             return;
         }
+
         UpdateOptions upsert = new UpdateOptions().upsert(true);
         List<WriteModel<Document>> models = new ArrayList<>(changes.size());
+
         for (Change change : changes) {
             Bson filter = and(eq("owner", change.owner()), eq("key", change.key()));
+
             if (change.value() == null) {
                 models.add(new DeleteOneModel<>(filter));
                 continue;
             }
-            Bson numeric = change.numeric() == null ? Updates.unset("numeric") : Updates.set("numeric", change.numeric());
-            models.add(new UpdateOneModel<>(filter, Updates.combine(Updates.set("value", change.value()), numeric), upsert));
+
+            Bson numeric = change.numeric() == null
+                    ? Updates.unset("numeric")
+                    : Updates.set("numeric", change.numeric());
+
+            models.add(new UpdateOneModel<>(
+                    filter,
+                    Updates.combine(
+                            Updates.set("value", change.value()),
+                            numeric
+                    ),
+                    upsert
+            ));
         }
+
         variables.bulkWrite(models, new BulkWriteOptions().ordered(false));
     }
 
@@ -88,13 +113,18 @@ public final class MongoVariableRepository implements VariableRepository {
 
     @Override
     public int purgeOrphaned(Collection<String> knownKeys) {
-        return (int) variables.deleteMany(knownKeys.isEmpty() ? new Document() : nin("key", knownKeys)).getDeletedCount();
+        return (int) variables.deleteMany(
+                knownKeys.isEmpty() ? new Document() : nin("key", knownKeys)
+        ).getDeletedCount();
     }
 
     @Override
     public int backfillNumeric(String key) {
         Document convert = new Document("$convert", new Document("input", "$value")
-                .append("to", "double").append("onError", null).append("onNull", null));
+                .append("to", "double")
+                .append("onError", null)
+                .append("onNull", null));
+
         return (int) variables.updateMany(
                 and(eq("key", key), exists("numeric", false)),
                 List.of(new Document("$set", new Document("numeric", convert)))
@@ -102,24 +132,40 @@ public final class MongoVariableRepository implements VariableRepository {
     }
 
     @Override
-    public List<Variable> top(String key, boolean descending, int limit, double minValue) {
-        Bson sort = descending ? Sorts.descending("numeric", "owner") : Sorts.ascending("numeric", "owner");
+    public List<Variable> top(String key,
+                              boolean descending,
+                              int limit,
+                              double minValue) {
+        Bson sort = descending
+                ? Sorts.descending("numeric", "owner")
+                : Sorts.ascending("numeric", "owner");
+
         FindIterable<Document> find = variables
                 .find(and(eq("key", key), gte("numeric", minValue), ne("owner", GLOBAL_OWNER)))
                 .projection(include("owner", "value", "numeric"))
                 .sort(sort);
+
         if (limit > 0) {
             find = find.limit(limit);
         }
+
         List<Variable> ranked = new ArrayList<>();
+
         for (Document doc : find) {
             try {
                 UUID owner = UUID.fromString(doc.getString("owner"));
-                ranked.add(new Variable(owner, key, doc.getString("value"), doc.getDouble("numeric")));
+
+                ranked.add(new Variable(
+                        owner,
+                        key,
+                        doc.getString("value"),
+                        doc.getDouble("numeric")
+                ));
             } catch (IllegalArgumentException ignored) {
                 // malformed owner id, not a player row
             }
         }
+
         return ranked;
     }
 }

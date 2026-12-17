@@ -14,27 +14,39 @@ public final class BossbarTracker {
 
     private final Map<UUID, Map<String, Entry>> active = new ConcurrentHashMap<>();
 
-    public void show(Player player, String key, BossBar bar, @Nullable ScheduledTask task) {
+    public void show(Player player,
+                     String key,
+                     BossBar bar,
+                     @Nullable ScheduledTask task) {
         Map<String, Entry> bars = active.computeIfAbsent(player.getUniqueId(), u -> new ConcurrentHashMap<>());
         Entry previous = bars.put(key, new Entry(bar, task));
+
         if (previous != null) {
             previous.cancel();
             player.hideBossBar(previous.bar());
         }
+
         player.showBossBar(bar);
     }
 
-    public void hide(UUID uuid, String key) {
+    public void hide(UUID uuid,
+                     String key) {
         Map<String, Entry> bars = active.get(uuid);
+
         if (bars == null) {
             return;
         }
+
         Entry entry = bars.remove(key);
+
         if (entry == null) {
             return;
         }
+
         entry.cancel();
+
         Player player = Bukkit.getPlayer(uuid);
+
         if (player != null) {
             player.hideBossBar(entry.bar());
         }
@@ -42,24 +54,33 @@ public final class BossbarTracker {
 
     public void hideAll(UUID uuid) {
         Map<String, Entry> bars = active.remove(uuid);
+
         if (bars == null) {
             return;
         }
+
         Player player = Bukkit.getPlayer(uuid);
+
         bars.values().forEach(entry -> {
             entry.cancel();
+
             if (player != null) {
                 player.hideBossBar(entry.bar());
             }
         });
     }
 
-    public boolean isActive(UUID uuid, String key, BossBar bar) {
+    public boolean isActive(UUID uuid,
+                            String key,
+                            BossBar bar) {
         Map<String, Entry> bars = active.get(uuid);
         return bars != null && bars.get(key) != null && bars.get(key).bar() == bar;
     }
 
-    private record Entry(BossBar bar, @Nullable ScheduledTask task) {
+    private record Entry(BossBar bar,
+                         @Nullable ScheduledTask task
+    ) {
+
         void cancel() {
             if (task != null) {
                 task.cancel();

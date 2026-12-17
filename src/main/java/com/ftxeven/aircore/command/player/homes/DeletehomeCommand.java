@@ -23,26 +23,39 @@ public final class DeletehomeCommand extends BaseCommand {
     private final Supplier<HomesModule> homes;
     private final ConfirmationFlow confirmations;
 
-    public DeletehomeCommand(Context ctx, Supplier<HomesModule> homes, PluginGuiManager guis) {
+    public DeletehomeCommand(Context ctx,
+                             Supplier<HomesModule> homes,
+                             PluginGuiManager guis) {
         super(ctx, KEY);
         this.homes = homes;
         this.confirmations = new ConfirmationFlow(guis);
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public boolean playerOnly() { return true; }
+    public boolean playerOnly() {
+        return true;
+    }
 
     @Override
-    public int minArgs() { return 1; }
+    public int minArgs() {
+        return 1;
+    }
 
     @Override
-    public int maxArgs() { return 1; }
+    public int maxArgs() {
+        return 1;
+    }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Player player = (Player) sender;
         String name = args[0];
 
@@ -60,7 +73,9 @@ public final class DeletehomeCommand extends BaseCommand {
                 () -> applyDelete(player, home, args));
     }
 
-    private void applyDelete(Player player, Home home, String[] args) {
+    private void applyDelete(Player player,
+                             Home home,
+                             String[] args) {
         homes.get().delete(player.getUniqueId(), home.name());
         completeCooldown(player, args);
         messenger().send(player, configs().lang().get("homes.deleted.self"), Map.of("name", home.name()));

@@ -24,47 +24,76 @@ public final class TimeFormatter {
 
     // Date / time
 
-    public static String date(Instant instant, MainConfig.Formatting formatting) {
+    public static String date(Instant instant,
+                              MainConfig.Formatting formatting) {
         return formatting.date().format(instant);
     }
 
-    public static String time(Instant instant, MainConfig.Formatting formatting) {
+    public static String time(Instant instant,
+                              MainConfig.Formatting formatting) {
         return formatting.time().format(instant);
     }
 
     // Duration
 
-    public static String duration(Duration span, MainConfig.Formatting formatting, LangConfig lang) {
-        return render(span.isNegative() ? Duration.ZERO : span, formatting.duration(), lang, false);
+    public static String duration(Duration span,
+                                  MainConfig.Formatting formatting,
+                                  LangConfig lang) {
+        return render(
+                span.isNegative() ? Duration.ZERO : span,
+                formatting.duration(),
+                lang,
+                false);
     }
 
-    public static String duration(Instant until, MainConfig.Formatting formatting, LangConfig lang) {
+    public static String duration(Instant until,
+                                  MainConfig.Formatting formatting,
+                                  LangConfig lang) {
         return duration(Duration.between(Instant.now(), until), formatting, lang);
     }
 
-    public static String duration(double seconds, MainConfig.Formatting formatting, LangConfig lang) {
+    public static String duration(double seconds,
+                                  MainConfig.Formatting formatting,
+                                  LangConfig lang) {
         return duration(Duration.ofNanos(Math.round(seconds * 1_000_000_000L)), formatting, lang);
     }
 
     // a tick delta rendered as a duration, down to tick-level precision
-    public static String ticks(long ticks, MainConfig.Formatting formatting, LangConfig lang) {
+    public static String ticks(long ticks,
+                               MainConfig.Formatting formatting,
+                               LangConfig lang) {
         Duration span = Duration.ofMillis(ticks * 50L);
-        return render(span.isNegative() ? Duration.ZERO : span, formatting.duration(), lang, true);
+
+        return render(
+                span.isNegative() ? Duration.ZERO : span,
+                formatting.duration(),
+                lang,
+                true);
     }
 
     // a raw tick count with a pluralized unit
-    public static String tickCount(long ticks, LangConfig lang) {
+    public static String tickCount(long ticks,
+                                   LangConfig lang) {
         return ticks + label(lang, "tick", ticks);
     }
 
-    public static String clock(long ticksOfDay, MainConfig.Formatting formatting) {
+    public static String clock(long ticksOfDay,
+                               MainConfig.Formatting formatting) {
         long normalized = Math.floorMod(ticksOfDay, DAY_TICKS);
-        long totalSeconds = Math.floorMod(DAY_OFFSET_SECONDS + Math.round(normalized * SECONDS_PER_TICK), SECONDS_PER_DAY);
-        ZonedDateTime zoned = LocalDate.EPOCH.atTime(LocalTime.ofSecondOfDay(totalSeconds)).atZone(formatting.timezone());
+        long totalSeconds = Math.floorMod(
+                DAY_OFFSET_SECONDS + Math.round(normalized * SECONDS_PER_TICK),
+                SECONDS_PER_DAY);
+
+        ZonedDateTime zoned = LocalDate.EPOCH
+                .atTime(LocalTime.ofSecondOfDay(totalSeconds))
+                .atZone(formatting.timezone());
+
         return formatting.time().format(zoned);
     }
 
-    public static String expiresIn(int expireAfterSeconds, MainConfig.Formatting formatting, LangConfig lang) {
+    public static String expiresIn(int expireAfterSeconds,
+                                   MainConfig.Formatting formatting,
+                                   LangConfig lang) {
         return expireAfterSeconds > 0
                 ? duration(expireAfterSeconds, formatting, lang)
                 : lang.get("placeholders.never").getFirst();
@@ -72,14 +101,30 @@ public final class TimeFormatter {
 
     private static Duration roundUpToSeconds(Duration span) {
         int nanos = span.getNano();
-        return nanos == 0 ? span : span.plusNanos(1_000_000_000L - nanos);
+
+        return nanos == 0
+                ? span
+                : span.plusNanos(1_000_000_000L - nanos);
     }
 
-    private static String render(Duration span, MainConfig.DurationStyle style, LangConfig lang, boolean includeTicks) {
+    private static String render(Duration span,
+                                 MainConfig.DurationStyle style,
+                                 LangConfig lang,
+                                 boolean includeTicks) {
         Duration whole = includeTicks ? span : roundUpToSeconds(span);
+
         long[] values = includeTicks
-                ? new long[]{whole.toDaysPart(), whole.toHoursPart(), whole.toMinutesPart(), whole.toSecondsPart(), whole.toNanosPart() / NANOS_PER_TICK}
-                : new long[]{whole.toDaysPart(), whole.toHoursPart(), whole.toMinutesPart(), whole.toSecondsPart()};
+                ? new long[]{
+                whole.toDaysPart(),
+                whole.toHoursPart(),
+                whole.toMinutesPart(),
+                whole.toSecondsPart(),
+                whole.toNanosPart() / NANOS_PER_TICK}
+                : new long[]{
+                whole.toDaysPart(),
+                whole.toHoursPart(),
+                whole.toMinutesPart(),
+                whole.toSecondsPart()};
 
         int limit = switch (style.mode()) {
             case DETAILED -> values.length;
@@ -89,10 +134,12 @@ public final class TimeFormatter {
 
         StringBuilder joined = new StringBuilder();
         int shown = 0;
+
         for (int i = 0; i < values.length && shown < limit; i++) {
             if (values[i] <= 0) {
                 continue;
             }
+
             if (!joined.isEmpty()) {
                 joined.append(' ');
             }
@@ -100,11 +147,16 @@ public final class TimeFormatter {
             shown++;
         }
 
-        return shown > 0 ? joined.toString() : "0" + label(lang, UNITS[values.length - 1], 0);
+        return shown > 0
+                ? joined.toString()
+                : "0" + label(lang, UNITS[values.length - 1], 0);
     }
 
-    private static String label(LangConfig lang, String unit, long value) {
+    private static String label(LangConfig lang,
+                                String unit,
+                                long value) {
         String key = "placeholders.time." + unit + (value == 1 ? "" : "s");
+
         return lang.get(key).getFirst();
     }
 }

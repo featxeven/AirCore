@@ -21,13 +21,16 @@ public final class BalanceCommand extends BaseCommand {
 
     private final Supplier<EconomyModule> economyModule;
 
-    public BalanceCommand(Context ctx, Supplier<EconomyModule> economyModule) {
+    public BalanceCommand(Context ctx,
+                          Supplier<EconomyModule> economyModule) {
         super(ctx, KEY);
         this.economyModule = economyModule;
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
     public int minArgs(CommandSender sender) {
@@ -45,7 +48,10 @@ public final class BalanceCommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         String typed = args.length > 0 ? args[0] : null;
         resolveScope(sender, typed, ACCESS, scope -> {
             if (scope instanceof Scope.Single single) {
@@ -55,12 +61,15 @@ public final class BalanceCommand extends BaseCommand {
         });
     }
 
-    private void sendBalance(CommandSender sender, Scope.Single target) {
+    private void sendBalance(CommandSender sender,
+                             Scope.Single target) {
         Map<String, String> placeholders = new LinkedHashMap<>();
         if (!target.self()) {
             services().players().formatDisplayName(placeholders, "target", target.uuid());
         }
         economyModule.get().formatter().formatInto(placeholders, "balance", target.profile().balance());
-        messenger().send(sender, configs().lang().get(target.self() ? "economy.balance.self" : "economy.balance.other"), placeholders);
+        messenger().send(sender,
+                configs().lang().get(target.self() ? "economy.balance.self" : "economy.balance.other"),
+                placeholders);
     }
 }

@@ -9,34 +9,53 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-public record LayoutConfig(
-        @Nullable Cycler filters,
-        @Nullable Cycler sorts,
-        @Nullable Set<Integer> itemSlots,
-        @Nullable Set<Integer> storageSlots,
-        @Nullable Set<Integer> hotbarSlots,
-        @Nullable Set<Integer> armorSlots,
-        @Nullable Set<Integer> offhandSlots,
-        @Nullable Set<Integer> enderchestSlots,
-        @Nullable Set<Integer> shulkerSlots,
-        @Nullable Set<Integer> previewSlots,
-        @Nullable Set<Integer> homeSlots,
-        @Nullable Set<Integer> iconSlots,
-        @Nullable Set<Integer> entrySlots,
-        @Nullable Set<Integer> disposalSlots,
-        @Nullable Set<Integer> sellSlots,
-        @Nullable Set<Integer> worthSlots,
-        @Nullable ItemConfig.Template home,
-        @Nullable ItemConfig.Template icon,
-        @Nullable ItemConfig.Template entry,
-        @Nullable ItemConfig.Template worth,
-        @Nullable String leaderboard,
-        @Nullable AvailableSlots availableSlots
+public record LayoutConfig(@Nullable Cycler filters,
+                           @Nullable Cycler sorts,
+                           @Nullable Set<Integer> itemSlots,
+                           @Nullable Set<Integer> storageSlots,
+                           @Nullable Set<Integer> hotbarSlots,
+                           @Nullable Set<Integer> armorSlots,
+                           @Nullable Set<Integer> offhandSlots,
+                           @Nullable Set<Integer> enderchestSlots,
+                           @Nullable Set<Integer> shulkerSlots,
+                           @Nullable Set<Integer> previewSlots,
+                           @Nullable Set<Integer> homeSlots,
+                           @Nullable Set<Integer> iconSlots,
+                           @Nullable Set<Integer> entrySlots,
+                           @Nullable Set<Integer> disposalSlots,
+                           @Nullable Set<Integer> sellSlots,
+                           @Nullable Set<Integer> worthSlots,
+                           @Nullable ItemConfig.Template home,
+                           @Nullable ItemConfig.Template icon,
+                           @Nullable ItemConfig.Template entry,
+                           @Nullable ItemConfig.Template worth,
+                           @Nullable String leaderboard,
+                           @Nullable AvailableSlots availableSlots
 ) {
+
     public static final LayoutConfig EMPTY = new LayoutConfig(
-            null, null, null, null, null, null, null, null, null, null,
-            null, null, null, null, null, null, null, null, null, null,
-            null, null);
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null);
 
     public static final Set<String> TEMPLATE_KEYS = Set.of("home", "icon", "entry", "worth");
 
@@ -61,27 +80,76 @@ public record LayoutConfig(
         return Collections.unmodifiableSet(new LinkedHashSet<>(slots));
     }
 
-    public Cycler filters() { return filters != null ? filters : Cycler.EMPTY; }
-    public Cycler sorts() { return sorts != null ? sorts : Cycler.EMPTY; }
+    public Cycler filters() {
+        return filters != null ? filters : Cycler.EMPTY;
+    }
 
-    public Set<Integer> itemSlots() { return itemSlots != null ? itemSlots : Set.of(); }
-    public Set<Integer> storageSlots() { return storageSlots != null ? storageSlots : Set.of(); }
-    public Set<Integer> hotbarSlots() { return hotbarSlots != null ? hotbarSlots : Set.of(); }
-    public Set<Integer> armorSlots() { return armorSlots != null ? armorSlots : Set.of(); }
-    public Set<Integer> offhandSlots() { return offhandSlots != null ? offhandSlots : Set.of(); }
-    public Set<Integer> enderchestSlots() { return enderchestSlots != null ? enderchestSlots : Set.of(); }
-    public Set<Integer> shulkerSlots() { return shulkerSlots != null ? shulkerSlots : Set.of(); }
-    public Set<Integer> previewSlots() { return previewSlots != null ? previewSlots : Set.of(); }
-    public Set<Integer> homeSlots() { return homeSlots != null ? homeSlots : Set.of(); }
-    public Set<Integer> iconSlots() { return iconSlots != null ? iconSlots : Set.of(); }
-    public Set<Integer> entrySlots() { return entrySlots != null ? entrySlots : Set.of(); }
-    public Set<Integer> disposalSlots() { return disposalSlots != null ? disposalSlots : Set.of(); }
-    public Set<Integer> sellSlots() { return sellSlots != null ? sellSlots : Set.of(); }
-    public Set<Integer> worthSlots() { return worthSlots != null ? worthSlots : Set.of(); }
+    public Cycler sorts() {
+        return sorts != null ? sorts : Cycler.EMPTY;
+    }
 
-    public AvailableSlots availableSlots() { return availableSlots != null ? availableSlots : AvailableSlots.DISABLED; }
+    public Set<Integer> itemSlots() {
+        return itemSlots != null ? itemSlots : Set.of();
+    }
 
-    public record Cycler(List<String> excluded, Map<String, Format> format) {
+    public Set<Integer> storageSlots() {
+        return storageSlots != null ? storageSlots : Set.of();
+    }
+
+    public Set<Integer> hotbarSlots() {
+        return hotbarSlots != null ? hotbarSlots : Set.of();
+    }
+
+    public Set<Integer> armorSlots() {
+        return armorSlots != null ? armorSlots : Set.of();
+    }
+
+    public Set<Integer> offhandSlots() {
+        return offhandSlots != null ? offhandSlots : Set.of();
+    }
+
+    public Set<Integer> enderchestSlots() {
+        return enderchestSlots != null ? enderchestSlots : Set.of();
+    }
+
+    public Set<Integer> shulkerSlots() {
+        return shulkerSlots != null ? shulkerSlots : Set.of();
+    }
+
+    public Set<Integer> previewSlots() {
+        return previewSlots != null ? previewSlots : Set.of();
+    }
+
+    public Set<Integer> homeSlots() {
+        return homeSlots != null ? homeSlots : Set.of();
+    }
+
+    public Set<Integer> iconSlots() {
+        return iconSlots != null ? iconSlots : Set.of();
+    }
+
+    public Set<Integer> entrySlots() {
+        return entrySlots != null ? entrySlots : Set.of();
+    }
+
+    public Set<Integer> disposalSlots() {
+        return disposalSlots != null ? disposalSlots : Set.of();
+    }
+
+    public Set<Integer> sellSlots() {
+        return sellSlots != null ? sellSlots : Set.of();
+    }
+
+    public Set<Integer> worthSlots() {
+        return worthSlots != null ? worthSlots : Set.of();
+    }
+
+    public AvailableSlots availableSlots() {
+        return availableSlots != null ? availableSlots : AvailableSlots.DISABLED;
+    }
+
+    public record Cycler(List<String> excluded,
+                         Map<String, Format> format) {
 
         public static final Cycler EMPTY = new Cycler(List.of(), Map.of());
 
@@ -98,7 +166,9 @@ public record LayoutConfig(
             return format.getOrDefault(key, fallback);
         }
 
-        public record Format(String selected, String unselected) {
+        public record Format(String selected,
+                             String unselected) {
+
             public static final Format FILTER_DEFAULT = new Format(
                     "<aqua>> <white>%name% <gray>(%count%)",
                     "<dark_gray>  %name% <gray>(%count%)");
@@ -109,7 +179,11 @@ public record LayoutConfig(
         }
     }
 
-    public record AvailableSlots(boolean enabled, ItemConfig.Template template) {
-        public static final AvailableSlots DISABLED = new AvailableSlots(false, new ItemConfig.Template(ItemConfig.Fields.EMPTY, List.of()));
+    public record AvailableSlots(boolean enabled,
+                                 ItemConfig.Template template) {
+
+        public static final AvailableSlots DISABLED = new AvailableSlots(
+                false,
+                new ItemConfig.Template(ItemConfig.Fields.EMPTY, List.of()));
     }
 }

@@ -27,7 +27,9 @@ public final class GamemodeCommand extends BaseCommand {
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
     public int minArgs(CommandSender sender) {
@@ -45,7 +47,10 @@ public final class GamemodeCommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Optional<String> action = resolveAction(args[0]);
         if (action.isEmpty()) {
             sendUsageError(sender, label, subLabel);
@@ -54,17 +59,24 @@ public final class GamemodeCommand extends BaseCommand {
         GameMode gameMode = GameMode.valueOf(action.get().toUpperCase(Locale.ROOT));
         String typed = args.length > 1 ? args[1] : null;
 
-        Scopes.BulkSummary summary = new Scopes.BulkSummary("utilities.gamemode.online", "utilities.gamemode.all",
-                gamemodePlaceholders(gameMode));
+        Scopes.BulkSummary summary = new Scopes.BulkSummary(
+                "utilities.gamemode.online",
+                "utilities.gamemode.all",
+                gamemodePlaceholders(gameMode)
+        );
 
-        resolveScope(sender, typed, ACCESS, scope -> runScope(sender, scope, () -> completeCooldown(sender, args),
+        resolveScope(sender, typed, ACCESS, scope -> runScope(sender, scope,
+                () -> completeCooldown(sender, args),
                 single -> applyOne(sender, single, gameMode, args),
                 player -> applyLive(sender, player, gameMode),
                 uuid -> services().players().updateGameMode(uuid, gameMode),
                 summary));
     }
 
-    private void applyOne(CommandSender sender, Scope.Single target, GameMode gameMode, String[] args) {
+    private void applyOne(CommandSender sender,
+                          Scope.Single target,
+                          GameMode gameMode,
+                          String[] args) {
         runOnOwner(target, online -> {
             GameMode current = online.map(Player::getGameMode).orElseGet(() -> target.profile().gameMode());
             if (current == gameMode) {
@@ -78,18 +90,25 @@ public final class GamemodeCommand extends BaseCommand {
             }
             completeCooldown(sender, args);
             announce(sender, target.uuid(), target.self(), true,
-                    "utilities.gamemode.self", "utilities.gamemode.other", "utilities.gamemode.by", gamemodePlaceholders(gameMode));
+                    "utilities.gamemode.self", "utilities.gamemode.other", "utilities.gamemode.by",
+                    gamemodePlaceholders(gameMode));
         });
     }
 
-    private void applyLive(CommandSender sender, Player player, GameMode gameMode) {
+    private void applyLive(CommandSender sender,
+                           Player player,
+                           GameMode gameMode) {
         if (player.getGameMode() == gameMode || !services().players().changeGameMode(player, gameMode)) {
             return;
         }
-        notifyTarget(sender, player.getUniqueId(), configs().lang().get("utilities.gamemode.by"), gamemodePlaceholders(gameMode));
+        notifyTarget(sender, player.getUniqueId(), configs().lang().get("utilities.gamemode.by"),
+                gamemodePlaceholders(gameMode));
     }
 
-    private void sendAlready(CommandSender sender, UUID targetUuid, boolean self, GameMode gameMode) {
+    private void sendAlready(CommandSender sender,
+                             UUID targetUuid,
+                             boolean self,
+                             GameMode gameMode) {
         Map<String, String> placeholders = new LinkedHashMap<>(gamemodePlaceholders(gameMode));
         if (self) {
             messenger().send(sender, configs().lang().get("utilities.gamemode.errors.same"), placeholders);

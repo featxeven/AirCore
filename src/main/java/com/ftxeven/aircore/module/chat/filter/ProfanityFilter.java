@@ -26,7 +26,10 @@ public final class ProfanityFilter {
     private static final String LANG_KEY = "chat.errors.filters.profanity";
     private static final Pattern PLAIN_WORD = Pattern.compile("^[\\p{L}0-9_]+$");
 
-    private record Loaded(Path path, long lastModified, List<Pattern> words, @Nullable Pattern combined) {}
+    private record Loaded(Path path,
+                          long lastModified,
+                          List<Pattern> words,
+                          @Nullable Pattern combined) {}
 
     private final JavaPlugin plugin;
     private final Logger logger;
@@ -37,59 +40,86 @@ public final class ProfanityFilter {
         this.logger = plugin.getLogger();
     }
 
-    public FilterVerdict apply(ChatConfig.ProfanityFilter config, Player sender, String body) {
+    public FilterVerdict apply(ChatConfig.ProfanityFilter config,
+                               Player sender,
+                               String body) {
         if (!config.enabled() || bypassed(sender)) {
             return FilterVerdict.allow(body);
         }
+
         Loaded loaded = load(config.wordsFile());
+
         if (loaded.words().isEmpty()) {
             return FilterVerdict.allow(body);
         }
+
         if (config.action() == ChatConfig.FilterAction.BLOCK) {
-            return matches(loaded, body) ? FilterVerdict.block(LANG_KEY) : FilterVerdict.allow(body);
+            return matches(loaded, body)
+                    ? FilterVerdict.block(LANG_KEY)
+                    : FilterVerdict.allow(body);
         }
+
         String replaced = loaded.combined() != null
                 ? mask(body, loaded.combined(), config.replacement())
                 : maskEach(body, loaded.words(), config.replacement());
+
         if (replaced.equals(body)) {
             return FilterVerdict.allow(body);
         }
-        return replaced.isBlank() ? FilterVerdict.block(LANG_KEY) : FilterVerdict.allow(replaced);
+
+        return replaced.isBlank()
+                ? FilterVerdict.block(LANG_KEY)
+                : FilterVerdict.allow(replaced);
     }
 
-    private boolean matches(Loaded loaded, String body) {
+    private boolean matches(Loaded loaded,
+                            String body) {
         if (loaded.combined() != null) {
             return loaded.combined().matcher(body).find();
         }
+
         for (Pattern word : loaded.words()) {
             if (word.matcher(body).find()) {
                 return true;
             }
         }
+
         return false;
     }
 
-    private String maskEach(String input, List<Pattern> words, String unit) {
+    private String maskEach(String input,
+                            List<Pattern> words,
+                            String unit) {
         String result = input;
+
         for (Pattern word : words) {
             result = mask(result, word, unit);
         }
+
         return result;
     }
 
-    private String mask(String input, Pattern word, String unit) {
+    private String mask(String input,
+                        Pattern word,
+                        String unit) {
         Matcher matcher = word.matcher(input);
+
         if (!matcher.find()) {
             return input;
         }
+
         StringBuilder result = new StringBuilder(input.length());
         int last = 0;
+
         do {
             result.append(input, last, matcher.start());
+
             int codepoints = matcher.group().codePointCount(0, matcher.group().length());
             result.append(unit.repeat(Math.max(1, codepoints)));
+
             last = matcher.end();
         } while (matcher.find());
+
         return result.append(input, last, input.length()).toString();
     }
 
@@ -98,13 +128,18 @@ public final class ProfanityFilter {
         long lastModified = lastModifiedOrMinusOne(file);
 
         Loaded current = cache.get();
-        if (current != null && current.path().equals(file) && current.lastModified() == lastModified) {
+
+        if (current != null
+                && current.path().equals(file)
+                && current.lastModified() == lastModified) {
             return current;
         }
 
         List<Pattern> words = readWords(file);
         Loaded loaded = new Loaded(file, lastModified, words, combine(words));
+
         cache.set(loaded);
+
         return loaded;
     }
 
@@ -112,11 +147,15 @@ public final class ProfanityFilter {
         if (words.isEmpty()) {
             return null;
         }
-        String joined = words.stream().map(Pattern::pattern).collect(Collectors.joining("|"));
+
+        String joined = words.stream()
+                .map(Pattern::pattern)
+                .collect(Collectors.joining("|"));
+
         try {
             return Pattern.compile(joined, Pattern.CASE_INSENSITIVE);
         } catch (PatternSyntaxException e) {
-            return null; // fall back to per-word scanning
+            return null; // Fall back to per-word scanning
         }
     }
 
@@ -124,10 +163,14 @@ public final class ProfanityFilter {
         return load(relativePath).words();
     }
 
-    public boolean containsExtendedProfanity(Permissible sender, boolean extendProfanityWords, String wordsFile, String text) {
+    public boolean containsExtendedProfanity(Permissible sender,
+                                             boolean extendProfanityWords,
+                                             String wordsFile,
+                                             String text) {
         if (!extendProfanityWords || bypassed(sender)) {
             return false;
         }
+
         return NameValidator.matchesAny(words(wordsFile), text);
     }
 
@@ -135,27 +178,36 @@ public final class ProfanityFilter {
         if (!Files.isRegularFile(file)) {
             return List.of();
         }
+
         List<Pattern> words = new ArrayList<>();
+
         try {
             for (String line : Files.readAllLines(file)) {
                 String word = line.strip();
+
                 if (word.isEmpty() || word.startsWith("#")) {
                     continue;
                 }
+
                 compile(word).ifPresent(words::add);
             }
         } catch (IOException e) {
             logger.warning("Could not read " + file + ": " + e.getMessage());
         }
+
         return words;
     }
 
     private Optional<Pattern> compile(String word) {
         try {
-            String regex = PLAIN_WORD.matcher(word).matches() ? "\\b" + Pattern.quote(word) + "\\b" : word;
+            String regex = PLAIN_WORD.matcher(word).matches()
+                    ? "\\b" + Pattern.quote(word) + "\\b"
+                    : word;
+
             return Optional.of(Pattern.compile(regex, Pattern.CASE_INSENSITIVE));
         } catch (PatternSyntaxException e) {
             logger.warning("Invalid entry '" + word + "' in profanity words file: " + e.getMessage());
+
             return Optional.empty();
         }
     }

@@ -15,7 +15,11 @@ public final class UnblockCommand extends BlockActionCommand {
     }
 
     @Override
-    protected void apply(BlockService blocks, UUID owner, UUID target, Player initiator, Consumer<BlockService.Result> callback) {
+    protected void apply(BlockService blocks,
+                         UUID owner,
+                         UUID target,
+                         Player initiator,
+                         Consumer<BlockService.Result> callback) {
         callback.accept(blocks.unblock(owner, target));
     }
 }

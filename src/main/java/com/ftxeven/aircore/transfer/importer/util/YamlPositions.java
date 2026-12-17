@@ -24,18 +24,24 @@ public final class YamlPositions {
             return Optional.empty();
         }
 
-        return Optional.of(new Position(world,
-                section.getDouble("x"), section.getDouble("y"), section.getDouble("z"),
-                (float) section.getDouble("yaw"), (float) section.getDouble("pitch")));
+        return Optional.of(new Position(
+                world,
+                section.getDouble("x"),
+                section.getDouble("y"),
+                section.getDouble("z"),
+                (float) section.getDouble("yaw"),
+                (float) section.getDouble("pitch")));
     }
 
-    private static @Nullable String firstSet(ConfigurationSection section, String... keys) {
+    private static @Nullable String firstSet(ConfigurationSection section,
+                                             String... keys) {
         for (String key : keys) {
             String value = section.getString(key);
             if (value != null && !value.isBlank()) {
                 return value;
             }
         }
+
         return null;
     }
 
@@ -44,9 +50,13 @@ public final class YamlPositions {
         if (raw == null || raw.isBlank()) {
             return null;
         }
+
         try {
             World world = Bukkit.getWorld(UUID.fromString(raw));
-            return world != null ? world.getName() : raw;
+
+            return world != null
+                    ? world.getName()
+                    : raw;
         } catch (Exception e) {
             return raw;
         }

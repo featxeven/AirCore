@@ -29,19 +29,26 @@ public final class SpawnCommand extends BaseCommand {
 
     private final Supplier<TeleportModule> teleport;
 
-    public SpawnCommand(Context ctx, Supplier<TeleportModule> teleport) {
+    public SpawnCommand(Context ctx,
+                        Supplier<TeleportModule> teleport) {
         super(ctx, KEY);
         this.teleport = teleport;
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public int minArgs(CommandSender sender) { return sender instanceof Player ? 0 : 1; }
+    public int minArgs(CommandSender sender) {
+        return sender instanceof Player ? 0 : 1;
+    }
 
     @Override
-    public int maxArgs(CommandSender sender) { return hasExtraArg(sender) ? 1 : 0; }
+    public int maxArgs(CommandSender sender) {
+        return hasExtraArg(sender) ? 1 : 0;
+    }
 
     @Override
     public String usage(CommandSender sender) {
@@ -53,7 +60,10 @@ public final class SpawnCommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         String typed = args.length > 0 ? args[0] : null;
 
         if (sender instanceof Player player && typed == null) {
@@ -87,7 +97,9 @@ public final class SpawnCommand extends BaseCommand {
 
     // Single-target path (self or others)
 
-    private void teleportOne(CommandSender sender, Player mover, String[] args) {
+    private void teleportOne(CommandSender sender,
+                             Player mover,
+                             String[] args) {
         Optional<TeleportModule.SpawnResolution> spawn = teleport.get().spawnPositionFor(mover);
         if (spawn.isEmpty()) {
             messenger().send(sender, configs().lang().get("teleport.spawn.errors.not-set"));
@@ -98,7 +110,8 @@ public final class SpawnCommand extends BaseCommand {
         Location destination = switch (StoredLocations.resolve(resolution.position())) {
             case StoredLocations.Resolution.Ready(Location location) -> location;
             case StoredLocations.Resolution.WorldMissing(String world) -> {
-                messenger().send(sender, configs().lang().get("errors.general.world-not-found"), Map.of("world", world));
+                messenger().send(sender, configs().lang().get("errors.general.world-not-found"),
+                        Map.of("world", world));
                 yield null;
             }
         };
@@ -108,8 +121,10 @@ public final class SpawnCommand extends BaseCommand {
 
         boolean moverIsSender = isSelf(sender, mover.getUniqueId());
 
-        Scheduler.runEntity(mover, () -> teleport.get().teleportWithCountdown(mover, sender, DestinationSource.fixed(destination), TeleportType.SPAWN,
-                TeleportMessages.session(messenger(), configs(), services(), mover, sender, destination.getWorld(), null,
+        Scheduler.runEntity(mover, () -> teleport.get().teleportWithCountdown(mover, sender,
+                DestinationSource.fixed(destination), TeleportType.SPAWN,
+                TeleportMessages.session(messenger(), configs(), services(), mover, sender,
+                        destination.getWorld(), null,
                         "teleport.spawn.cancelled", Map.of(),
                         () -> {
                             completeCooldown(sender, args);
@@ -117,11 +132,15 @@ public final class SpawnCommand extends BaseCommand {
                         })));
     }
 
-    private void handleSuccess(CommandSender sender, Player mover, boolean moverIsSender, TeleportModule.SpawnResolution resolution) {
+    private void handleSuccess(CommandSender sender,
+                               Player mover,
+                               boolean moverIsSender,
+                               TeleportModule.SpawnResolution resolution) {
         if (moverIsSender) {
             switch (resolution) {
                 case TeleportModule.SpawnResolution.Group(String group, Position ignored) ->
-                        messenger().send(sender, configs().lang().get("teleport.spawn.teleported.group"), Map.of("group", group));
+                        messenger().send(sender, configs().lang().get("teleport.spawn.teleported.group"),
+                                Map.of("group", group));
                 case TeleportModule.SpawnResolution.Default ignored ->
                         messenger().send(sender, configs().lang().get("teleport.spawn.teleported.self"));
             }
@@ -135,7 +154,8 @@ public final class SpawnCommand extends BaseCommand {
 
     // Everyone-online path
 
-    private void teleportAll(CommandSender sender, String[] args) {
+    private void teleportAll(CommandSender sender,
+                             String[] args) {
         completeCooldown(sender, args);
 
         for (Player mover : List.copyOf(Bukkit.getOnlinePlayers())) {
@@ -143,21 +163,26 @@ public final class SpawnCommand extends BaseCommand {
             if (spawn.isEmpty()) {
                 continue;
             }
-            if (!(StoredLocations.resolve(spawn.get().position()) instanceof StoredLocations.Resolution.Ready(Location destination))) {
+            if (!(StoredLocations.resolve(spawn.get().position())
+                    instanceof StoredLocations.Resolution.Ready(Location destination))) {
                 continue;
             }
 
-            Scheduler.runEntity(mover, () -> teleport.get().teleportWithCountdown(mover, sender, DestinationSource.fixed(destination), TeleportType.SPAWN,
-                    TeleportMessages.session(messenger(), configs(), services(), mover, mover, destination.getWorld(), null,
+            Scheduler.runEntity(mover, () -> teleport.get().teleportWithCountdown(mover, sender,
+                    DestinationSource.fixed(destination), TeleportType.SPAWN,
+                    TeleportMessages.session(messenger(), configs(), services(), mover, mover,
+                            destination.getWorld(), null,
                             "teleport.spawn.cancelled", Map.of(),
                             () -> handleAllSuccess(sender, mover))));
         }
         messenger().send(sender, configs().lang().get("teleport.spawn.teleported.all"));
     }
 
-    private void handleAllSuccess(CommandSender sender, Player mover) {
+    private void handleAllSuccess(CommandSender sender,
+                                  Player mover) {
         if (!isSelf(sender, mover.getUniqueId())) {
-            notifyTarget(sender, mover.getUniqueId(), configs().lang().get("teleport.spawn.teleported.by"), Map.of());
+            notifyTarget(sender, mover.getUniqueId(),
+                    configs().lang().get("teleport.spawn.teleported.by"), Map.of());
         }
     }
 }

@@ -25,17 +25,27 @@ public final class ImportTask {
     private final TransferReport report = new TransferReport();
     private final ImportWriter writer;
 
-    public ImportTask(AirCore plugin, ImportSource source, Path root, TransferOptions options, Consumer<String> feedback) {
+    public ImportTask(AirCore plugin,
+                      ImportSource source,
+                      Path root,
+                      TransferOptions options,
+                      Consumer<String> feedback) {
         this.source = source;
         this.root = root;
         this.options = options;
         this.feedback = feedback;
         this.logger = plugin.getLogger();
-        this.writer = new ImportWriter(plugin.database(), plugin.cache(), plugin.configs(), options, report);
+        this.writer = new ImportWriter(
+                plugin.database(),
+                plugin.cache(),
+                plugin.configs(),
+                options,
+                report);
     }
 
     public void run() {
         long start = System.currentTimeMillis();
+
         feedback.accept("Reading " + source.displayName() + " data from " + root
                 + (options.dryRun() ? " (dry run, nothing will be written)" : ""));
 
@@ -44,16 +54,20 @@ public final class ImportTask {
             feedback.accept("Found " + candidates.size() + " player record(s).");
 
             int processed = 0;
+
             for (ImportSource.Candidate candidate : candidates) {
                 try {
                     Optional<ImportedPlayer> legacy = reader.load(candidate);
+
                     if (legacy.isEmpty()) {
                         report.skipped(TransferReport.Category.PLAYERS);
                     } else {
                         writer.writePlayer(legacy.get());
                     }
                 } catch (Exception e) {
-                    report.failed(TransferReport.Category.PLAYERS, candidate.origin() + ": " + e.getMessage());
+                    report.failed(
+                            TransferReport.Category.PLAYERS,
+                            candidate.origin() + ": " + e.getMessage());
                     logger.log(Level.WARNING, "Migration failed for " + candidate.origin(), e);
                 }
 
@@ -83,6 +97,7 @@ public final class ImportTask {
         if (!source.notMigrated().isEmpty()) {
             feedback.accept("Not carried over: " + String.join(", ", source.notMigrated()));
         }
+
         if (!options.dryRun()) {
             feedback.accept("Restart the server before letting players back in.");
         }

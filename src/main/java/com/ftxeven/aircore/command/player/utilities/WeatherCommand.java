@@ -23,7 +23,9 @@ public final class WeatherCommand extends BaseCommand {
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
     public int minArgs(CommandSender sender) {
@@ -31,10 +33,15 @@ public final class WeatherCommand extends BaseCommand {
     }
 
     @Override
-    public int maxArgs(CommandSender sender) { return 2; }
+    public int maxArgs(CommandSender sender) {
+        return 2;
+    }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Optional<String> action = resolveAction(args[0]);
         if (action.isEmpty()) {
             sendUsageError(sender, label, subLabel);
@@ -47,7 +54,8 @@ public final class WeatherCommand extends BaseCommand {
         if (worldArg != null) {
             world = Bukkit.getWorld(worldArg);
             if (world == null) {
-                messenger().send(sender, configs().lang().get("errors.general.world-not-found"), Map.of("world", worldArg));
+                messenger().send(sender, configs().lang().get("errors.general.world-not-found"),
+                        Map.of("world", worldArg));
                 return;
             }
         } else {
@@ -64,7 +72,8 @@ public final class WeatherCommand extends BaseCommand {
         });
     }
 
-    private void applyWeather(World world, String action) {
+    private void applyWeather(World world,
+                              String action) {
         boolean storm = !action.equals(CLEAR);
         boolean thundering = action.equals(THUNDER);
 
@@ -72,7 +81,10 @@ public final class WeatherCommand extends BaseCommand {
         world.setThundering(thundering);
     }
 
-    private void sendResult(CommandSender sender, String action, boolean explicitWorld, World world) {
+    private void sendResult(CommandSender sender,
+                            String action,
+                            boolean explicitWorld,
+                            World world) {
         Map<String, String> placeholders = new LinkedHashMap<>();
         placeholders.put("weather", weatherLabel(action));
 

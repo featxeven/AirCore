@@ -29,8 +29,11 @@ public final class SellGui extends BaseHoldingGui {
     private final Supplier<EconomyModule> economy;
     private final boolean titleInPlace;
 
-    private SellGui(ConfigManager configs, ServiceManager services, Supplier<EconomyModule> economy,
-                    PluginGuiManager guis, boolean titleInPlace) {
+    private SellGui(ConfigManager configs,
+                    ServiceManager services,
+                    Supplier<EconomyModule> economy,
+                    PluginGuiManager guis,
+                    boolean titleInPlace) {
         super(services, guis, HoldingKind.SELL);
         this.configs = configs;
         this.economy = economy;
@@ -38,19 +41,24 @@ public final class SellGui extends BaseHoldingGui {
     }
 
     // the sell menu itself, whose title can show live values like %worth%
-    public static SellGui menu(ConfigManager configs, ServiceManager services,
-                               Supplier<EconomyModule> economy, PluginGuiManager guis) {
+    public static SellGui menu(ConfigManager configs,
+                               ServiceManager services,
+                               Supplier<EconomyModule> economy,
+                               PluginGuiManager guis) {
         return new SellGui(configs, services, economy, guis, true);
     }
 
     // the confirm screens
-    public static SellGui confirmation(ConfigManager configs, ServiceManager services,
-                                       Supplier<EconomyModule> economy, PluginGuiManager guis) {
+    public static SellGui confirmation(ConfigManager configs,
+                                       ServiceManager services,
+                                       Supplier<EconomyModule> economy,
+                                       PluginGuiManager guis) {
         return new SellGui(configs, services, economy, guis, false);
     }
 
     @Override
-    public void prepare(Player viewer, GuiSession session) {
+    public void prepare(Player viewer,
+                        GuiSession session) {
         SellHandler sell = economy.get().sell();
         boolean skipInvalid = configs.economy().gui().sell().skipInvalidItems();
 

@@ -19,16 +19,25 @@ public final class BroadcastCommand extends BaseCommand {
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public int minArgs() { return 1; }
+    public int minArgs() {
+        return 1;
+    }
 
     @Override
-    public int maxArgs() { return -1; }
+    public int maxArgs() {
+        return -1;
+    }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         String rawMessage = String.join(" ", args);
         MainConfig.MessageFormat mode = configs().main().formatting().messageFormat();
         Component message = PlayerTextRenderer.render(rawMessage, mode, sender);

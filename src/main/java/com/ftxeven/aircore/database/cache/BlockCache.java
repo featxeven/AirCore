@@ -17,10 +17,19 @@ public final class BlockCache {
     private final WriteBehind writes;
     private final ResidentStore<Set<UUID>> resident;
 
-    public BlockCache(BlockRepository repository, WriteBehind writes, Predicate<UUID> isOnline, Logger logger) {
+    public BlockCache(BlockRepository repository,
+                      WriteBehind writes,
+                      Predicate<UUID> isOnline,
+                      Logger logger) {
         this.repository = repository;
         this.writes = writes;
-        this.resident = new ResidentStore<>("blocks", this::load, isOnline, Duration.ofMinutes(5), logger);
+        this.resident = new ResidentStore<>(
+                "blocks",
+                this::load,
+                isOnline,
+                Duration.ofMinutes(5),
+                logger
+        );
     }
 
     private Set<UUID> load(UUID owner) {
@@ -49,57 +58,76 @@ public final class BlockCache {
 
     public Set<UUID> blockedBy(UUID owner) {
         Set<UUID> live = resident.get(owner);
+
         return live != null ? Set.copyOf(live) : Set.of();
     }
 
-    public boolean isBlocked(UUID owner, UUID target) {
+    public boolean isBlocked(UUID owner,
+                             UUID target) {
         Set<UUID> live = resident.get(owner);
+
         return live != null && live.contains(target);
     }
 
     public int countBlocked(UUID owner) {
         Set<UUID> live = resident.get(owner);
+
         return live == null ? 0 : live.size();
     }
 
-    public boolean block(UUID owner, UUID target) {
+    public boolean block(UUID owner,
+                         UUID target) {
         Set<UUID> live = resident.get(owner);
+
         if (live == null) {
             resident.load(owner);
             return false;
         }
+
         boolean added = live.add(target);
+
         if (added) {
             writes.append(() -> repository.block(owner, target));
         }
+
         return added;
     }
 
-    public boolean unblock(UUID owner, UUID target) {
+    public boolean unblock(UUID owner,
+                           UUID target) {
         Set<UUID> live = resident.get(owner);
+
         if (live == null) {
             resident.load(owner);
             return false;
         }
+
         boolean removed = live.remove(target);
+
         if (removed) {
             writes.append(() -> repository.unblock(owner, target));
         }
+
         return removed;
     }
 
     public int unblockAll(UUID owner) {
         Set<UUID> live = resident.get(owner);
+
         if (live == null) {
             resident.load(owner);
             return 0;
         }
+
         int count = live.size();
+
         if (count == 0) {
             return 0;
         }
+
         live.clear();
         writes.append(() -> repository.unblockAll(owner));
+
         return count;
     }
 }

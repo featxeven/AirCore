@@ -19,25 +19,37 @@ public final class SetwarpCommand extends BaseCommand {
 
     private final Supplier<TeleportModule> teleport;
 
-    public SetwarpCommand(Context ctx, Supplier<TeleportModule> teleport) {
+    public SetwarpCommand(Context ctx,
+                          Supplier<TeleportModule> teleport) {
         super(ctx, KEY);
         this.teleport = teleport;
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public boolean playerOnly() { return true; }
+    public boolean playerOnly() {
+        return true;
+    }
 
     @Override
-    public int minArgs() { return 1; }
+    public int minArgs() {
+        return 1;
+    }
 
     @Override
-    public int maxArgs() { return 1; }
+    public int maxArgs() {
+        return 1;
+    }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Player player = (Player) sender;
         String name = args[0];
 
@@ -51,6 +63,7 @@ public final class SetwarpCommand extends BaseCommand {
         teleport.get().saveWarp(name, Positions.of(player.getLocation()), player.getUniqueId());
 
         completeCooldown(sender, args);
-        messenger().send(sender, configs().lang().get("teleport.warps.created"), Map.of("name", escapeUserInput(name)));
+        messenger().send(sender, configs().lang().get("teleport.warps.created"),
+                Map.of("name", escapeUserInput(name)));
     }
 }

@@ -11,8 +11,12 @@ public final class SlotParser {
     }
 
     /** parses a slots value (number, range string, or list of either) with no bounds checking */
-    public static Set<Integer> parse(Object raw, String context, Logger logger) {
+
+    public static Set<Integer> parse(Object raw,
+                                     String context,
+                                     Logger logger) {
         Set<Integer> slots = new LinkedHashSet<>();
+
         if (raw instanceof Number number) {
             slots.add(number.intValue());
         } else if (raw instanceof String text) {
@@ -30,15 +34,23 @@ public final class SlotParser {
         } else if (raw != null) {
             logger.warning("Invalid slots value in " + context + ", expected a number, range string, or list");
         }
+
         return slots;
     }
 
-    public static Set<Integer> parse(Object raw, int inventorySize, String context, Logger logger) {
+    public static Set<Integer> parse(Object raw,
+                                     int inventorySize,
+                                     String context,
+                                     Logger logger) {
         return validate(parse(raw, context, logger), inventorySize, context, logger);
     }
 
-    public static Set<Integer> validate(Set<Integer> slots, int inventorySize, String context, Logger logger) {
+    public static Set<Integer> validate(Set<Integer> slots,
+                                        int inventorySize,
+                                        String context,
+                                        Logger logger) {
         Set<Integer> valid = new LinkedHashSet<>();
+
         for (int slot : slots) {
             if (slot < 0 || slot >= inventorySize) {
                 logger.warning("Slot " + slot + " in " + context + " is out of bounds for a "
@@ -47,13 +59,20 @@ public final class SlotParser {
                 valid.add(slot);
             }
         }
+
         return valid;
     }
 
-    private static void parseInto(Set<Integer> target, String text, String context, Logger logger) {
+    private static void parseInto(Set<Integer> target,
+                                  String text,
+                                  String context,
+                                  Logger logger) {
         for (String part : text.split(",")) {
             part = part.trim();
-            if (part.isEmpty()) continue;
+            if (part.isEmpty()) {
+                continue;
+            }
+
             int dash = part.indexOf('-', 1);
             if (dash > 0) {
                 parseRange(target, part, dash, context, logger);
@@ -63,10 +82,15 @@ public final class SlotParser {
         }
     }
 
-    private static void parseRange(Set<Integer> target, String part, int dash, String context, Logger logger) {
+    private static void parseRange(Set<Integer> target,
+                                   String part,
+                                   int dash,
+                                   String context,
+                                   Logger logger) {
         try {
             int from = Integer.parseInt(part.substring(0, dash).trim());
             int to = Integer.parseInt(part.substring(dash + 1).trim());
+
             for (int slot = Math.min(from, to); slot <= Math.max(from, to); slot++) {
                 target.add(slot);
             }
@@ -75,7 +99,10 @@ public final class SlotParser {
         }
     }
 
-    private static void parseSingle(Set<Integer> target, String part, String context, Logger logger) {
+    private static void parseSingle(Set<Integer> target,
+                                    String part,
+                                    String context,
+                                    Logger logger) {
         try {
             target.add(Integer.parseInt(part));
         } catch (NumberFormatException e) {

@@ -24,7 +24,9 @@ public final class GodCommand extends BaseCommand {
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
     public int minArgs(CommandSender sender) {
@@ -33,7 +35,8 @@ public final class GodCommand extends BaseCommand {
 
     @Override
     public int maxArgs(CommandSender sender) {
-        return CommandDispatch.maxArgs(0, Availability.ofPermission(sender, ACCESS.others())) + ForcedState.extraArgs(sender);
+        return CommandDispatch.maxArgs(0, Availability.ofPermission(sender, ACCESS.others()))
+                + ForcedState.extraArgs(sender);
     }
 
     @Override
@@ -42,12 +45,16 @@ public final class GodCommand extends BaseCommand {
     }
 
     @Override
-    public List<String> tabComplete(CommandSender sender, String[] args) {
+    public List<String> tabComplete(CommandSender sender,
+                                    String[] args) {
         return ForcedState.suggest(sender, args, 1).orElseGet(() -> super.tabComplete(sender, args));
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Optional<ForcedState> forced = ForcedState.parse(sender, args, 1);
         if (forced.isEmpty()) {
             sendUsageError(sender, label, subLabel);
@@ -62,7 +69,10 @@ public final class GodCommand extends BaseCommand {
         });
     }
 
-    private void apply(CommandSender sender, Scope.Single target, ForcedState forced, String[] args) {
+    private void apply(CommandSender sender,
+                       Scope.Single target,
+                       ForcedState forced,
+                       String[] args) {
         boolean enabled = forced.resolve(target.profile().godMode());
         boolean changed = enabled != target.profile().godMode();
         runOnOwner(target, online -> {
@@ -76,7 +86,8 @@ public final class GodCommand extends BaseCommand {
 
             String suffix = enabled ? "enabled" : "disabled";
             announce(sender, target.uuid(), target.self(), changed,
-                    "utilities.god." + suffix, "utilities.god." + suffix + "-for", "utilities.god." + suffix + "-by", Map.of());
+                    "utilities.god." + suffix, "utilities.god." + suffix + "-for",
+                    "utilities.god." + suffix + "-by", Map.of());
         });
     }
 }

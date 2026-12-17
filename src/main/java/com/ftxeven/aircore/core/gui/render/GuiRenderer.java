@@ -23,7 +23,8 @@ public final class GuiRenderer {
         this.items = items;
     }
 
-    public GuiRenderer dynamicRenderer(String guiId, DynamicRenderer renderer) {
+    public GuiRenderer dynamicRenderer(String guiId,
+                                       DynamicRenderer renderer) {
         dynamicRenderers.put(guiId, renderer);
         return this;
     }
@@ -39,7 +40,8 @@ public final class GuiRenderer {
         return dynamic != null && dynamic.updatesTitleInPlace();
     }
 
-    public void prepare(Player viewer, GuiSession session) {
+    public void prepare(Player viewer,
+                        GuiSession session) {
         int fixedPages = session.baseDefinition().settings().pages();
         if (fixedPages > 1) {
             session.totalPages(fixedPages);
@@ -49,6 +51,7 @@ public final class GuiRenderer {
         if (dynamic != null) {
             dynamic.prepare(viewer, session);
         }
+
         clampPage(session);
         writePaginationPlaceholders(session);
     }
@@ -63,15 +66,18 @@ public final class GuiRenderer {
         Map<String, String> placeholders = session.placeholders();
         int page = session.page();
         int totalPages = session.totalPages();
+
         placeholders.put("page", String.valueOf(page));
         placeholders.put("pages", String.valueOf(totalPages));
         placeholders.put("has_previous_page", String.valueOf(page > 1));
         placeholders.put("has_next_page", String.valueOf(page < totalPages));
     }
 
-    public void draw(Player viewer, GuiSession session) {
+    public void draw(Player viewer,
+                     GuiSession session) {
         Inventory inventory = session.inventory();
         inventory.clear();
+
         session.clearDynamicSlots();
         session.clearClaims();
 
@@ -95,7 +101,8 @@ public final class GuiRenderer {
         rescheduleAnimationTicker(viewer, session, animated, minAnimationInterval);
     }
 
-    public void render(Player viewer, GuiSession session) {
+    public void render(Player viewer,
+                       GuiSession session) {
         session.settle();
         prepare(viewer, session);
         draw(viewer, session);
@@ -103,15 +110,30 @@ public final class GuiRenderer {
 
     // Static, config-declared items
 
-    private @Nullable ItemResolver.ResolvedItem drawStaticItem(Player viewer, GuiSession session, ItemConfig item) {
-        ItemResolver.ResolvedFields fields = items.resolveFields(item.template(), viewer, session.placeholders(),
-                session.flagResolver(), session.openTick(), null);
+    private @Nullable ItemResolver.ResolvedItem drawStaticItem(Player viewer,
+                                                               GuiSession session,
+                                                               ItemConfig item) {
+        ItemResolver.ResolvedFields fields = items.resolveFields(
+                item.template(),
+                viewer,
+                session.placeholders(),
+                session.flagResolver(),
+                session.openTick(),
+                null);
+
         if (fields == null) {
             return null;
         }
 
-        ItemResolver.ResolvedItem resolved = items.build(fields, item.key(), viewer, session.placeholders(),
-                session.definition().settings().trimLore(), session.definition().id(), session.openTick(), null);
+        ItemResolver.ResolvedItem resolved = items.build(
+                fields,
+                item.key(),
+                viewer,
+                session.placeholders(),
+                session.definition().settings().trimLore(),
+                session.definition().id(),
+                session.openTick(),
+                null);
 
         Inventory inventory = session.inventory();
         for (int slot : item.slots()) {
@@ -119,43 +141,72 @@ public final class GuiRenderer {
                 inventory.setItem(slot, resolved.stack());
             }
         }
+
         return resolved;
     }
 
-    public Iterator<Integer> drawEntries(Player viewer, GuiSession session, List<RenderEntry> entries, Iterator<Integer> slots) {
+    public Iterator<Integer> drawEntries(Player viewer,
+                                         GuiSession session,
+                                         List<RenderEntry> entries,
+                                         Iterator<Integer> slots) {
         for (RenderEntry entry : entries) {
             if (!slots.hasNext()) {
                 break;
             }
+
             drawEntry(viewer, session, entry, slots.next());
         }
+
         return slots;
     }
 
-    public void drawEntries(Player viewer, GuiSession session, List<RenderEntry> entries, Set<Integer> slots) {
+    public void drawEntries(Player viewer,
+                            GuiSession session,
+                            List<RenderEntry> entries,
+                            Set<Integer> slots) {
         drawEntries(viewer, session, entries, slots.iterator());
     }
 
-    private void drawEntry(Player viewer, GuiSession session, RenderEntry entry, int slot) {
-        ItemResolver.ResolvedFields resolvedFields = items.resolveFields(entry.template(), viewer, entry.placeholders(),
-                entry.flags(), session.openTick(), entry.baseItem());
+    private void drawEntry(Player viewer,
+                           GuiSession session,
+                           RenderEntry entry,
+                           int slot) {
+        ItemResolver.ResolvedFields resolvedFields = items.resolveFields(
+                entry.template(),
+                viewer,
+                entry.placeholders(),
+                entry.flags(),
+                session.openTick(),
+                entry.baseItem());
+
         if (resolvedFields == null) {
             return;
         }
 
         String key = "slot-" + slot;
-        ItemResolver.ResolvedItem resolvedItem = items.build(resolvedFields, key, viewer, entry.placeholders(),
-                session.definition().settings().trimLore(), session.definition().id(), session.openTick(), entry.baseItem());
+        ItemResolver.ResolvedItem resolvedItem = items.build(
+                resolvedFields,
+                key,
+                viewer,
+                entry.placeholders(),
+                session.definition().settings().trimLore(),
+                session.definition().id(),
+                session.openTick(),
+                entry.baseItem());
 
         session.inventory().setItem(slot, resolvedItem.stack());
         session.dynamicSlot(slot, key, entry.placeholders(), resolvedFields, entry.entryId(), entry.kind());
     }
 
-    private void rescheduleAnimationTicker(Player viewer, GuiSession session, List<ItemConfig> animated, int minInterval) {
+    private void rescheduleAnimationTicker(Player viewer,
+                                           GuiSession session,
+                                           List<ItemConfig> animated,
+                                           int minInterval) {
         if (session.animationTask() != null) {
             session.animationTask().cancel();
             session.animationTask(null);
         }
+
         if (animated.isEmpty()) {
             return;
         }
@@ -169,6 +220,7 @@ public final class GuiRenderer {
             if (!session.active() || session.awaitingInput()) {
                 return;
             }
+
             for (ItemConfig item : animated) {
                 drawStaticItem(viewer, session, item);
             }
@@ -177,10 +229,17 @@ public final class GuiRenderer {
 
     @FunctionalInterface
     public interface DynamicRenderer {
-        void render(Player viewer, GuiSession session);
-        default void prepare(Player viewer, GuiSession session) {}
+
+        void render(Player viewer,
+                    GuiSession session);
+
+        default void prepare(Player viewer,
+                             GuiSession session) {
+        }
 
         // with force-reopen, refresh the title on the open window instead of reopening the GUI
-        default boolean updatesTitleInPlace() { return false; }
+        default boolean updatesTitleInPlace() {
+            return false;
+        }
     }
 }

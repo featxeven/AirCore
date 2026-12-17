@@ -27,7 +27,8 @@ public final class ShulkerDisplayTagHandler implements DisplayTagHandler {
     }
 
     @Override
-    public void contribute(Player sender, Map<String, String> placeholders) {
+    public void contribute(Player sender,
+                           Map<String, String> placeholders) {
         ItemStack item = heldItem(sender);
         ItemDisplay.formatInto(placeholders, "item", item, lang.get());
     }
@@ -35,10 +36,14 @@ public final class ShulkerDisplayTagHandler implements DisplayTagHandler {
     @Override
     public Optional<DisplayTagClickContext> click(Player sender) {
         ItemStack item = heldItem(sender);
+
         if (!isShulkerBox(item)) {
             return Optional.empty();
         }
-        return Optional.of(new DisplayTagClickContext.ShulkerPreview(item.clone(), snapshot(contentsOf(item))));
+
+        return Optional.of(new DisplayTagClickContext.ShulkerPreview(
+                item.clone(),
+                snapshot(contentsOf(item))));
     }
 
     private ItemStack heldItem(Player sender) {
@@ -54,14 +59,17 @@ public final class ShulkerDisplayTagHandler implements DisplayTagHandler {
     private ItemStack[] contentsOf(ItemStack item) {
         BlockStateMeta blockState = (BlockStateMeta) item.getItemMeta();
         ShulkerBox shulker = (ShulkerBox) blockState.getBlockState();
+
         return shulker.getInventory().getContents();
     }
 
     private ItemStack[] snapshot(ItemStack[] contents) {
         ItemStack[] copy = new ItemStack[contents.length];
+
         for (int i = 0; i < contents.length; i++) {
             copy[i] = contents[i] != null ? contents[i].clone() : null;
         }
+
         return copy;
     }
 }

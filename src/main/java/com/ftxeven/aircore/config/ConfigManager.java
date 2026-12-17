@@ -73,6 +73,7 @@ public final class ConfigManager {
 
     public boolean load() {
         boolean modulesFresh = new BundledDefaults(plugin).isFresh("modules", ".yml", Set.of());
+
         announcements.useSharedFreshness(modulesFresh);
         placeholders.useSharedFreshness(modulesFresh);
         variables.useSharedFreshness(modulesFresh);
@@ -80,14 +81,18 @@ public final class ConfigManager {
         // Phase 1: parse everything
         Map<LoadableConfig, Runnable> prepared = new LinkedHashMap<>();
         boolean parsed = true;
+
         for (LoadableConfig config : configs) {
             try {
                 prepared.put(config, config.load());
             } catch (Exception e) {
-                plugin.getLogger().severe("Failed to load " + config.fileName() + ": " + e.getMessage());
+                plugin.getLogger().severe(
+                        "Failed to load " + config.fileName() + ": " + e.getMessage()
+                );
                 parsed = false;
             }
         }
+
         if (!parsed) {
             plugin.getLogger().severe("Config load aborted, nothing was applied");
             return false;
@@ -95,25 +100,32 @@ public final class ConfigManager {
 
         // Phase 2: swap in
         boolean ok = true;
+
         for (Map.Entry<LoadableConfig, Runnable> entry : prepared.entrySet()) {
             try {
                 entry.getValue().run();
             } catch (Exception e) {
-                plugin.getLogger().severe("Failed to apply " + entry.getKey().fileName() + ": " + e.getMessage());
+                plugin.getLogger().severe(
+                        "Failed to apply " + entry.getKey().fileName() + ": " + e.getMessage()
+                );
                 ok = false;
             }
         }
 
         if (main.general() == null) {
-            plugin.getLogger().severe("Skipping lang load, " + main.fileName() + " never loaded successfully");
+            plugin.getLogger().severe(
+                    "Skipping lang load, " + main.fileName() + " never loaded successfully"
+            );
             return false;
         }
+
         try {
             lang.load(main.general().lang(), main.general().itemsLang());
         } catch (Exception e) {
             plugin.getLogger().severe("Failed to load lang files: " + e.getMessage());
             ok = false;
         }
+
         return ok;
     }
 
@@ -121,26 +133,81 @@ public final class ConfigManager {
         return load();
     }
 
-    public MainConfig main() { return main; }
-    public StorageConfig storage() { return storage; }
-    public CommandsConfig commands() { return commands; }
-    public AnimationsConfig animations() { return animations; }
-    public LangConfig lang() { return lang; }
-    public FilterConfig filter() { return filter; }
-    public LeaderboardsConfig leaderboards() { return leaderboards; }
+    public MainConfig main() {
+        return main;
+    }
 
-    public ChatConfig chat() { return chat; }
-    public EconomyConfig economy() { return economy; }
-    public WorthItemsConfig worthItems() { return worthItems; }
-    public WorthModifiersConfig worthModifiers() { return worthModifiers; }
-    public TeleportConfig teleport() { return teleport; }
-    public HomesConfig homes() { return homes; }
-    public KitsConfig kits() { return kits; }
-    public EventsConfig events() { return events; }
-    public AfkConfig afk() { return afk; }
-    public AnnouncementsConfig announcements() { return announcements; }
-    public PlaceholdersConfig placeholders() { return placeholders; }
-    public VariablesConfig variables() { return variables; }
+    public StorageConfig storage() {
+        return storage;
+    }
+
+    public CommandsConfig commands() {
+        return commands;
+    }
+
+    public AnimationsConfig animations() {
+        return animations;
+    }
+
+    public LangConfig lang() {
+        return lang;
+    }
+
+    public FilterConfig filter() {
+        return filter;
+    }
+
+    public LeaderboardsConfig leaderboards() {
+        return leaderboards;
+    }
+
+    public ChatConfig chat() {
+        return chat;
+    }
+
+    public EconomyConfig economy() {
+        return economy;
+    }
+
+    public WorthItemsConfig worthItems() {
+        return worthItems;
+    }
+
+    public WorthModifiersConfig worthModifiers() {
+        return worthModifiers;
+    }
+
+    public TeleportConfig teleport() {
+        return teleport;
+    }
+
+    public HomesConfig homes() {
+        return homes;
+    }
+
+    public KitsConfig kits() {
+        return kits;
+    }
+
+    public EventsConfig events() {
+        return events;
+    }
+
+    public AfkConfig afk() {
+        return afk;
+    }
+
+    public AnnouncementsConfig announcements() {
+        return announcements;
+    }
+
+    public PlaceholdersConfig placeholders() {
+        return placeholders;
+    }
+
+    public VariablesConfig variables() {
+        return variables;
+    }
 
     private <T extends LoadableConfig> T register(T config) {
         configs.add(config);

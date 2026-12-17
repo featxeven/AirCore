@@ -31,53 +31,90 @@ public final class SubAnnouncement implements CommandHandler {
     }
 
     @Override
-    public String name() { return "announcement"; }
+    public String name() {
+        return "announcement";
+    }
 
     @Override
-    public String permission() { return Permissions.ADMIN; }
+    public String permission() {
+        return Permissions.ADMIN;
+    }
 
     @Override
-    public int minArgs() { return 1; }
+    public int minArgs() {
+        return 1;
+    }
 
     @Override
-    public int maxArgs() { return -1; }
+    public int maxArgs() {
+        return -1;
+    }
 
     @Override
-    public String usage() { return "/aircore announcement <list|trigger> [key] [args]"; }
+    public String usage() {
+        return "/aircore announcement <list|trigger> [key] [args]";
+    }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         switch (args[0].toLowerCase(Locale.ROOT)) {
             case "trigger" -> executeTrigger(sender, args);
             case "list" -> executeList(sender);
-            default -> messenger.send(sender, configs.lang().get("errors.access.incorrect-usage"), Map.of("usage", usage()));
+            default -> messenger.send(
+                    sender,
+                    configs.lang().get("errors.access.incorrect-usage"),
+                    Map.of("usage", usage())
+            );
         }
     }
 
-    private void executeTrigger(CommandSender sender, String[] args) {
+    private void executeTrigger(CommandSender sender,
+                                String[] args) {
         if (args.length < 2) {
-            messenger.send(sender, configs.lang().get("errors.access.incorrect-usage"), Map.of("usage", usage()));
+            messenger.send(
+                    sender,
+                    configs.lang().get("errors.access.incorrect-usage"),
+                    Map.of("usage", usage())
+            );
             return;
         }
 
         String key = args[1];
-        List<String> triggerArgs = args.length > 2 ? parseQuotedArgs(args, 2) : List.of();
+        List<String> triggerArgs = args.length > 2
+                ? parseQuotedArgs(args, 2)
+                : List.of();
 
         AnnouncementsModule module = plugin.modules().announcements();
         if (!module.keys().contains(key)) {
-            messenger.send(sender, configs.lang().get("general.commands.announcements.errors.not-found"), Map.of("announcement", key));
+            messenger.send(
+                    sender,
+                    configs.lang().get("general.commands.announcements.errors.not-found"),
+                    Map.of("announcement", key)
+            );
             return;
         }
 
         if (!module.trigger(key, triggerArgs)) {
-            messenger.send(sender, configs.lang().get("general.commands.announcements.errors.disabled"), Map.of("announcement", key));
+            messenger.send(
+                    sender,
+                    configs.lang().get("general.commands.announcements.errors.disabled"),
+                    Map.of("announcement", key)
+            );
             return;
         }
 
-        messenger.send(sender, configs.lang().get("general.commands.announcements.triggered"), Map.of("announcement", key));
+        messenger.send(
+                sender,
+                configs.lang().get("general.commands.announcements.triggered"),
+                Map.of("announcement", key)
+        );
     }
 
-    private static List<String> parseQuotedArgs(String[] args, int from) {
+    private static List<String> parseQuotedArgs(String[] args,
+                                                int from) {
         List<String> tokens = new ArrayList<>();
         StringBuilder current = null;
 
@@ -86,24 +123,26 @@ public final class SubAnnouncement implements CommandHandler {
 
             if (current != null) {
                 current.append(' ').append(part);
+
                 if (part.endsWith("\"")) {
-                    tokens.add(current.substring(1, current.length() - 1)); // strip wrapping quotes
+                    tokens.add(current.substring(1, current.length() - 1)); // Strip wrapping quotes.
                     current = null;
                 }
+
                 continue;
             }
 
             if (part.length() >= 2 && part.startsWith("\"") && part.endsWith("\"")) {
-                tokens.add(part.substring(1, part.length() - 1)); // single quoted word
+                tokens.add(part.substring(1, part.length() - 1)); // Single quoted word.
             } else if (part.startsWith("\"")) {
-                current = new StringBuilder(part); // opening quote, keep accumulating
+                current = new StringBuilder(part); // Opening quote, keep accumulating.
             } else {
                 tokens.add(part);
             }
         }
 
         if (current != null) {
-            tokens.add(current.substring(1)); // unterminated quote
+            tokens.add(current.substring(1)); // Unterminated quote.
         }
 
         return tokens;
@@ -118,34 +157,63 @@ public final class SubAnnouncement implements CommandHandler {
             return;
         }
 
-        String enabledTemplate = configs.lang().get("general.commands.announcements.list.entry-enabled").getFirst();
-        String disabledTemplate = configs.lang().get("general.commands.announcements.list.entry-disabled").getFirst();
-        String fileDisabledTemplate = configs.lang().get("general.commands.announcements.list.entry-file-disabled").getFirst();
-        String separator = configs.lang().get("general.commands.announcements.list.separator").getFirst();
+        String enabledTemplate = configs.lang()
+                .get("general.commands.announcements.list.entry-enabled")
+                .getFirst();
+        String disabledTemplate = configs.lang()
+                .get("general.commands.announcements.list.entry-disabled")
+                .getFirst();
+        String fileDisabledTemplate = configs.lang()
+                .get("general.commands.announcements.list.entry-file-disabled")
+                .getFirst();
+        String separator = configs.lang()
+                .get("general.commands.announcements.list.separator")
+                .getFirst();
 
         String rendered = keys.stream()
-                .map(key -> Placeholders.apply(sender, entryTemplate(module, key, enabledTemplate, disabledTemplate, fileDisabledTemplate), Map.of("announcement", key)))
+                .map(key -> Placeholders.apply(
+                        sender,
+                        entryTemplate(module, key, enabledTemplate, disabledTemplate, fileDisabledTemplate),
+                        Map.of("announcement", key)
+                ))
                 .collect(Collectors.joining(separator));
 
-        messenger.send(sender, configs.lang().get("general.commands.announcements.list.header"),
-                Map.of("count", String.valueOf(keys.size()), "announcements", rendered));
+        messenger.send(
+                sender,
+                configs.lang().get("general.commands.announcements.list.header"),
+                Map.of(
+                        "count", String.valueOf(keys.size()),
+                        "announcements", rendered
+                )
+        );
     }
 
-    private String entryTemplate(AnnouncementsModule module, String key, String enabled, String disabled, String fileDisabled) {
+    private String entryTemplate(AnnouncementsModule module,
+                                 String key,
+                                 String enabled,
+                                 String disabled,
+                                 String fileDisabled) {
         if (module.isDisabledByFile(key)) {
             return fileDisabled;
         }
+
         return module.isEnabled(key) ? enabled : disabled;
     }
 
     @Override
-    public List<String> tabComplete(CommandSender sender, String[] args) {
+    public List<String> tabComplete(CommandSender sender,
+                                    String[] args) {
         if (args.length == 1) {
             return CommandDispatcher.filterPrefix(List.of("trigger", "list"), args[0]);
         }
+
         if (args.length == 2 && args[0].equalsIgnoreCase("trigger")) {
-            return CommandDispatcher.filterPrefix(List.copyOf(plugin.modules().announcements().keys()), args[1]);
+            return CommandDispatcher.filterPrefix(
+                    List.copyOf(plugin.modules().announcements().keys()),
+                    args[1]
+            );
         }
+
         return List.of();
     }
 }

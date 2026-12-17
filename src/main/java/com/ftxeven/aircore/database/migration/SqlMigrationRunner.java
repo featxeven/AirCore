@@ -16,7 +16,9 @@ public final class SqlMigrationRunner implements MigrationRunner {
     private final String tablePrefix;
     private final String versionTable;
 
-    public SqlMigrationRunner(JavaPlugin plugin, DataSource dataSource, String tablePrefix) {
+    public SqlMigrationRunner(JavaPlugin plugin,
+                              DataSource dataSource,
+                              String tablePrefix) {
         this.plugin = plugin;
         this.dataSource = dataSource;
         this.tablePrefix = tablePrefix;
@@ -41,25 +43,36 @@ public final class SqlMigrationRunner implements MigrationRunner {
                 if (migration.version() <= current) {
                     continue;
                 }
+
                 apply(connection, migration);
-                plugin.getLogger().info("Applied migration V" + migration.version() + " (" + migration.description() + ")");
+
+                plugin.getLogger().info(
+                        "Applied migration V" + migration.version() + " (" + migration.description() + ")"
+                );
             }
         }
     }
 
-    private void apply(Connection connection, Migration migration) throws SQLException {
+    private void apply(Connection connection,
+                       Migration migration) throws SQLException {
         String content = migration.content().replace("{prefix}", tablePrefix);
 
         connection.setAutoCommit(false);
+
         try (Statement statement = connection.createStatement()) {
             for (String sql : content.split(";")) {
                 String trimmed = sql.trim();
+
                 if (!trimmed.isEmpty()) {
                     statement.execute(trimmed);
                 }
             }
-            statement.executeUpdate("INSERT INTO " + versionTable + " (version, description) VALUES ("
-                    + migration.version() + ", '" + migration.description().replace("'", "''") + "')");
+
+            statement.executeUpdate(
+                    "INSERT INTO " + versionTable + " (version, description) VALUES ("
+                            + migration.version() + ", '" + migration.description().replace("'", "''") + "')"
+            );
+
             connection.commit();
         } catch (SQLException e) {
             connection.rollback();

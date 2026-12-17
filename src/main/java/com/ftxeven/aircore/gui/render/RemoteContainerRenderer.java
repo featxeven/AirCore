@@ -18,7 +18,9 @@ import java.util.logging.Logger;
 
 public final class RemoteContainerRenderer implements LiveContainer {
 
-    public record Region(List<Integer> guiSlots, List<Integer> targetSlots, Predicate<ItemStack> validator) {
+    public record Region(List<Integer> guiSlots,
+                         List<Integer> targetSlots,
+                         Predicate<ItemStack> validator) {
         public Region {
             guiSlots = List.copyOf(guiSlots);
             targetSlots = List.copyOf(targetSlots);
@@ -27,20 +29,26 @@ public final class RemoteContainerRenderer implements LiveContainer {
             }
         }
 
-        public static Region sequential(Set<Integer> guiSlots, int targetStart) {
+        public static Region sequential(Set<Integer> guiSlots,
+                                        int targetStart) {
             return sequential(guiSlots, targetStart, item -> true);
         }
 
-        public static Region sequential(Set<Integer> guiSlots, int targetStart, Predicate<ItemStack> validator) {
+        public static Region sequential(Set<Integer> guiSlots,
+                                        int targetStart,
+                                        Predicate<ItemStack> validator) {
             List<Integer> gui = List.copyOf(guiSlots);
             List<Integer> target = new ArrayList<>(gui.size());
             for (int i = 0; i < gui.size(); i++) {
                 target.add(targetStart + i);
             }
+
             return new Region(gui, target, validator);
         }
 
-        public static Region mapped(List<Integer> guiSlots, List<Integer> targetSlots, Predicate<ItemStack> validator) {
+        public static Region mapped(List<Integer> guiSlots,
+                                    List<Integer> targetSlots,
+                                    Predicate<ItemStack> validator) {
             return new Region(guiSlots, targetSlots, validator);
         }
     }
@@ -52,7 +60,10 @@ public final class RemoteContainerRenderer implements LiveContainer {
     private final Map<Integer, ItemStack> lastKnown = new LinkedHashMap<>(); // real backing content, keyed by target slot
     private final Map<Integer, ItemStack> background = new LinkedHashMap<>(); // decorative fallback, keyed by gui slot
 
-    public RemoteContainerRenderer(InventoryHandle handle, Logger logger, boolean canModify, List<Region> regions) {
+    public RemoteContainerRenderer(InventoryHandle handle,
+                                   Logger logger,
+                                   boolean canModify,
+                                   List<Region> regions) {
         this.handle = handle;
         this.logger = logger;
         this.canModify = canModify;
@@ -61,7 +72,8 @@ public final class RemoteContainerRenderer implements LiveContainer {
 
     // Painting
 
-    public void initialize(GuiSession session, ItemStack[] contents) {
+    public void initialize(GuiSession session,
+                           ItemStack[] contents) {
         captureBackground(session);
         for (Region region : regions) {
             for (int i = 0; i < region.guiSlots().size(); i++) {
@@ -72,7 +84,7 @@ public final class RemoteContainerRenderer implements LiveContainer {
         }
     }
 
-    /** repaints every bound slot from the last known state, without touching the handle */
+    /** Repaints every bound slot from the last known state, without touching the handle. */
     public void repaint(GuiSession session) {
         captureBackground(session);
         for (Region region : regions) {
@@ -83,8 +95,9 @@ public final class RemoteContainerRenderer implements LiveContainer {
         }
     }
 
-    /** applies a single remote slot change (another viewer's edit, or the target's own live play) live. */
-    public void applyRemoteChange(GuiSession session, InventoryHandle.SlotChange change) {
+    /** Applies a single remote slot change (another viewer's edit, or the target's own live play) live. */
+    public void applyRemoteChange(GuiSession session,
+                                  InventoryHandle.SlotChange change) {
         for (Region region : regions) {
             int index = region.targetSlots().indexOf(change.slot());
             if (index >= 0) {
@@ -101,7 +114,10 @@ public final class RemoteContainerRenderer implements LiveContainer {
         }
     }
 
-    private void paint(GuiSession session, int guiSlot, int targetSlot, @Nullable ItemStack item) {
+    private void paint(GuiSession session,
+                       int guiSlot,
+                       int targetSlot,
+                       @Nullable ItemStack item) {
         ItemStack clone = clone(item);
         session.inventory().setItem(guiSlot, clone != null ? clone : clone(background.get(guiSlot)));
         session.claim(guiSlot);
@@ -125,6 +141,7 @@ public final class RemoteContainerRenderer implements LiveContainer {
         if (isEmpty(incoming)) {
             return true;
         }
+
         Region region = regionFor(slot);
         return region != null && region.validator().test(incoming);
     }
@@ -136,26 +153,31 @@ public final class RemoteContainerRenderer implements LiveContainer {
     }
 
     @Override
-    public @Nullable ItemStack receive(GuiSession session, ItemStack incoming) {
+    public @Nullable ItemStack receive(GuiSession session,
+                                       ItemStack incoming) {
         ItemStack remaining = incoming.clone();
 
         // pass 1: top up compatible existing stacks, in region priority order
         for (Region region : regions) {
             List<Integer> guiSlots = region.guiSlots();
             List<Integer> targetSlots = region.targetSlots();
+
             for (int i = 0; i < targetSlots.size(); i++) {
                 if (remaining.getAmount() <= 0) {
                     return null;
                 }
+
                 int targetSlot = targetSlots.get(i);
                 ItemStack current = lastKnown.get(targetSlot);
                 if (isEmpty(current) || !current.isSimilar(remaining)) {
                     continue;
                 }
+
                 int room = current.getMaxStackSize() - current.getAmount();
                 if (room <= 0) {
                     continue;
                 }
+
                 int move = Math.min(room, remaining.getAmount());
                 ItemStack merged = current.clone();
                 merged.setAmount(current.getAmount() + move);
@@ -169,19 +191,24 @@ public final class RemoteContainerRenderer implements LiveContainer {
             if (remaining.getAmount() <= 0) {
                 return null;
             }
+
             if (!region.validator().test(remaining)) {
                 continue;
             }
+
             List<Integer> guiSlots = region.guiSlots();
             List<Integer> targetSlots = region.targetSlots();
+
             for (int i = 0; i < targetSlots.size(); i++) {
                 if (remaining.getAmount() <= 0) {
                     break;
                 }
+
                 int targetSlot = targetSlots.get(i);
                 if (!isEmpty(lastKnown.get(targetSlot))) {
                     continue;
                 }
+
                 int move = Math.min(remaining.getMaxStackSize(), remaining.getAmount());
                 ItemStack placed = remaining.clone();
                 placed.setAmount(move);
@@ -194,11 +221,14 @@ public final class RemoteContainerRenderer implements LiveContainer {
     }
 
     @Override
-    public void placeDirect(GuiSession session, int slot, ItemStack incoming) {
+    public void placeDirect(GuiSession session,
+                            int slot,
+                            ItemStack incoming) {
         Region region = regionFor(slot);
         if (region == null) {
             return;
         }
+
         write(session, slot, targetSlotFor(slot), incoming.clone());
     }
 
@@ -221,14 +251,19 @@ public final class RemoteContainerRenderer implements LiveContainer {
         handle.close();
     }
 
-    private @Nullable ItemStack normalizeForCompare(int guiSlot, @Nullable ItemStack current) {
+    private @Nullable ItemStack normalizeForCompare(int guiSlot,
+                                                    @Nullable ItemStack current) {
         if (isEmpty(current)) {
             return null;
         }
+
         return itemsMatch(current, background.get(guiSlot)) ? null : current;
     }
 
-    private void write(GuiSession session, int guiSlot, int targetSlot, @Nullable ItemStack item) {
+    private void write(GuiSession session,
+                       int guiSlot,
+                       int targetSlot,
+                       @Nullable ItemStack item) {
         paint(session, guiSlot, targetSlot, item);
         handle.set(targetSlot, item).whenComplete((success, error) -> {
             if (error != null) {
@@ -247,6 +282,7 @@ public final class RemoteContainerRenderer implements LiveContainer {
                 return region;
             }
         }
+
         return null;
     }
 
@@ -257,6 +293,7 @@ public final class RemoteContainerRenderer implements LiveContainer {
                 return region.targetSlots().get(index);
             }
         }
+
         return -1;
     }
 
@@ -264,12 +301,14 @@ public final class RemoteContainerRenderer implements LiveContainer {
         return item == null || item.getType().isAir();
     }
 
-    private static boolean itemsMatch(@Nullable ItemStack a, @Nullable ItemStack b) {
+    private static boolean itemsMatch(@Nullable ItemStack a,
+                                      @Nullable ItemStack b) {
         boolean aEmpty = isEmpty(a);
         boolean bEmpty = isEmpty(b);
         if (aEmpty || bEmpty) {
             return aEmpty == bEmpty;
         }
+
         return a.isSimilar(b) && a.getAmount() == b.getAmount();
     }
 
@@ -279,7 +318,8 @@ public final class RemoteContainerRenderer implements LiveContainer {
 
     // Equipment validation
 
-    public static boolean isEquipmentType(@Nullable ItemStack item, EquipmentSlot expected) {
+    public static boolean isEquipmentType(@Nullable ItemStack item,
+                                          EquipmentSlot expected) {
         return isEmpty(item) || classify(item.getType()) == expected;
     }
 
@@ -288,22 +328,32 @@ public final class RemoteContainerRenderer implements LiveContainer {
         if (name.endsWith("_HELMET") || material == Material.CARVED_PUMPKIN || isMobHead(material)) {
             return EquipmentSlot.HEAD;
         }
+
         if (name.endsWith("_CHESTPLATE") || material == Material.ELYTRA) {
             return EquipmentSlot.CHEST;
         }
+
         if (name.endsWith("_LEGGINGS")) {
             return EquipmentSlot.LEGS;
         }
+
         if (name.endsWith("_BOOTS")) {
             return EquipmentSlot.FEET;
         }
+
         return null;
     }
 
     private static boolean isMobHead(Material material) {
         return switch (material) {
-            case PLAYER_HEAD, ZOMBIE_HEAD, SKELETON_SKULL, WITHER_SKELETON_SKULL,
-                 CREEPER_HEAD, DRAGON_HEAD, PIGLIN_HEAD -> true;
+            case PLAYER_HEAD,
+                 ZOMBIE_HEAD,
+                 SKELETON_SKULL,
+                 WITHER_SKELETON_SKULL,
+                 CREEPER_HEAD,
+                 DRAGON_HEAD,
+                 PIGLIN_HEAD -> true;
+
             default -> false;
         };
     }

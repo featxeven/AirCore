@@ -26,22 +26,31 @@ public final class TphereCommand extends BaseCommand {
 
     private final Supplier<TeleportModule> teleport;
 
-    public TphereCommand(Context ctx, Supplier<TeleportModule> teleport) {
+    public TphereCommand(Context ctx,
+                         Supplier<TeleportModule> teleport) {
         super(ctx, KEY);
         this.teleport = teleport;
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public boolean playerOnly() { return true; }
+    public boolean playerOnly() {
+        return true;
+    }
 
     @Override
-    public int minArgs(CommandSender sender) { return 1; }
+    public int minArgs(CommandSender sender) {
+        return 1;
+    }
 
     @Override
-    public int maxArgs(CommandSender sender) { return 1; }
+    public int maxArgs(CommandSender sender) {
+        return 1;
+    }
 
     @Override
     public String usage(CommandSender sender) {
@@ -49,7 +58,10 @@ public final class TphereCommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Player anchor = (Player) sender;
 
         if (selectors().isAll(args[0])) {
@@ -73,7 +85,10 @@ public final class TphereCommand extends BaseCommand {
 
     // Single-target path
 
-    private void teleportOne(CommandSender sender, Player anchor, Player mover, String[] args) {
+    private void teleportOne(CommandSender sender,
+                             Player anchor,
+                             Player mover,
+                             String[] args) {
         completeCooldown(sender, args);
         UUID anchorUuid = anchor.getUniqueId();
 
@@ -84,14 +99,18 @@ public final class TphereCommand extends BaseCommand {
             DestinationSource destination = DestinationSource.ofPlayer(anchorUuid);
             World anchorWorld = anchor.getWorld();
 
-            Scheduler.runEntity(mover, () -> teleport.get().teleportWithCountdown(mover, sender, destination, TeleportType.TPHERE,
-                    TeleportMessages.session(messenger(), configs(), services(), mover, sender, anchorWorld, anchorUuid,
+            Scheduler.runEntity(mover, () -> teleport.get().teleportWithCountdown(mover, sender,
+                    destination, TeleportType.TPHERE,
+                    TeleportMessages.session(messenger(), configs(), services(), mover, sender,
+                            anchorWorld, anchorUuid,
                             "teleport.tp.cancelled", cancelledPlaceholders,
                             () -> handleSingleSuccess(sender, anchor, mover))));
         });
     }
 
-    private void handleSingleSuccess(CommandSender sender, Player anchor, Player mover) {
+    private void handleSingleSuccess(CommandSender sender,
+                                     Player anchor,
+                                     Player mover) {
         if (mover.getUniqueId().equals(anchor.getUniqueId())) {
             Map<String, String> placeholders = new LinkedHashMap<>();
             services().players().formatDisplayName(placeholders, "target", anchor.getUniqueId());
@@ -106,7 +125,10 @@ public final class TphereCommand extends BaseCommand {
 
     // Everyone-online path
 
-    private void teleportAll(CommandSender sender, Player anchor, List<Player> movers, String[] args) {
+    private void teleportAll(CommandSender sender,
+                             Player anchor,
+                             List<Player> movers,
+                             String[] args) {
         completeCooldown(sender, args);
         UUID anchorUuid = anchor.getUniqueId();
 
@@ -118,8 +140,10 @@ public final class TphereCommand extends BaseCommand {
                 DestinationSource destination = DestinationSource.ofPlayer(anchorUuid);
                 World anchorWorld = anchor.getWorld();
 
-                Scheduler.runEntity(mover, () -> teleport.get().teleportWithCountdown(mover, sender, destination, TeleportType.TPHERE,
-                        TeleportMessages.session(messenger(), configs(), services(), mover, mover, anchorWorld, anchorUuid,
+                Scheduler.runEntity(mover, () -> teleport.get().teleportWithCountdown(mover, sender,
+                        destination, TeleportType.TPHERE,
+                        TeleportMessages.session(messenger(), configs(), services(), mover, mover,
+                                anchorWorld, anchorUuid,
                                 "teleport.tp.cancelled", cancelledPlaceholders,
                                 () -> handleAllSuccess(sender, mover))));
             });
@@ -127,7 +151,8 @@ public final class TphereCommand extends BaseCommand {
         messenger().send(sender, configs().lang().get("teleport.tp.all"));
     }
 
-    private void handleAllSuccess(CommandSender sender, Player mover) {
+    private void handleAllSuccess(CommandSender sender,
+                                  Player mover) {
         notifyTarget(sender, mover.getUniqueId(), configs().lang().get("teleport.tp.by.to-self"), Map.of());
     }
 }

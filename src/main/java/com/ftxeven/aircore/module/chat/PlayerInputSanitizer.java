@@ -21,7 +21,9 @@ public final class PlayerInputSanitizer {
     private PlayerInputSanitizer() {
     }
 
-    public static String sanitize(String raw, MessageFormat mode, Permissible sender) {
+    public static String sanitize(String raw,
+                                  MessageFormat mode,
+                                  Permissible sender) {
         boolean legacyAllowed = mode != MessageFormat.MINI;
         boolean miniAllowed = mode != MessageFormat.LEGACY;
 
@@ -35,11 +37,13 @@ public final class PlayerInputSanitizer {
 
         int i = 0;
         int length = raw.length();
+
         while (i < length) {
             char c = raw.charAt(i);
 
             if (legacyAllowed && (c == '&' || c == '§')) {
                 int end = tryLegacy(raw, i, legacyHex, legacyCode, out, literal, sender);
+
                 if (end > i) {
                     i = end;
                     continue;
@@ -48,6 +52,7 @@ public final class PlayerInputSanitizer {
 
             if (miniAllowed && c == '<') {
                 int end = tryMini(raw, i, miniName, out, literal, sender, open);
+
                 if (end > i) {
                     i = end;
                     continue;
@@ -57,29 +62,50 @@ public final class PlayerInputSanitizer {
             literal.append(c);
             i++;
         }
+
         flushLiteral(out, literal);
+
         return out.toString();
     }
 
-    private static int tryLegacy(String raw, int pos, Matcher hex, Matcher code, StringBuilder out, StringBuilder literal, Permissible sender) {
+    private static int tryLegacy(String raw,
+                                 int pos,
+                                 Matcher hex,
+                                 Matcher code,
+                                 StringBuilder out,
+                                 StringBuilder literal,
+                                 Permissible sender) {
         if (hex.find(pos) && hex.start() == pos) {
             flushLiteral(out, literal);
+
             boolean allowed = sender.hasPermission(Permissions.Access.color("hex"));
             emit(out, raw.substring(pos, hex.end()), "<#" + hex.group(1) + ">", allowed);
+
             return hex.end();
         }
+
         if (code.find(pos) && code.start() == pos) {
             flushLiteral(out, literal);
+
             char letter = Character.toLowerCase(code.group(1).charAt(0));
             String tagName = LegacyCodeTranslator.tagFor(letter);
             boolean allowed = checkTagPermission(tagName, "", sender);
+
             emit(out, raw.substring(pos, code.end()), "<" + tagName + ">", allowed);
+
             return code.end();
         }
+
         return pos;
     }
 
-    private static int tryMini(String raw, int pos, Matcher name, StringBuilder out, StringBuilder literal, Permissible sender, Deque<OpenTag> open) {
+    private static int tryMini(String raw,
+                               int pos,
+                               Matcher name,
+                               StringBuilder out,
+                               StringBuilder literal,
+                               Permissible sender,
+                               Deque<OpenTag> open) {
         if (!(name.find(pos) && name.start() == pos)) {
             return pos;
         }
@@ -87,40 +113,59 @@ public final class PlayerInputSanitizer {
         boolean closing = raw.charAt(pos + 1) == '/';
         String tagName = name.group(1).toLowerCase(Locale.ROOT);
         int close = findTagEnd(raw, name.end());
+
         if (close < 0) {
             return pos;
         }
 
-        String args = closing ? "" : raw.substring(name.end(), close);
+        String args = closing
+                ? ""
+                : raw.substring(name.end(), close);
+
         flushLiteral(out, literal);
 
-        boolean allowed = closing ? resolveClose(tagName, sender, open) : resolveOpen(tagName, args, sender, open);
+        boolean allowed = closing
+                ? resolveClose(tagName, sender, open)
+                : resolveOpen(tagName, args, sender, open);
+
         String rawTag = raw.substring(pos, close + 1);
         emit(out, rawTag, rawTag, allowed);
+
         return close + 1;
     }
 
-    private static boolean resolveOpen(String name, String args, Permissible sender, Deque<OpenTag> open) {
+    private static boolean resolveOpen(String name,
+                                       String args,
+                                       Permissible sender,
+                                       Deque<OpenTag> open) {
         boolean allowed = checkTagPermission(name, args, sender);
         open.push(new OpenTag(name, allowed));
+
         return allowed;
     }
 
-    private static boolean resolveClose(String name, Permissible sender, Deque<OpenTag> open) {
-        for (Iterator<OpenTag> it = open.iterator(); it.hasNext(); ) {
+    private static boolean resolveClose(String name,
+                                        Permissible sender,
+                                        Deque<OpenTag> open) {
+        for (Iterator<OpenTag> it = open.iterator(); it.hasNext();) {
             OpenTag tag = it.next();
+
             if (tag.name().equals(name)) {
                 it.remove();
                 return tag.allowed();
             }
         }
+
         return checkTagPermission(name, "", sender);
     }
 
-    private static boolean checkTagPermission(String name, String args, Permissible sender) {
+    private static boolean checkTagPermission(String name,
+                                              String args,
+                                              Permissible sender) {
         if (name.startsWith("#")) {
             return sender.hasPermission(Permissions.Access.color("hex"));
         }
+
         return switch (name) {
             case "reset" -> sender.hasPermission(Permissions.Access.format("reset"));
             case "black", "dark_blue", "dark_green", "dark_aqua", "dark_red", "dark_purple", "gold", "gray",
@@ -154,21 +199,27 @@ public final class PlayerInputSanitizer {
         };
     }
 
-    private static boolean colorArgPermission(String args, Permissible sender) {
+    private static boolean colorArgPermission(String args,
+                                              Permissible sender) {
         String value = firstArg(args);
+
         return value.startsWith("#")
                 ? sender.hasPermission(Permissions.Access.color("hex"))
                 : sender.hasPermission(Permissions.Access.color(value));
     }
 
-    private static boolean clickPermission(String args, Permissible sender) {
+    private static boolean clickPermission(String args,
+                                           Permissible sender) {
         String action = firstArg(args);
+
         if (action.equals("open_url") || action.equals("copy_to_clipboard")) {
             return sender.hasPermission(Permissions.Access.click(true));
         }
+
         if (action.equals("run_command") || action.equals("suggest_command")) {
             return sender.hasPermission(Permissions.Access.click(false));
         }
+
         return false;
     }
 
@@ -176,32 +227,42 @@ public final class PlayerInputSanitizer {
         if (!args.startsWith(":")) {
             return "";
         }
+
         String body = args.substring(1);
         int colon = body.indexOf(':');
+
         return (colon < 0 ? body : body.substring(0, colon)).toLowerCase(Locale.ROOT);
     }
 
-    private static void emit(StringBuilder out, String rawMatch, String functional, boolean allowed) {
+    private static void emit(StringBuilder out,
+                             String rawMatch,
+                             String functional,
+                             boolean allowed) {
         out.append(allowed ? functional : MiniText.mini().escapeTags(rawMatch));
     }
 
-    private static void flushLiteral(StringBuilder out, StringBuilder literal) {
+    private static void flushLiteral(StringBuilder out,
+                                     StringBuilder literal) {
         if (!literal.isEmpty()) {
             out.append(MiniText.mini().escapeTags(literal.toString()));
             literal.setLength(0);
         }
     }
 
-    private static int findTagEnd(String input, int from) {
+    private static int findTagEnd(String input,
+                                  int from) {
         boolean inQuotes = false;
+
         for (int i = from; i < input.length(); i++) {
             char c = input.charAt(i);
+
             if (c == '\'') {
                 inQuotes = !inQuotes;
             } else if (c == '>' && !inQuotes) {
                 return i;
             }
         }
+
         return -1;
     }
 

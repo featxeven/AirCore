@@ -13,16 +13,19 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public record KitParams(@Nullable Integer cooldownSeconds, @Nullable Boolean oneTime,
-                        @Nullable Boolean dropOnFullInventory, @Nullable Boolean exactSlots,
+public record KitParams(@Nullable Integer cooldownSeconds,
+                        @Nullable Boolean oneTime,
+                        @Nullable Boolean dropOnFullInventory,
+                        @Nullable Boolean exactSlots,
                         @Nullable Boolean requiresPermission) {
-
-    public static final KitParams NONE = new KitParams(null, null, null, null, null);
 
     public sealed interface Result {
         record Success(KitParams params) implements Result {}
+
         record UnknownParam(String token) implements Result {}
-        record InvalidValue(String param, String value) implements Result {}
+
+        record InvalidValue(String param,
+                            String value) implements Result {}
     }
 
     private static final String COOLDOWN = "cooldown";
@@ -62,21 +65,25 @@ public record KitParams(@Nullable Integer cooldownSeconds, @Nullable Boolean one
                     if (seconds.isEmpty()) return new Result.InvalidValue(key, value);
                     cooldownSeconds = seconds.getAsInt();
                 }
+
                 case ONE_TIME -> {
                     Boolean parsed = FlagTokens.parseBoolean(value);
                     if (parsed == null) return new Result.InvalidValue(key, value);
                     oneTime = parsed;
                 }
+
                 case DROP_ON_FULL_INVENTORY -> {
                     Boolean parsed = FlagTokens.parseBoolean(value);
                     if (parsed == null) return new Result.InvalidValue(key, value);
                     dropOnFullInventory = parsed;
                 }
+
                 case EXACT_SLOTS -> {
                     Boolean parsed = FlagTokens.parseBoolean(value);
                     if (parsed == null) return new Result.InvalidValue(key, value);
                     exactSlots = parsed;
                 }
+
                 case REQUIRES_PERMISSION -> {
                     Boolean parsed = FlagTokens.parseBoolean(value);
                     if (parsed == null) return new Result.InvalidValue(key, value);
@@ -85,10 +92,16 @@ public record KitParams(@Nullable Integer cooldownSeconds, @Nullable Boolean one
             }
         }
 
-        return new Result.Success(new KitParams(cooldownSeconds, oneTime, dropOnFullInventory, exactSlots, requiresPermission));
+        return new Result.Success(new KitParams(
+                cooldownSeconds,
+                oneTime,
+                dropOnFullInventory,
+                exactSlots,
+                requiresPermission));
     }
 
-    public static List<String> suggestTokens(String[] priorTokens, String currentToken) {
+    public static List<String> suggestTokens(String[] priorTokens,
+                                             String currentToken) {
         return FlagTokens.suggestTokens(FLAGS, priorTokens, currentToken, key -> List.of());
     }
 
@@ -96,8 +109,11 @@ public record KitParams(@Nullable Integer cooldownSeconds, @Nullable Boolean one
         if (raw == null || raw.isBlank()) {
             return OptionalInt.empty();
         }
+
         String compact = raw.trim().replaceAll("\\s+", "");
-        return isDigitsOnly(compact) ? safeParseInt(compact) : parseDurationSegments(compact);
+        return isDigitsOnly(compact)
+                ? safeParseInt(compact)
+                : parseDurationSegments(compact);
     }
 
     private static OptionalInt parseDurationSegments(String compact) {
@@ -126,7 +142,9 @@ public record KitParams(@Nullable Integer cooldownSeconds, @Nullable Boolean one
             consumed = matcher.end();
         }
 
-        if (consumed != compact.length() || consumed == 0 || totalSeconds > Integer.MAX_VALUE) {
+        if (consumed != compact.length()
+                || consumed == 0
+                || totalSeconds > Integer.MAX_VALUE) {
             return OptionalInt.empty();
         }
         return OptionalInt.of((int) totalSeconds);
@@ -135,7 +153,10 @@ public record KitParams(@Nullable Integer cooldownSeconds, @Nullable Boolean one
     private static OptionalInt safeParseInt(String digits) {
         try {
             long value = Long.parseLong(digits);
-            return value >= 0 && value <= Integer.MAX_VALUE ? OptionalInt.of((int) value) : OptionalInt.empty();
+
+            return value >= 0 && value <= Integer.MAX_VALUE
+                    ? OptionalInt.of((int) value)
+                    : OptionalInt.empty();
         } catch (NumberFormatException e) {
             return OptionalInt.empty();
         }
@@ -145,11 +166,13 @@ public record KitParams(@Nullable Integer cooldownSeconds, @Nullable Boolean one
         if (value.isEmpty()) {
             return false;
         }
+
         for (int i = 0; i < value.length(); i++) {
             if (!Character.isDigit(value.charAt(i))) {
                 return false;
             }
         }
+
         return true;
     }
 }

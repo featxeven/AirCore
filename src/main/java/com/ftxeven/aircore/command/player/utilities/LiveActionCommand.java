@@ -12,19 +12,25 @@ import org.bukkit.entity.Player;
 import java.util.Optional;
 
 /**
- * The shape shared by /heal, /feed, /repair, /repairall, /clearinventory and /kill
+ * The shape shared by /heal, /feed, /repair, /repairall, /clearinventory and /kill.
  */
 public abstract class LiveActionCommand extends BaseCommand {
 
     /** lang keys for one action. {@code errorBase} is prefixed to the reason a target was skipped. */
-    public record Keys(String self, String other, String by, String all, String errorBase) {}
+    public record Keys(String self,
+                       String other,
+                       String by,
+                       String all,
+                       String errorBase) {}
 
     private final String key;
     private final Keys keys;
     private final ScopeAccess access;
     private final LiveActionRunner runner;
 
-    protected LiveActionCommand(Context ctx, String key, Keys keys) {
+    protected LiveActionCommand(Context ctx,
+                                String key,
+                                Keys keys) {
         super(ctx, key);
         this.key = key;
         this.keys = keys;
@@ -36,7 +42,9 @@ public abstract class LiveActionCommand extends BaseCommand {
     protected abstract Optional<String> apply(Player target);
 
     @Override
-    public String permission() { return Permissions.Command.of(key); }
+    public String permission() {
+        return Permissions.Command.of(key);
+    }
 
     @Override
     public int minArgs(CommandSender sender) {
@@ -54,16 +62,23 @@ public abstract class LiveActionCommand extends BaseCommand {
     }
 
     @Override
-    public final void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public final void execute(CommandSender sender,
+                              String label,
+                              String subLabel,
+                              String[] args) {
         String typed = args.length > 0 ? args[0] : null;
         resolveLiveScope(sender, typed, access, scope -> onResolved(sender, scope, args));
     }
 
-    protected void onResolved(CommandSender sender, LiveScope scope, String[] args) {
+    protected void onResolved(CommandSender sender,
+                              LiveScope scope,
+                              String[] args) {
         act(sender, scope, args);
     }
 
-    protected final void act(CommandSender sender, LiveScope scope, String[] args) {
+    protected final void act(CommandSender sender,
+                             LiveScope scope,
+                             String[] args) {
         runner.run(sender, scope, keys, this::apply, () -> completeCooldown(sender, args));
     }
 }

@@ -27,7 +27,9 @@ public final class PlayerweatherCommand extends BaseCommand {
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
     public int minArgs(CommandSender sender) {
@@ -45,7 +47,10 @@ public final class PlayerweatherCommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Optional<String> resolved = resolveAction(args[0]);
         if (resolved.isEmpty()) {
             sendUsageError(sender, label, subLabel);
@@ -62,10 +67,15 @@ public final class PlayerweatherCommand extends BaseCommand {
                 bulkSummary(action)));
     }
 
-    private void applyOne(CommandSender sender, Scope.Single target, String action, PlayerProfile.PersonalWeather weather, String[] args) {
+    private void applyOne(CommandSender sender,
+                          Scope.Single target,
+                          String action,
+                          PlayerProfile.PersonalWeather weather,
+                          String[] args) {
         runOnOwner(target, online -> {
             if (weather != null && online.isPresent()
-                    && blockedByWorldRestriction(sender, online.get(), target.self(), MainConfig.RestrictedFeature.CUSTOM_WEATHER)) {
+                    && blockedByWorldRestriction(sender, online.get(), target.self(),
+                    MainConfig.RestrictedFeature.CUSTOM_WEATHER)) {
                 return;
             }
             boolean changed = target.profile().playerWeather() != weather;
@@ -76,7 +86,10 @@ public final class PlayerweatherCommand extends BaseCommand {
         });
     }
 
-    private void applyLive(CommandSender sender, Player player, PlayerProfile.PersonalWeather weather, String action) {
+    private void applyLive(CommandSender sender,
+                           Player player,
+                           PlayerProfile.PersonalWeather weather,
+                           String action) {
         if (weather != null && isWorldRestrictedFor(sender, player, MainConfig.RestrictedFeature.CUSTOM_WEATHER)) {
             return;
         }
@@ -90,7 +103,8 @@ public final class PlayerweatherCommand extends BaseCommand {
         }
     }
 
-    private void applyToPlayer(Player player, PlayerProfile.PersonalWeather weather) {
+    private void applyToPlayer(Player player,
+                               PlayerProfile.PersonalWeather weather) {
         if (weather != null) {
             player.setPlayerWeather(weather.toBukkit());
         } else {
@@ -98,10 +112,13 @@ public final class PlayerweatherCommand extends BaseCommand {
         }
     }
 
-    private void notifyResult(CommandSender sender, UUID uuid, String action) {
+    private void notifyResult(CommandSender sender,
+                              UUID uuid,
+                              String action) {
         boolean reset = action.equals(RESET);
         String key = "utilities.weather.player." + (reset ? "reset" : "set") + ".by";
-        notifyTarget(sender, uuid, configs().lang().get(key), reset ? Map.of() : Map.of("weather", weatherLabel(action)));
+        notifyTarget(sender, uuid, configs().lang().get(key),
+                reset ? Map.of() : Map.of("weather", weatherLabel(action)));
     }
 
     private Scopes.BulkSummary bulkSummary(String action) {
@@ -111,8 +128,12 @@ public final class PlayerweatherCommand extends BaseCommand {
                 reset ? Map.of() : Map.of("weather", weatherLabel(action)));
     }
 
-    private void announceResult(CommandSender sender, UUID targetUuid, boolean self, boolean changed,
-                                String action, PlayerProfile.PersonalWeather weather) {
+    private void announceResult(CommandSender sender,
+                                UUID targetUuid,
+                                boolean self,
+                                boolean changed,
+                                String action,
+                                PlayerProfile.PersonalWeather weather) {
         String keyBase = "utilities.weather.player." + (weather == null ? "reset" : "set");
         announce(sender, targetUuid, self, changed,
                 keyBase + ".self", keyBase + ".other", keyBase + ".by",
@@ -121,7 +142,9 @@ public final class PlayerweatherCommand extends BaseCommand {
 
     private PlayerProfile.PersonalWeather toPersonalWeather(String action) {
         if (action.equals(RESET)) return null;
-        return action.equals("clear") ? PlayerProfile.PersonalWeather.CLEAR : PlayerProfile.PersonalWeather.THUNDER;
+        return action.equals("clear")
+                ? PlayerProfile.PersonalWeather.CLEAR
+                : PlayerProfile.PersonalWeather.THUNDER;
     }
 
     private String weatherLabel(String action) {

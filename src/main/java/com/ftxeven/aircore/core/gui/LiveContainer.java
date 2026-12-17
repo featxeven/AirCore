@@ -9,13 +9,17 @@ public interface LiveContainer {
 
     boolean canModify();
 
-    boolean accepts(int slot, @Nullable ItemStack incoming);
+    boolean accepts(int slot,
+                    @Nullable ItemStack incoming);
 
     boolean isBacked(int slot);
 
-    @Nullable ItemStack receive(GuiSession session, ItemStack incoming);
+    @Nullable ItemStack receive(GuiSession session,
+                                ItemStack incoming);
 
-    void placeDirect(GuiSession session, int slot, ItemStack incoming);
+    void placeDirect(GuiSession session,
+                     int slot,
+                     ItemStack incoming);
 
     void reconcile(GuiSession session);
 

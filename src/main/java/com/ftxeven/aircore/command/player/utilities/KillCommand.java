@@ -7,8 +7,13 @@ import java.util.Optional;
 public final class KillCommand extends LiveActionCommand {
 
     public KillCommand(Context ctx) {
-        super(ctx, "kill", new Keys("utilities.kill.self", "utilities.kill.other", "utilities.kill.by",
-                "utilities.kill.all", "utilities.kill.errors."));
+        super(ctx, "kill", new Keys(
+                "utilities.kill.self",
+                "utilities.kill.other",
+                "utilities.kill.by",
+                "utilities.kill.all",
+                "utilities.kill.errors."
+        ));
     }
 
     @Override

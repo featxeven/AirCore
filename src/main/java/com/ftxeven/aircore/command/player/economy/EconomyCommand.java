@@ -1,6 +1,7 @@
 package com.ftxeven.aircore.command.player.economy;
 
 import com.ftxeven.aircore.command.BaseCommand;
+import com.ftxeven.aircore.database.repository.PlayerRepository;
 import com.ftxeven.aircore.module.economy.EconomyModule;
 import com.ftxeven.aircore.module.economy.balance.BalanceLedger;
 import com.ftxeven.aircore.permission.Permissions;
@@ -31,25 +32,34 @@ public final class EconomyCommand extends BaseCommand {
 
     private final Supplier<EconomyModule> economyModule;
 
-    public EconomyCommand(Context ctx, Supplier<EconomyModule> economyModule) {
+    public EconomyCommand(Context ctx,
+                          Supplier<EconomyModule> economyModule) {
         super(ctx, KEY);
         this.economyModule = economyModule;
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public int minArgs() { return 2; }
+    public int minArgs() {
+        return 2;
+    }
 
     @Override
-    public int maxArgs(CommandSender sender, String[] args) {
+    public int maxArgs(CommandSender sender,
+                       String[] args) {
         boolean isReset = args.length > 0 && resolveAction(args[0]).filter(RESET::equals).isPresent();
         return isReset ? 2 : 3;
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Optional<String> resolved = resolveAction(args[0]);
         if (resolved.isEmpty()) {
             sendUsageError(sender, label, subLabel);
@@ -70,20 +80,27 @@ public final class EconomyCommand extends BaseCommand {
 
         if (selectors().isAll(targetToken)) {
             if (!checkPermission(sender, Permissions.Command.all(actionKey))) return;
-            withAmount(sender, action, needsAmount, args, amount -> applyToOnline(sender, action, amount, args));
+            withAmount(sender, action, needsAmount, args,
+                    amount -> applyToOnline(sender, action, amount, args));
             return;
         }
         if (selectors().isServer(targetToken)) {
             if (!checkPermission(sender, Permissions.Command.server(actionKey))) return;
-            withAmount(sender, action, needsAmount, args, amount -> applyToServer(sender, action, amount, args));
+            withAmount(sender, action, needsAmount, args,
+                    amount -> applyToServer(sender, action, amount, args));
             return;
         }
 
         resolveTarget(sender, targetToken, target ->
-                withAmount(sender, action, needsAmount, args, amount -> applySingle(sender, target.uuid(), action, amount, args)));
+                withAmount(sender, action, needsAmount, args,
+                        amount -> applySingle(sender, target.uuid(), action, amount, args)));
     }
 
-    private void withAmount(CommandSender sender, String action, boolean needsAmount, String[] args, Consumer<OptionalDouble> onValid) {
+    private void withAmount(CommandSender sender,
+                            String action,
+                            boolean needsAmount,
+                            String[] args,
+                            Consumer<OptionalDouble> onValid) {
         if (!needsAmount) {
             onValid.accept(OptionalDouble.empty());
             return;
@@ -100,14 +117,21 @@ public final class EconomyCommand extends BaseCommand {
 
     // Single target
 
-    private void applySingle(CommandSender sender, UUID targetUuid, String action, OptionalDouble amount, String[] args) {
+    private void applySingle(CommandSender sender,
+                             UUID targetUuid,
+                             String action,
+                             OptionalDouble amount,
+                             String[] args) {
         Scheduler.continueOn(sender, economyModule.get().balances().prepareBypassFlags(targetUuid), (ignored, error) -> {
             BalanceLedger balances = economyModule.get().balances();
             double before = balances.balance(targetUuid);
             switch (action) {
-                case GIVE -> respondToVerdict(sender, targetUuid, balances.deposit(targetUuid, amount.getAsDouble()), before, action, amount.getAsDouble(), args);
-                case TAKE -> respondToVerdict(sender, targetUuid, balances.withdraw(targetUuid, amount.getAsDouble()), before, action, amount.getAsDouble(), args);
-                case SET -> respondToVerdict(sender, targetUuid, balances.set(targetUuid, amount.getAsDouble()), before, action, amount.getAsDouble(), args);
+                case GIVE -> respondToVerdict(sender, targetUuid,
+                        balances.deposit(targetUuid, amount.getAsDouble()), before, action, amount.getAsDouble(), args);
+                case TAKE -> respondToVerdict(sender, targetUuid,
+                        balances.withdraw(targetUuid, amount.getAsDouble()), before, action, amount.getAsDouble(), args);
+                case SET -> respondToVerdict(sender, targetUuid,
+                        balances.set(targetUuid, amount.getAsDouble()), before, action, amount.getAsDouble(), args);
                 case RESET -> {
                     balances.reset(targetUuid);
                     completeCooldown(sender, args);
@@ -118,8 +142,13 @@ public final class EconomyCommand extends BaseCommand {
         });
     }
 
-    private void respondToVerdict(CommandSender sender, UUID targetUuid, BalanceLedger.Verdict verdict, double before,
-                                  String action, double amount, String[] args) {
+    private void respondToVerdict(CommandSender sender,
+                                  UUID targetUuid,
+                                  BalanceLedger.Verdict verdict,
+                                  double before,
+                                  String action,
+                                  double amount,
+                                  String[] args) {
         switch (verdict) {
             case BalanceLedger.Verdict.Success ignored -> {
                 completeCooldown(sender, args);
@@ -137,7 +166,8 @@ public final class EconomyCommand extends BaseCommand {
         }
     }
 
-    private void sendBoundsError(CommandSender sender, BalanceLedger.Verdict verdict) {
+    private void sendBoundsError(CommandSender sender,
+                                 BalanceLedger.Verdict verdict) {
         Map<String, String> placeholders = new LinkedHashMap<>();
         switch (verdict) {
             case BalanceLedger.Verdict.BelowMin belowMin -> {
@@ -148,13 +178,17 @@ public final class EconomyCommand extends BaseCommand {
                 economyModule.get().formatter().formatInto(placeholders, "max", aboveMax.max());
                 messenger().send(sender, configs().lang().get("economy.errors.above-max"), placeholders);
             }
-            case BalanceLedger.Verdict.Success ignored -> { }
+            case BalanceLedger.Verdict.Success ignored -> {
+            }
         }
     }
 
     // Bulk: online players
 
-    private void applyToOnline(CommandSender sender, String action, OptionalDouble amount, String[] args) {
+    private void applyToOnline(CommandSender sender,
+                               String action,
+                               OptionalDouble amount,
+                               String[] args) {
         List<Player> online = List.copyOf(Bukkit.getOnlinePlayers());
         BalanceLedger balances = economyModule.get().balances();
         CompletableFuture<?>[] prepared = online.stream()
@@ -170,14 +204,19 @@ public final class EconomyCommand extends BaseCommand {
         });
     }
 
-    private void applyBulk(CommandSender sender, BalanceLedger balances, UUID uuid, String action, OptionalDouble amount) {
+    private void applyBulk(CommandSender sender,
+                           BalanceLedger balances,
+                           UUID uuid,
+                           String action,
+                           OptionalDouble amount) {
         double before = balances.balance(uuid);
         switch (action) {
             case GIVE -> balances.deposit(uuid, amount.getAsDouble());
             case TAKE -> balances.withdraw(uuid, amount.getAsDouble());
             case SET -> balances.set(uuid, amount.getAsDouble());
             case RESET -> balances.reset(uuid);
-            default -> { }
+            default -> {
+            }
         }
         if (balances.balance(uuid) == before) {
             return;
@@ -189,7 +228,10 @@ public final class EconomyCommand extends BaseCommand {
 
     // Bulk: everyone stored (@server)
 
-    private void applyToServer(CommandSender sender, String action, OptionalDouble amount, String[] args) {
+    private void applyToServer(CommandSender sender,
+                               String action,
+                               OptionalDouble amount,
+                               String[] args) {
         BalanceLedger balances = economyModule.get().balances();
 
         if (action.equals(SET)) {
@@ -212,7 +254,8 @@ public final class EconomyCommand extends BaseCommand {
                     case TAKE -> balances.withdrawAllServerWide(amount.getAsDouble());
                     case SET -> balances.setAllServerWide(amount.getAsDouble());
                     case RESET -> balances.resetAllServerWide();
-                    default -> { }
+                    default -> {
+                    }
                 }
             } catch (RuntimeException e) {
                 Scheduler.runGlobal(() -> messenger().send(sender, configs().lang().get("errors.database")));
@@ -227,7 +270,10 @@ public final class EconomyCommand extends BaseCommand {
         });
     }
 
-    private void notifyOnlineOfBulkChange(CommandSender sender, String action, OptionalDouble amount, Map<UUID, Double> before) {
+    private void notifyOnlineOfBulkChange(CommandSender sender,
+                                          String action,
+                                          OptionalDouble amount,
+                                          Map<UUID, Double> before) {
         BalanceLedger balances = economyModule.get().balances();
         Map<String, String> placeholders = new LinkedHashMap<>();
         amount.ifPresent(value -> economyModule.get().formatter().formatInto(placeholders, "amount", value));
@@ -242,7 +288,10 @@ public final class EconomyCommand extends BaseCommand {
         }
     }
 
-    private void announceBulkResult(CommandSender sender, String action, String scopeKey, OptionalDouble amount) {
+    private void announceBulkResult(CommandSender sender,
+                                    String action,
+                                    String scopeKey,
+                                    OptionalDouble amount) {
         Map<String, String> placeholders = new LinkedHashMap<>();
         amount.ifPresent(value -> economyModule.get().formatter().formatInto(placeholders, "amount", value));
         messenger().send(sender, configs().lang().get("economy." + action + "." + scopeKey), placeholders);

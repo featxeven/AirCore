@@ -20,7 +20,8 @@ public final class LayoutGuiRegistry {
     private final LayoutConfigReader reader;
     private final Map<ConfigurationSection, LayoutConfig> cache = new ConcurrentHashMap<>();
 
-    public LayoutGuiRegistry(JavaPlugin plugin, GuiManager guis) {
+    public LayoutGuiRegistry(JavaPlugin plugin,
+                             GuiManager guis) {
         this.logger = plugin.getLogger();
         this.guis = guis;
         this.reader = new LayoutConfigReader(logger);
@@ -31,10 +32,13 @@ public final class LayoutGuiRegistry {
         for (String id : guis.ids()) {
             guis.definition(id).ifPresent(config -> {
                 cacheSection(config.layout(), config.id(), config.settings().rows(), expander);
-                config.pages().values().forEach(page -> cacheSection(page.layout(), config.id(), page.settings().rows(), expander));
+                config.pages().values().forEach(page ->
+                        cacheSection(page.layout(), config.id(), page.settings().rows(), expander));
+
                 for (GuiConfig.ContextOverride override : config.contexts().values()) {
                     cacheSection(override.layout(), config.id(), override.settings().rows(), expander);
-                    override.pages().values().forEach(page -> cacheSection(page.layout(), config.id(), page.settings().rows(), expander));
+                    override.pages().values().forEach(page ->
+                            cacheSection(page.layout(), config.id(), page.settings().rows(), expander));
                 }
             });
         }
@@ -50,13 +54,19 @@ public final class LayoutGuiRegistry {
         if (section == null) {
             return LayoutConfig.EMPTY;
         }
+
         return cache.computeIfAbsent(section, s ->
-                reader.read(s, guis.shared(), new AliasExpander(guis.shared().aliases(), logger), config.settings().rows(), "GUI '" + config.id() + "' layout"));
+                reader.read(s, guis.shared(), new AliasExpander(guis.shared().aliases(), logger),
+                        config.settings().rows(), "GUI '" + config.id() + "' layout"));
     }
 
-    private void cacheSection(@Nullable ConfigurationSection section, String guiId, int rows, AliasExpander expander) {
+    private void cacheSection(@Nullable ConfigurationSection section,
+                              String guiId,
+                              int rows,
+                              AliasExpander expander) {
         if (section != null) {
-            cache.computeIfAbsent(section, s -> reader.read(s, guis.shared(), expander, rows, "GUI '" + guiId + "' layout"));
+            cache.computeIfAbsent(section, s ->
+                    reader.read(s, guis.shared(), expander, rows, "GUI '" + guiId + "' layout"));
         }
     }
 }

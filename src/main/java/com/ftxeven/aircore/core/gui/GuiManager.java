@@ -69,9 +69,16 @@ public final class GuiManager {
 
     private BiConsumer<Player, GuiSession> staleClickHandler = (viewer, session) -> {};
 
-    private GuiManager(JavaPlugin plugin, GuiRegistry registry, InputRegistry input, Messenger messenger,
-                       MaterialResolver.HookResolver hooks, MaterialResolver.HeadResolver heads, PlayerNameResolver players,
-                       AnimationManager animations, CooldownFormatter cooldownFormatter, TitleUpdater titles) {
+    private GuiManager(JavaPlugin plugin,
+                       GuiRegistry registry,
+                       InputRegistry input,
+                       Messenger messenger,
+                       MaterialResolver.HookResolver hooks,
+                       MaterialResolver.HeadResolver heads,
+                       PlayerNameResolver players,
+                       AnimationManager animations,
+                       CooldownFormatter cooldownFormatter,
+                       TitleUpdater titles) {
         this.logger = plugin.getLogger();
         this.registry = registry;
         this.input = input;
@@ -84,9 +91,15 @@ public final class GuiManager {
         this.conditions = new ConditionEvaluator(logger::warning);
         this.flags = new FlagGate();
         this.actions = new ActionRegistry<>();
+
         CommonActions.register(actions);
         GuiActions.register(actions);
-        this.dispatcher = new ActionDispatcher<>(actions, new ActionParser(logger), conditions, flags);
+
+        this.dispatcher = new ActionDispatcher<>(
+                actions,
+                new ActionParser(logger),
+                conditions,
+                flags);
 
         MaterialResolver materials = new MaterialResolver(hooks, heads, logger);
         ItemBuilder builder = new ItemBuilder(materials, messenger, logger, flags);
@@ -95,14 +108,18 @@ public final class GuiManager {
         this.renderer = new GuiRenderer(items);
     }
 
-    public static Builder builder(JavaPlugin plugin, Messenger messenger, AnimationManager animations) {
+    public static Builder builder(JavaPlugin plugin,
+                                  Messenger messenger,
+                                  AnimationManager animations) {
         return new Builder(plugin, messenger, animations);
     }
 
     public static final class Builder {
+
         private final JavaPlugin plugin;
         private final Messenger messenger;
         private final AnimationManager animations;
+
         private MaterialResolver.HookResolver hooks = MaterialResolver.HookResolver.NONE;
         private MaterialResolver.HeadResolver heads = MaterialResolver.HeadResolver.NONE;
         private PlayerNameResolver players = PlayerNameResolver.NONE;
@@ -111,7 +128,9 @@ public final class GuiManager {
         private Set<String> reservedPaths = Set.of();
         private Set<String> layoutReplaceKeys = Set.of();
 
-        private Builder(JavaPlugin plugin, Messenger messenger, AnimationManager animations) {
+        private Builder(JavaPlugin plugin,
+                        Messenger messenger,
+                        AnimationManager animations) {
             this.plugin = plugin;
             this.messenger = messenger;
             this.animations = animations;
@@ -154,12 +173,26 @@ public final class GuiManager {
 
         public @Nullable GuiManager build() {
             GuiRegistry registry = new GuiRegistry(plugin, reservedPaths, layoutReplaceKeys);
-            if (!registry.load()) return null;
+            if (!registry.load()) {
+                return null;
+            }
 
             InputRegistry input = new InputRegistry(plugin, messenger);
-            if (!input.load(new AliasExpander(registry.shared().aliases(), plugin.getLogger()))) return null;
+            if (!input.load(new AliasExpander(registry.shared().aliases(), plugin.getLogger()))) {
+                return null;
+            }
 
-            return new GuiManager(plugin, registry, input, messenger, hooks, heads, players, animations, cooldownFormatter, titles);
+            return new GuiManager(
+                    plugin,
+                    registry,
+                    input,
+                    messenger,
+                    hooks,
+                    heads,
+                    players,
+                    animations,
+                    cooldownFormatter,
+                    titles);
         }
     }
 
@@ -171,7 +204,8 @@ public final class GuiManager {
         return renderer;
     }
 
-    public GuiManager dynamicRenderer(String guiId, GuiRenderer.DynamicRenderer renderer) {
+    public GuiManager dynamicRenderer(String guiId,
+                                      GuiRenderer.DynamicRenderer renderer) {
         this.renderer.dynamicRenderer(guiId, renderer);
         return this;
     }
@@ -212,71 +246,98 @@ public final class GuiManager {
     public boolean reload() {
         boolean guisOk = registry.reload();
         boolean inputOk = input.reload(new AliasExpander(registry.shared().aliases(), logger));
+
         closeAll();
+
         return guisOk && inputOk;
     }
 
     // Opening / closing
 
     // plain entry point for anything that isn't itself gui-to-gui navigation
-    public void open(Player viewer, String guiId, Map<String, String> placeholders) {
+
+    public void open(Player viewer,
+                     String guiId,
+                     Map<String, String> placeholders) {
         open(viewer, guiId, placeholders, OpenOptions.DEFAULT);
     }
 
     // full open, resolved by id
-    public void open(Player viewer, String guiId, Map<String, String> placeholders, OpenOptions options) {
+
+    public void open(Player viewer,
+                     String guiId,
+                     Map<String, String> placeholders,
+                     OpenOptions options) {
         Optional<GuiConfig> definition = registry.get(guiId);
         if (definition.isEmpty()) {
             logger.warning("Tried to open unknown GUI '" + guiId + "' for " + viewer.getName());
             return;
         }
+
         open(viewer, definition.get(), placeholders, options);
     }
 
     // Full open, config already in hand - the canonical implementation everything above (and
     // refresh()/resume(), below) funnels into
-    public void open(Player viewer, GuiConfig definition, Map<String, String> placeholders, OpenOptions options) {
+
+    public void open(Player viewer,
+                     GuiConfig definition,
+                     Map<String, String> placeholders,
+                     OpenOptions options) {
         GuiSession previous = sessions.get(viewer.getUniqueId());
         if (previous != null) {
             previous.settle();
         }
+
         boolean reopen = options.kind() == OpenOptions.Kind.REOPEN && previous != null;
         boolean fireActions = options.kind() == OpenOptions.Kind.ENTRY;
         List<String> originChain = reopen ? previous.originChain() : options.ancestorChain();
 
         GuiConfig effective = definition.effective(originChain);
-
         long openTick = reopen ? previous.openTick() : animations.currentTick();
 
-        GuiSession session = new GuiSession(viewer.getUniqueId(), effective, placeholders, options.flagResolver(), openTick, originChain);
+        GuiSession session = new GuiSession(
+                viewer.getUniqueId(),
+                effective,
+                placeholders,
+                options.flagResolver(),
+                openTick,
+                originChain);
+
         if (reopen) {
             session.inheritRuntimeState(previous);
         } else if (previous != null) {
             session.inheritCooldowns(previous);
         }
+
         options.attributes().forEach(session::attribute);
         session.placeholders().put("previous_gui", previousGuiPlaceholder(session));
         session.placeholders().put("gui", session.definition().id());
 
         renderer.prepare(viewer, session);
+
         GuiSettings settings = session.definition().settings();
         session.attachInventory(Bukkit.createInventory(null, Math.max(1, settings.rows()) * 9));
         sessions.put(viewer.getUniqueId(), session);
 
         if (previous != null) {
             previous.deactivate();
+
             if (fireActions) {
                 runActions(previous.definition().settings().closeActions(), viewer, previous, "<close-actions>");
             }
         }
 
         renderer.draw(viewer, session);
+
         Inventory window = createWindow(viewer, session);
         syncLiveContext(viewer, session);
         viewer.openInventory(window);
+
         if (fireActions) {
             runActions(settings.openActions(), viewer, session, "<open-actions>");
         }
+
         session.refreshTask(scheduleAutoRefresh(viewer, session));
     }
 
@@ -285,18 +346,23 @@ public final class GuiManager {
         return back != null ? back.screen().guiId() : "null";
     }
 
-    private Inventory createWindow(Player viewer, GuiSession session) {
+    private Inventory createWindow(Player viewer,
+                                   GuiSession session) {
         Inventory contents = session.inventory();
         Component title = renderTitle(viewer, session);
         Inventory window = Bukkit.createInventory(null, contents.getSize(), title);
+
         window.setContents(contents.getContents());
         session.title(title);
         session.attachInventory(window);
+
         return window;
     }
 
     // The one place a session's title is rendered, so opening a GUI and updating its title in place can't drift apart
-    private Component renderTitle(Player viewer, GuiSession session) {
+
+    private Component renderTitle(Player viewer,
+                                  GuiSession session) {
         return messenger.renderLine(viewer, session.definition().settings().title(), session.placeholders());
     }
 
@@ -307,47 +373,71 @@ public final class GuiManager {
     // Pausing for chat/dialog/sign input
 
     // closes the viewer's inventory without ending the session
+
     public void pauseForInput(Player viewer) {
         GuiSession session = sessions.get(viewer.getUniqueId());
         if (session == null) {
             return;
         }
+
         session.awaitingInput(true);
+
         if (viewer.getOpenInventory().getTopInventory().equals(session.inventory())) {
             viewer.closeInventory();
         }
     }
 
     // Reopens the exact session paused by pauseForInput()
+
     public void resume(Player viewer) {
         GuiSession session = sessions.get(viewer.getUniqueId());
         if (session == null || !session.awaitingInput()) {
             return;
         }
+
         session.awaitingInput(false);
         reopenOrRedraw(viewer, session, true);
     }
 
     // [open] context:true - back navigation
+
     public void openBack(Player viewer) {
         GuiSession current = sessions.get(viewer.getUniqueId());
         if (current == null) {
             return;
         }
+
         GuiContext back = current.navBack();
         if (back == null) {
-            logger.warning("'context:true' back-navigation requested for " + viewer.getName() + " but there is no previous gui to return to");
+            logger.warning("'context:true' back-navigation requested for " + viewer.getName()
+                    + " but there is no previous gui to return to");
             return;
         }
 
-        GuiActionContext navContext = context(viewer, current, "<back-navigation>", current.placeholders(), back.flagResolver());
+        GuiActionContext navContext = context(
+                viewer,
+                current,
+                "<back-navigation>",
+                current.placeholders(),
+                back.flagResolver());
+
         ScreenState currentLive = ScreenState.liveStateOf(current);
+
         // back always resumes the screen where it was left, unless a restore:<page:...> pinned another page
-        ScreenState restored = ForwardNavigation.resolveForwardState(navContext, back.screen(), currentLive,
+        ScreenState restored = ForwardNavigation.resolveForwardState(
+                navContext,
+                back.screen(),
+                currentLive,
                 ForwardNavigation.parse("page:resume", navContext));
 
-        OpenOptions options = OpenOptions.forScreen(back.flagResolver(), back.screen(), restored,
-                back.previous(), back.originChain(), back.arguments());
+        OpenOptions options = OpenOptions.forScreen(
+                back.flagResolver(),
+                back.screen(),
+                restored,
+                back.previous(),
+                back.originChain(),
+                back.arguments());
+
         open(viewer, back.screen().guiId(), new LinkedHashMap<>(current.placeholders()), options);
     }
 
@@ -358,25 +448,32 @@ public final class GuiManager {
         if (session != null) {
             session.deactivate();
         }
+
         return session;
     }
 
-    private @Nullable GuiSession terminate(Player viewer, boolean runCloseActions) {
+    private @Nullable GuiSession terminate(Player viewer,
+                                           boolean runCloseActions) {
         GuiSession session = removeSession(viewer.getUniqueId());
+
         if (session != null && runCloseActions) {
             runActions(session.definition().settings().closeActions(), viewer, session, "<close-actions>");
         }
+
         return session;
     }
 
-    private void endSession(Player viewer, boolean closeInventory) {
+    private void endSession(Player viewer,
+                            boolean closeInventory) {
         GuiSession session = terminate(viewer, true);
         if (session == null) {
             return;
         }
+
         if (closeInventory && viewer.getOpenInventory().getTopInventory().equals(session.inventory())) {
             viewer.closeInventory();
         }
+
         forgetContext(viewer.getUniqueId());
         input.disconnect(viewer.getUniqueId()); // drop any input prompt this session was awaiting
     }
@@ -395,7 +492,11 @@ public final class GuiManager {
                 continue;
             }
 
-            boolean scheduled = Scheduler.runEntity(player, () -> close(player), () -> disconnect(uuid)).isPresent();
+            boolean scheduled = Scheduler.runEntity(
+                    player,
+                    () -> close(player),
+                    () -> disconnect(uuid)).isPresent();
+
             if (!scheduled) {
                 disconnect(uuid); // already retired
             }
@@ -429,22 +530,33 @@ public final class GuiManager {
         }
     }
 
-    public void redrawIfCurrent(Player viewer, GuiSession session) {
+    public void redrawIfCurrent(Player viewer,
+                                GuiSession session) {
         if (sessions.get(viewer.getUniqueId()) != session || session.awaitingInput()) {
             return;
         }
+
         reopenOrRedraw(viewer, session, false);
     }
 
-    private void reopenOrRedraw(Player viewer, GuiSession session, boolean reshow) {
+    private void reopenOrRedraw(Player viewer,
+                                GuiSession session,
+                                boolean reshow) {
         if (session.definition().settings().forceReopen()) {
             if (!retitleInPlace(viewer, session, reshow)) {
-                open(viewer, session.baseDefinition(), session.placeholders(), OpenOptions.silentReopen(session.flagResolver()));
+                open(
+                        viewer,
+                        session.baseDefinition(),
+                        session.placeholders(),
+                        OpenOptions.silentReopen(session.flagResolver()));
             }
+
             return;
         }
+
         renderer.render(viewer, session);
         syncLiveContext(viewer, session);
+
         if (reshow) {
             viewer.openInventory(session.inventory());
         }
@@ -453,7 +565,10 @@ public final class GuiManager {
     // force-reopen exists to keep a title current. For GUIs that opt in (DynamicRenderer#updatesTitleInPlace) that
     // is done on the window the viewer already has open, so nothing is closed or reopened. Returns false when it
     // can't be done
-    private boolean retitleInPlace(Player viewer, GuiSession session, boolean reshow) {
+
+    private boolean retitleInPlace(Player viewer,
+                                   GuiSession session,
+                                   boolean reshow) {
         if (reshow || !titles.supported() || !renderer.updatesTitleInPlace(session)
                 || !session.inventory().equals(viewer.getOpenInventory().getTopInventory())) {
             return false;
@@ -467,18 +582,22 @@ public final class GuiManager {
         if (title.equals(session.title())) {
             return true; // nothing to send
         }
+
         if (!titles.update(viewer, title)) {
             return false;
         }
+
         session.title(title);
         return true;
     }
 
-    private @Nullable ScheduledTask scheduleAutoRefresh(Player viewer, GuiSession session) {
+    private @Nullable ScheduledTask scheduleAutoRefresh(Player viewer,
+                                                        GuiSession session) {
         int interval = session.definition().settings().refreshInterval();
         if (interval <= 0) {
             return null;
         }
+
         return Scheduler.runEntityTimer(viewer, () -> {
             if (session.active() && !session.awaitingInput()) {
                 refresh(viewer);
@@ -488,25 +607,32 @@ public final class GuiManager {
 
     // Per-screen context memory
 
-    public ScreenState liveState(UUID player, ScreenKey screen) {
+    public ScreenState liveState(UUID player,
+                                 ScreenKey screen) {
         return context.liveState(player, screen);
     }
 
-    public LockedContext lockedContext(UUID player, ScreenKey screen) {
+    public LockedContext lockedContext(UUID player,
+                                       ScreenKey screen) {
         return context.locked(player, screen);
     }
 
-    public void lockContextFields(UUID player, ScreenKey screen, @Nullable Integer page, Map<String, String> attributes) {
+    public void lockContextFields(UUID player,
+                                  ScreenKey screen,
+                                  @Nullable Integer page,
+                                  Map<String, String> attributes) {
         context.lock(player, screen, page, attributes);
     }
 
-    private void syncLiveContext(Player viewer, GuiSession session) {
+    private void syncLiveContext(Player viewer,
+                                 GuiSession session) {
         context.recordLive(viewer.getUniqueId(), session.screenKey(), ScreenState.liveStateOf(session));
     }
 
     // Clicks
 
-    public void handleClick(InventoryClickEvent event, Player viewer) {
+    public void handleClick(InventoryClickEvent event,
+                            Player viewer) {
         GuiSession session = sessions.get(viewer.getUniqueId());
         if (session == null || !event.getInventory().equals(session.inventory())) {
             return;
@@ -523,7 +649,9 @@ public final class GuiManager {
         handleStaticClick(event, viewer, session);
     }
 
-    private void handleStaticClick(InventoryClickEvent event, Player viewer, GuiSession session) {
+    private void handleStaticClick(InventoryClickEvent event,
+                                   Player viewer,
+                                   GuiSession session) {
         event.setCancelled(true);
 
         if (event.getClickedInventory() == null || !event.getClickedInventory().equals(session.inventory())) {
@@ -543,6 +671,7 @@ public final class GuiManager {
         int slot = event.getSlot();
         GuiSession.DynamicSlot beforeResync = session.dynamicSlot(slot);
         boolean dynamicEntry = beforeResync != null;
+
         if (!hasLiveAction(viewer, session, slot, type)) {
             return; // nothing would run for this click
         }
@@ -567,31 +696,50 @@ public final class GuiManager {
 
         ItemResolver.ResolvedFields resolved = dynamic != null
                 ? dynamic.resolved()
-                : items.resolveFields(item.template(), viewer, session.placeholders(), session.flagResolver(), session.openTick(), null);
+                : items.resolveFields(
+                item.template(),
+                viewer,
+                session.placeholders(),
+                session.flagResolver(),
+                session.openTick(),
+                null);
+
         if (resolved == null) {
             return;
         }
+
         String key = dynamic != null ? dynamic.key() : item.key();
 
         double remaining = session.checkAndStartCooldown(key, resolved.cooldown(), now);
         if (remaining > 0) {
             if (resolved.cooldownMessage() != null) {
-                messenger.send(viewer, List.of(resolved.cooldownMessage()), Map.of("timeout", formatCooldown(remaining)));
+                messenger.send(
+                        viewer,
+                        List.of(resolved.cooldownMessage()),
+                        Map.of("timeout", formatCooldown(remaining)));
             }
+
             return;
         }
 
         List<String> clickActions = resolved.actions().get(type);
         if (clickActions != null && !clickActions.isEmpty()) {
-            Map<String, String> placeholders = dynamic != null ? dynamic.placeholders() : session.placeholders();
-            dispatcher.run(clickActions, context(viewer, session, key, placeholders, resolved.flagResolver()));
+            Map<String, String> placeholders = dynamic != null
+                    ? dynamic.placeholders()
+                    : session.placeholders();
+
+            dispatcher.run(
+                    clickActions,
+                    context(viewer, session, key, placeholders, resolved.flagResolver()));
+
             redrawIfCurrent(viewer, session);
         }
     }
 
     // Drags
 
-    public void handleDrag(InventoryDragEvent event, Player viewer) {
+    public void handleDrag(InventoryDragEvent event,
+                           Player viewer) {
         GuiSession session = sessions.get(viewer.getUniqueId());
         if (session == null || !event.getInventory().equals(session.inventory())) {
             return;
@@ -605,9 +753,11 @@ public final class GuiManager {
 
         int topSize = session.inventory().getSize();
         boolean touchesTop = event.getRawSlots().stream().anyMatch(slot -> slot < topSize);
+
         if (!touchesTop) {
             return;
         }
+
         if (!live.canModify()) {
             event.setCancelled(true);
             return;
@@ -618,10 +768,12 @@ public final class GuiManager {
 
         int acceptedAmount = 0;
         int rejectedAmount = 0;
+
         for (Map.Entry<Integer, ItemStack> entry : newItems.entrySet()) {
             int rawSlot = entry.getKey();
             ItemStack current = event.getView().getItem(rawSlot);
             int delta = entry.getValue().getAmount() - (isEmpty(current) ? 0 : current.getAmount());
+
             if (rawSlot < topSize && !live.accepts(rawSlot, incoming)) {
                 rejectedAmount += delta;
             } else {
@@ -638,6 +790,7 @@ public final class GuiManager {
 
         for (Map.Entry<Integer, ItemStack> entry : newItems.entrySet()) {
             int rawSlot = entry.getKey();
+
             if (rawSlot >= topSize || live.accepts(rawSlot, incoming)) {
                 event.getView().setItem(rawSlot, entry.getValue());
             }
@@ -649,6 +802,7 @@ public final class GuiManager {
             if (!isEmpty(cursor) && !cursor.isSimilar(incoming)) {
                 return;
             }
+
             int remaining = incoming.getAmount() - handedOut;
             viewer.setItemOnCursor(remaining > 0 ? withAmount(incoming, remaining) : null);
         }, 1L);
@@ -656,7 +810,8 @@ public final class GuiManager {
         scheduleReconcile(viewer, session, live);
     }
 
-    private static ItemStack withAmount(ItemStack template, int amount) {
+    private static ItemStack withAmount(ItemStack template,
+                                        int amount) {
         ItemStack copy = template.clone();
         copy.setAmount(amount);
         return copy;
@@ -664,7 +819,10 @@ public final class GuiManager {
 
     // Live-container clicks
 
-    private void handleLiveContainerClick(InventoryClickEvent event, Player viewer, GuiSession session, LiveContainer live) {
+    private void handleLiveContainerClick(InventoryClickEvent event,
+                                          Player viewer,
+                                          GuiSession session,
+                                          LiveContainer live) {
         Inventory top = session.inventory();
         Inventory clicked = event.getClickedInventory();
 
@@ -674,14 +832,17 @@ public final class GuiManager {
 
         if (clicked != null && clicked.equals(top)) {
             int slot = event.getSlot();
+
             if (!live.isBound(slot)) {
                 handleStaticClick(event, viewer, session);
                 return;
             }
+
             if (!live.canModify()) {
                 event.setCancelled(true);
                 return;
             }
+
             handleTopClick(event, viewer, session, live, slot);
             return;
         }
@@ -691,11 +852,16 @@ public final class GuiManager {
                 event.setCancelled(true);
                 return;
             }
+
             handleShiftIntoContainer(event, session, live);
         }
     }
 
-    private void handleTopClick(InventoryClickEvent event, Player viewer, GuiSession session, LiveContainer live, int slot) {
+    private void handleTopClick(InventoryClickEvent event,
+                                Player viewer,
+                                GuiSession session,
+                                LiveContainer live,
+                                int slot) {
         ItemStack incoming = incomingItemFor(event, viewer);
 
         if (!live.accepts(slot, incoming)) {
@@ -705,6 +871,7 @@ public final class GuiManager {
 
         if (event.getClick() != ClickType.DOUBLE_CLICK && !live.isBacked(slot)) {
             event.setCancelled(true);
+
             if (!isEmpty(incoming)) {
                 live.placeDirect(session, slot, incoming);
                 clearIncomingSource(event, viewer);
@@ -712,7 +879,8 @@ public final class GuiManager {
         }
     }
 
-    private void clearIncomingSource(InventoryClickEvent event, Player viewer) {
+    private void clearIncomingSource(InventoryClickEvent event,
+                                     Player viewer) {
         switch (event.getClick()) {
             case NUMBER_KEY -> event.getView().getBottomInventory().setItem(event.getHotbarButton(), null);
             case SWAP_OFFHAND -> viewer.getInventory().setItemInOffHand(null);
@@ -720,7 +888,8 @@ public final class GuiManager {
         }
     }
 
-    private @Nullable ItemStack incomingItemFor(InventoryClickEvent event, Player viewer) {
+    private @Nullable ItemStack incomingItemFor(InventoryClickEvent event,
+                                                Player viewer) {
         return switch (event.getClick()) {
             case NUMBER_KEY -> event.getView().getBottomInventory().getItem(event.getHotbarButton());
             case SWAP_OFFHAND -> viewer.getInventory().getItemInOffHand();
@@ -728,7 +897,9 @@ public final class GuiManager {
         };
     }
 
-    private void handleShiftIntoContainer(InventoryClickEvent event, GuiSession session, LiveContainer live) {
+    private void handleShiftIntoContainer(InventoryClickEvent event,
+                                          GuiSession session,
+                                          LiveContainer live) {
         ItemStack source = event.getCurrentItem();
         if (source == null || source.getType().isAir()) {
             return;
@@ -738,12 +909,17 @@ public final class GuiManager {
 
         ItemStack leftover = live.receive(session, source.clone());
         Inventory bottom = event.getClickedInventory();
+
         if (bottom != null) {
-            bottom.setItem(event.getSlot(), leftover != null && leftover.getAmount() > 0 ? leftover : null);
+            bottom.setItem(
+                    event.getSlot(),
+                    leftover != null && leftover.getAmount() > 0 ? leftover : null);
         }
     }
 
-    private void scheduleReconcile(Player viewer, GuiSession session, LiveContainer live) {
+    private void scheduleReconcile(Player viewer,
+                                   GuiSession session,
+                                   LiveContainer live) {
         Scheduler.runEntityLater(viewer, () -> {
             if (session.active() && session.liveContainer() == live) {
                 live.reconcile(session);
@@ -759,16 +935,27 @@ public final class GuiManager {
         return click == ClickType.SHIFT_LEFT || click == ClickType.SHIFT_RIGHT;
     }
 
-    private boolean hasLiveAction(Player viewer, GuiSession session, int slot, ItemConfig.ClickType type) {
+    private boolean hasLiveAction(Player viewer,
+                                  GuiSession session,
+                                  int slot,
+                                  ItemConfig.ClickType type) {
         GuiSession.DynamicSlot dynamic = session.dynamicSlot(slot);
         ItemConfig item = dynamic == null ? session.itemAt(slot) : null;
+
         if (dynamic == null && item == null) {
             return false;
         }
 
         ItemResolver.ResolvedFields resolved = dynamic != null
                 ? dynamic.resolved()
-                : items.resolveFields(item.template(), viewer, session.placeholders(), session.flagResolver(), session.openTick(), null);
+                : items.resolveFields(
+                        item.template(),
+                        viewer,
+                        session.placeholders(),
+                        session.flagResolver(),
+                        session.openTick(),
+                        null);
+
         if (resolved == null) {
             return false;
         }
@@ -779,35 +966,50 @@ public final class GuiManager {
 
     // A dynamic slot is keyed by position. A resync triggered by this click can reseat different
     // (but otherwise valid) content into the slot once the backing data set shrinks or reorders
-    private static boolean identityChanged(GuiSession.DynamicSlot before, @Nullable GuiSession.DynamicSlot after) {
+
+    private static boolean identityChanged(GuiSession.DynamicSlot before,
+                                           @Nullable GuiSession.DynamicSlot after) {
         String identity = before.entryId();
         if (identity == null) {
             return false;
         }
+
         return after == null || !identity.equals(after.entryId());
     }
 
     // A stale click's resync can silently correct session.page()/placeholders
-    private void notifyStaleClick(Player viewer, GuiSession session) {
+
+    private void notifyStaleClick(Player viewer,
+                                  GuiSession session) {
         if (session.definition().settings().forceReopen()) {
-            open(viewer, session.baseDefinition(), session.placeholders(), OpenOptions.silentReopen(session.flagResolver()));
+            open(
+                    viewer,
+                    session.baseDefinition(),
+                    session.placeholders(),
+                    OpenOptions.silentReopen(session.flagResolver()));
+
             GuiSession reopened = sessions.get(viewer.getUniqueId());
             if (reopened == null) {
                 return;
             }
+
             session = reopened;
         }
+
         staleClickHandler.accept(viewer, session);
     }
 
-    public void handleClose(Player viewer, Inventory closedInventory) {
+    public void handleClose(Player viewer,
+                            Inventory closedInventory) {
         GuiSession session = sessions.get(viewer.getUniqueId());
         if (session == null || !session.inventory().equals(closedInventory)) {
             return;
         }
+
         if (session.awaitingInput()) {
             return;
         }
+
         endSession(viewer, false);
     }
 
@@ -815,19 +1017,37 @@ public final class GuiManager {
         return cooldownFormatter.format(seconds);
     }
 
-    private void runActions(List<String> lines, Player viewer, GuiSession session, String itemKey) {
+    private void runActions(List<String> lines,
+                            Player viewer,
+                            GuiSession session,
+                            String itemKey) {
         if (!lines.isEmpty()) {
-            dispatcher.run(lines, context(viewer, session, itemKey, session.placeholders(), session.flagResolver()));
+            dispatcher.run(
+                    lines,
+                    context(viewer, session, itemKey, session.placeholders(), session.flagResolver()));
         }
     }
 
-    private GuiActionContext context(Player viewer, GuiSession session, String itemKey, Map<String, String> placeholders, Function<String, String> flagResolver) {
-        return new GuiActionContext(viewer, session, this, messenger, placeholders,
-                Placeholders.resolver(viewer, placeholders), flagResolver, itemKey, logger);
+    private GuiActionContext context(Player viewer,
+                                     GuiSession session,
+                                     String itemKey,
+                                     Map<String, String> placeholders,
+                                     Function<String, String> flagResolver) {
+        return new GuiActionContext(
+                viewer,
+                session,
+                this,
+                messenger,
+                placeholders,
+                Placeholders.resolver(viewer, placeholders),
+                flagResolver,
+                itemKey,
+                logger);
     }
 
     @FunctionalInterface
     public interface PlayerNameResolver {
+
         PlayerNameResolver NONE = name -> null;
 
         @Nullable UUID resolve(String name);
@@ -835,16 +1055,27 @@ public final class GuiManager {
 
     @FunctionalInterface
     public interface CooldownFormatter {
+
         CooldownFormatter NONE = seconds -> String.valueOf(Math.max(1L, (long) Math.ceil(seconds)));
 
         String format(double secondsRemaining);
     }
 
     // Changes the title of a window that is already open
+
     public interface TitleUpdater {
+
         TitleUpdater NONE = new TitleUpdater() {
-            @Override public boolean supported() { return false; }
-            @Override public boolean update(Player viewer, Component title) { return false; }
+            @Override
+            public boolean supported() {
+                return false;
+            }
+
+            @Override
+            public boolean update(Player viewer,
+                                  Component title) {
+                return false;
+            }
         };
 
         // whether titles can currently be changed in place
@@ -852,8 +1083,10 @@ public final class GuiManager {
 
         // Sets the title of the GUI window the viewer has open, leaving its contents and the cursor as they are.
         // false means nothing was changed and the caller should reopen the GUI instead
-        boolean update(Player viewer, Component title);
+        boolean update(Player viewer,
+                       Component title);
 
-        default void close() {}
+        default void close() {
+        }
     }
 }

@@ -16,25 +16,37 @@ public final class InvseeCommand extends BaseCommand {
 
     private final PluginGuiManager guis;
 
-    public InvseeCommand(Context ctx, PluginGuiManager guis) {
+    public InvseeCommand(Context ctx,
+                         PluginGuiManager guis) {
         super(ctx, KEY);
         this.guis = guis;
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public boolean playerOnly() { return true; }
+    public boolean playerOnly() {
+        return true;
+    }
 
     @Override
-    public int minArgs() { return 1; }
+    public int minArgs() {
+        return 1;
+    }
 
     @Override
-    public int maxArgs() { return 1; }
+    public int maxArgs() {
+        return 1;
+    }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Player viewer = (Player) sender;
         String typed = args[0];
 

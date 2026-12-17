@@ -31,7 +31,10 @@ public final class CustomizeAction implements ActionRegistry.Handler<GuiActionCo
     private final GuiManager guis;
     private final Logger logger;
 
-    public CustomizeAction(ConfigManager configs, Supplier<HomesModule> homes, GuiManager guis, Logger logger) {
+    public CustomizeAction(ConfigManager configs,
+                           Supplier<HomesModule> homes,
+                           GuiManager guis,
+                           Logger logger) {
         this.configs = configs;
         this.homes = homes;
         this.guis = guis;
@@ -39,11 +42,13 @@ public final class CustomizeAction implements ActionRegistry.Handler<GuiActionCo
     }
 
     @Override
-    public void execute(GuiActionContext context, String args) {
+    public void execute(GuiActionContext context,
+                        String args) {
         String type = ActionArgs.requireType(context, VERB, args);
         if (type == null) {
             return;
         }
+
         switch (type) {
             case "home" -> customizeHome(context, args);
             default -> ActionArgs.warnUnknownType(context, VERB, type);
@@ -52,22 +57,28 @@ public final class CustomizeAction implements ActionRegistry.Handler<GuiActionCo
 
     // home
 
-    private void customizeHome(GuiActionContext context, String args) {
+    private void customizeHome(GuiActionContext context,
+                               String args) {
         String guiId = ActionTokens.parse(args).get("gui");
         if (guiId != null && !guiId.isBlank()) {
             openCustomizeGui(context, args, guiId);
             return;
         }
+
         applyIcon(context, args);
     }
 
     // '[customize] type:home gui:<gui> id:<home> restore:<...>'
-    private void openCustomizeGui(GuiActionContext context, String args, String guiId) {
+
+    private void openCustomizeGui(GuiActionContext context,
+                                  String args,
+                                  String guiId) {
         if (!ActionSupport.guiEnabled(guis, guiId)) {
             logger.warning("Action '[customize] type:home gui:" + guiId + "' points at gui '" + guiId
                     + "', which isn't a registered/enabled GUI - it will not do anything until this is fixed");
             return;
         }
+
         String homeName = ActionSupport.resolveArgOrAttribute(context, args, "id");
         if (homeName == null) {
             logger.warning("Action '[customize] type:home gui:" + guiId + "' is missing a required 'id:' argument "
@@ -80,6 +91,7 @@ public final class CustomizeAction implements ActionRegistry.Handler<GuiActionCo
         if (!owner.equals(player.getUniqueId())) {
             return; // someone else's home
         }
+
         Home home = homes.get().find(owner, homeName).orElse(null);
         if (home == null) {
             return; // stale click
@@ -87,26 +99,39 @@ public final class CustomizeAction implements ActionRegistry.Handler<GuiActionCo
 
         GuiSession current = context.session();
         ScreenState currentLive = ScreenState.liveStateOf(current);
-        ForwardNavigation.applyRestore(context, current, currentLive, ForwardNavigation.parse(args, context, "id"));
 
-        ScreenOpener.open(context, guiId, Map.of("id", homeName), Map.of("home", homeName),
+        ForwardNavigation.applyRestore(
+                context,
+                current,
+                currentLive,
+                ForwardNavigation.parse(args, context, "id"));
+
+        ScreenOpener.open(
+                context,
+                guiId,
+                Map.of("id", homeName),
+                Map.of("home", homeName),
                 GuiFlags.forHome(player, configs.filter(), owner, home, homes.get().homeResolver(owner)));
     }
 
     // '[customize] type:home icon:<icon|all>'
-    private void applyIcon(GuiActionContext context, String args) {
+
+    private void applyIcon(GuiActionContext context,
+                           String args) {
         String homeName = ActionSupport.resolveArgOrAttribute(context, args, "id");
         if (homeName == null) {
             logger.warning("Action '[customize] type:home' has no 'id:' argument and this screen has no home "
                     + "context to fall back on - it will not do anything until this is fixed");
             return;
         }
+
         String rawIcon = ActionTokens.parse(args).get("icon");
         if (rawIcon == null || rawIcon.isBlank()) {
             logger.warning("Action '[customize] type:home' on a home context is missing a required 'icon:' "
                     + "argument - it will not do anything until this is fixed");
             return;
         }
+
         String iconToken = Placeholders.apply(context.viewer(), rawIcon, context.placeholders());
 
         Player player = context.viewer();
@@ -115,22 +140,27 @@ public final class CustomizeAction implements ActionRegistry.Handler<GuiActionCo
         if (!owner.equals(player.getUniqueId())) {
             return;
         }
+
         if (homes.get().find(owner, homeName).isEmpty()) {
             return; // deleted out from under this screen
         }
+
         if (!canAssign(player, iconToken)) {
             return; // locked icon
         }
 
         String icon = iconToken.equalsIgnoreCase(FilterConfig.ALL_ID) ? null : iconToken;
         homes.get().setIcon(owner, homeName, icon);
+
         ActionSupport.refreshLater(context);
     }
 
-    private boolean canAssign(Player player, String iconToken) {
+    private boolean canAssign(Player player,
+                              String iconToken) {
         if (iconToken.equalsIgnoreCase(FilterConfig.ALL_ID)) {
             return true; // resetting to the default icon never needs a permission
         }
+
         return configs.filter().homeIcon(iconToken)
                 .map(icon -> icon.isAccessibleTo(player))
                 .orElse(false);

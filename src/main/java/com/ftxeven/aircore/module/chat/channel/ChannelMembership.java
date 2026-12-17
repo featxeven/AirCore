@@ -22,7 +22,9 @@ public final class ChannelMembership {
     private final PlayerService players;
     private final Map<UUID, String> current = new ConcurrentHashMap<>();
 
-    public ChannelMembership(ConfigManager configs, Messenger messenger, PlayerService players) {
+    public ChannelMembership(ConfigManager configs,
+                             Messenger messenger,
+                             PlayerService players) {
         this.configs = configs;
         this.messenger = messenger;
         this.players = players;
@@ -36,7 +38,8 @@ public final class ChannelMembership {
         return current(player.getUniqueId());
     }
 
-    public void switchTo(Player player, String channelKey) {
+    public void switchTo(Player player,
+                         String channelKey) {
         String previousKey = current(player);
         boolean changed = !previousKey.equals(channelKey);
 
@@ -45,6 +48,7 @@ public final class ChannelMembership {
         }
 
         current.put(player.getUniqueId(), channelKey);
+
         if (configs.chat().channels().rememberChannel()) {
             players.updateChatChannel(player.getUniqueId(), channelKey);
         }
@@ -56,11 +60,13 @@ public final class ChannelMembership {
 
     public List<Player> membersOf(String channelKey) {
         List<Player> members = new ArrayList<>();
+
         for (Player online : Bukkit.getOnlinePlayers()) {
             if (current(online).equals(channelKey)) {
                 members.add(online);
             }
         }
+
         return members;
     }
 
@@ -72,23 +78,30 @@ public final class ChannelMembership {
 
     private String resolveInitial(UUID uuid) {
         ChatConfig.Channels channels = configs.chat().channels();
+
         String saved = channels.rememberChannel()
                 ? players.peek(uuid).map(PlayerProfile::chatChannel).orElse(null)
                 : null;
+
         if (saved != null && channels.definitions().containsKey(saved)) {
             return saved;
         }
 
         // no valid saved channel yet
         String resolved = channels.defaultChannel();
+
         if (channels.rememberChannel()) {
             players.updateChatChannel(uuid, resolved);
         }
+
         return resolved;
     }
 
-    private void announceMembershipChange(Player player, String channelKey, String langKey) {
+    private void announceMembershipChange(Player player,
+                                          String channelKey,
+                                          String langKey) {
         ChatConfig.ChannelDefinition definition = configs.chat().channels().definitions().get(channelKey);
+
         if (definition == null || !definition.announceMembership()) {
             return;
         }

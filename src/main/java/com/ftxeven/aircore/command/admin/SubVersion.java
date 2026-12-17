@@ -23,22 +23,42 @@ public final class SubVersion implements CommandHandler {
     }
 
     @Override
-    public String name() { return "version"; }
+    public String name() {
+        return "version";
+    }
 
     @Override
-    public String permission() { return Permissions.ADMIN; }
+    public String permission() {
+        return Permissions.ADMIN;
+    }
 
     @Override
-    public String usage() { return "/aircore version"; }
+    public String usage() {
+        return "/aircore version";
+    }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         String current = plugin.getPluginMeta().getVersion();
-        messenger.send(sender, configs.lang().get("general.commands.version"), Map.of("version", current));
+
+        messenger.send(
+                sender,
+                configs.lang().get("general.commands.version"),
+                Map.of("version", current)
+        );
 
         if (Version.isOutdated()) {
-            messenger.send(sender, configs.lang().get("general.commands.outdated"),
-                    Map.of("current", current, "latest", Version.getLatest()));
+            messenger.send(
+                    sender,
+                    configs.lang().get("general.commands.outdated"),
+                    Map.of(
+                            "current", current,
+                            "latest", Version.getLatest()
+                    )
+            );
         }
     }
 }

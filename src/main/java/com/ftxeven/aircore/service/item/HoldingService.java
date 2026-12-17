@@ -14,37 +14,49 @@ public final class HoldingService {
 
     private final Map<UUID, Map<HoldingKind, ItemStack[]>> held = new ConcurrentHashMap<>();
 
-    public ItemStack[] snapshot(UUID uuid, HoldingKind kind, int size) {
+    public ItemStack[] snapshot(UUID uuid,
+                                HoldingKind kind,
+                                int size) {
         ItemStack[] stored = heldOf(uuid).get(kind);
         ItemStack[] copy = new ItemStack[size];
+
         if (stored != null) {
             for (int i = 0; i < Math.min(stored.length, size); i++) {
                 copy[i] = clone(stored[i]);
             }
         }
+
         return copy;
     }
 
-    public void store(UUID uuid, HoldingKind kind, ItemStack[] contents) {
+    public void store(UUID uuid,
+                      HoldingKind kind,
+                      ItemStack[] contents) {
         if (isEmpty(contents)) {
             clear(uuid, kind);
+
             return;
         }
+
         held.computeIfAbsent(uuid, key -> new EnumMap<>(HoldingKind.class)).put(kind, cloneAll(contents));
     }
 
-    public void clear(UUID uuid, HoldingKind kind) {
+    public void clear(UUID uuid,
+                      HoldingKind kind) {
         held.computeIfPresent(uuid, (key, byKind) -> {
             byKind.remove(kind);
+
             return byKind.isEmpty() ? null : byKind;
         });
     }
 
-    public int count(UUID uuid, HoldingKind kind) {
+    public int count(UUID uuid,
+                     HoldingKind kind) {
         return count(heldOf(uuid).get(kind));
     }
 
-    public void returnAll(Player player, HoldingKind kind) {
+    public void returnAll(Player player,
+                          HoldingKind kind) {
         UUID uuid = player.getUniqueId();
         ItemStack[] contents = heldOf(uuid).get(kind);
         clear(uuid, kind);
@@ -53,18 +65,22 @@ public final class HoldingService {
 
     public void handleQuit(Player player) {
         Map<HoldingKind, ItemStack[]> byKind = held.remove(player.getUniqueId());
+
         if (byKind == null) {
             return;
         }
+
         for (ItemStack[] contents : byKind.values()) {
             giveBack(player, contents);
         }
     }
 
-    private void giveBack(Player player, @Nullable ItemStack[] contents) {
+    private void giveBack(Player player,
+                          @Nullable ItemStack[] contents) {
         if (contents == null) {
             return;
         }
+
         for (ItemStack item : contents) {
             if (!isEmpty(item)) {
                 ItemDelivery.give(player, item, item.getAmount(), true);
@@ -99,9 +115,11 @@ public final class HoldingService {
 
     private static ItemStack[] cloneAll(ItemStack[] items) {
         ItemStack[] copy = new ItemStack[items.length];
+
         for (int i = 0; i < items.length; i++) {
             copy[i] = clone(items[i]);
         }
+
         return copy;
     }
 

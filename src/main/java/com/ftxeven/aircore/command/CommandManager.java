@@ -8,10 +8,10 @@ import com.ftxeven.aircore.command.player.ToggleCommand;
 import com.ftxeven.aircore.command.player.ToggleKey;
 import com.ftxeven.aircore.command.player.chat.*;
 import com.ftxeven.aircore.command.player.economy.*;
+import com.ftxeven.aircore.command.player.homes.*;
 import com.ftxeven.aircore.command.player.kits.*;
 import com.ftxeven.aircore.command.player.teleport.*;
 import com.ftxeven.aircore.command.player.utilities.*;
-import com.ftxeven.aircore.command.player.homes.*;
 import com.ftxeven.aircore.core.command.AsyncTabCompleteListener;
 import com.ftxeven.aircore.core.command.DurationUnits;
 import com.ftxeven.aircore.core.command.DynamicCommandRegistry;
@@ -37,18 +37,41 @@ public final class CommandManager {
     public CommandManager(AirCore plugin) {
         this.plugin = plugin;
 
-        this.dispatcher = new CommandDispatcher(plugin.messenger(), plugin.configs(), plugin.services());
+        this.dispatcher = new CommandDispatcher(
+                plugin.messenger(),
+                plugin.configs(),
+                plugin.services()
+        );
         this.dynamicCommands = new DynamicCommandRegistry(plugin);
         this.durationUnits = new DurationUnits(() -> plugin.configs().commands().durationUnits());
 
-        PlayerTargetResolver resolver = new PlayerTargetResolver(plugin.services().players(), plugin.configs()::main);
+        PlayerTargetResolver resolver = new PlayerTargetResolver(
+                plugin.services().players(),
+                plugin.configs()::main
+        );
         Selectors selectors = new Selectors(() -> plugin.configs().commands().selectors());
         TabCompleteEngine tabCompleteEngine = buildTabCompleteEngine(resolver, selectors);
         Feedback feedback = new Feedback(plugin.configs(), plugin.messenger(), plugin.services());
-        Scopes scopes = new Scopes(plugin.configs(), plugin.messenger(), plugin.services(), resolver, selectors, feedback);
+        Scopes scopes = new Scopes(
+                plugin.configs(),
+                plugin.messenger(),
+                plugin.services(),
+                resolver,
+                selectors,
+                feedback
+        );
 
-        this.ctx = new BaseCommand.Context(plugin.configs(), plugin.messenger(), plugin.services(),
-                plugin.modules(), resolver, tabCompleteEngine, selectors, feedback, scopes);
+        this.ctx = new BaseCommand.Context(
+                plugin.configs(),
+                plugin.messenger(),
+                plugin.services(),
+                plugin.modules(),
+                resolver,
+                tabCompleteEngine,
+                selectors,
+                feedback,
+                scopes
+        );
     }
 
     public void registerAll() {
@@ -113,11 +136,22 @@ public final class CommandManager {
         register(new DeletekitCommand(ctx, plugin.modules()::kits));
 
         // Home commands
-        HomeCommand homeCommand = new HomeCommand(ctx, plugin.modules()::homes, plugin.modules()::teleport, plugin.guis());
+        HomeCommand homeCommand = new HomeCommand(
+                ctx,
+                plugin.modules()::homes,
+                plugin.modules()::teleport,
+                plugin.guis()
+        );
         register(homeCommand);
         register(new SethomeCommand(ctx, plugin.modules()::homes));
         register(new DeletehomeCommand(ctx, plugin.modules()::homes, plugin.guis()));
-        register(new PlayerhomeCommand(ctx, plugin.modules()::homes, plugin.modules()::teleport, plugin.guis(), homeCommand));
+        register(new PlayerhomeCommand(
+                ctx,
+                plugin.modules()::homes,
+                plugin.modules()::teleport,
+                plugin.guis(),
+                homeCommand
+        ));
 
         // Utility commands
         register(new BlockCommand(ctx));
@@ -145,9 +179,11 @@ public final class CommandManager {
         register(new EnderseeCommand(ctx, plugin.guis()));
         register(new EnderchestCommand(ctx, plugin.guis()));
         register(new DisposalCommand(ctx, plugin.guis()));
+
         for (VirtualWorkstation workstation : VirtualWorkstation.values()) {
             register(new VirtualWorkstationCommand(ctx, workstation));
         }
+
         register(new CompassCommand(ctx));
         register(new HatCommand(ctx));
         register(new ItemnameCommand(ctx));
@@ -159,7 +195,13 @@ public final class CommandManager {
         if (!command.enabled()) {
             return;
         }
-        dynamicCommands.register(command.name(), command.aliases(), command.permission(), dispatcher.asExecutor(command));
+
+        dynamicCommands.register(
+                command.name(),
+                command.aliases(),
+                command.permission(),
+                dispatcher.asExecutor(command)
+        );
         commandHandlersByName.put(command.name().toLowerCase(Locale.ROOT), command);
     }
 
@@ -170,13 +212,20 @@ public final class CommandManager {
 
             CommandHandler targetCommand = commandHandlersByName.get(target.command().toLowerCase(Locale.ROOT));
             if (targetCommand == null) {
-                plugin.getLogger().warning("Shortcut '" + shortcutKey + "' in commands.yml points at '"
-                        + target.command() + "', which isn't a registered command - skipping it");
+                plugin.getLogger().warning(
+                        "Shortcut '" + shortcutKey + "' in commands.yml points at '"
+                                + target.command() + "', which isn't a registered command - skipping it"
+                );
                 continue;
             }
 
-            dynamicCommands.register(shortcutKey, entry.getValue().aliases(), targetCommand.permission(),
-                    dispatcher.asExecutor(targetCommand), typedArgs -> Shortcuts.merge(target.args(), typedArgs));
+            dynamicCommands.register(
+                    shortcutKey,
+                    entry.getValue().aliases(),
+                    targetCommand.permission(),
+                    dispatcher.asExecutor(targetCommand),
+                    typedArgs -> Shortcuts.merge(target.args(), typedArgs)
+            );
         }
     }
 
@@ -184,11 +233,21 @@ public final class CommandManager {
         new AsyncTabCompleteListener(plugin, dynamicCommands).register();
     }
 
-    private TabCompleteEngine buildTabCompleteEngine(PlayerTargetResolver resolver, Selectors selectors) {
-        var sources = TabSources.build(plugin.configs(), durationUnits, selectors, resolver,
-                plugin.services()::blocks, plugin.modules()::kits, plugin.modules()::teleport,
-                plugin.modules()::homes, plugin.getLogger()::warning);
+    private TabCompleteEngine buildTabCompleteEngine(PlayerTargetResolver resolver,
+                                                     Selectors selectors) {
+        var sources = TabSources.build(
+                plugin.configs(),
+                durationUnits,
+                selectors,
+                resolver,
+                plugin.services()::blocks,
+                plugin.modules()::kits,
+                plugin.modules()::teleport,
+                plugin.modules()::homes,
+                plugin.getLogger()::warning
+        );
         var conditions = new ConditionEvaluator(plugin.getLogger()::warning);
+
         return new TabCompleteEngine(sources, conditions);
     }
 }

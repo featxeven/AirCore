@@ -22,22 +22,31 @@ public final class TpcancelCommand extends BaseCommand {
 
     private final Supplier<TeleportModule> teleport;
 
-    public TpcancelCommand(Context ctx, Supplier<TeleportModule> teleport) {
+    public TpcancelCommand(Context ctx,
+                           Supplier<TeleportModule> teleport) {
         super(ctx, KEY);
         this.teleport = teleport;
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public boolean playerOnly() { return true; }
+    public boolean playerOnly() {
+        return true;
+    }
 
     @Override
-    public int minArgs(CommandSender sender) { return 0; }
+    public int minArgs(CommandSender sender) {
+        return 0;
+    }
 
     @Override
-    public int maxArgs(CommandSender sender) { return 1; }
+    public int maxArgs(CommandSender sender) {
+        return 1;
+    }
 
     @Override
     public String usage(CommandSender sender) {
@@ -45,7 +54,10 @@ public final class TpcancelCommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Player player = (Player) sender;
 
         if (args.length > 0 && selectors().isAll(args[0])) {
@@ -78,8 +90,10 @@ public final class TpcancelCommand extends BaseCommand {
         }
     }
 
-    private boolean cancelOne(Player player, UUID targetUuid) {
-        Optional<TeleportRequestHandler.PendingRequest> cancelled = teleport.get().requests().cancel(player.getUniqueId(), targetUuid);
+    private boolean cancelOne(Player player,
+                              UUID targetUuid) {
+        Optional<TeleportRequestHandler.PendingRequest> cancelled =
+                teleport.get().requests().cancel(player.getUniqueId(), targetUuid);
         if (cancelled.isEmpty()) {
             Map<String, String> placeholders = new LinkedHashMap<>();
             services().players().formatDisplayName(placeholders, "target", targetUuid);
@@ -94,8 +108,10 @@ public final class TpcancelCommand extends BaseCommand {
         return true;
     }
 
-    private void cancelAll(Player player, String[] args) {
-        List<TeleportRequestHandler.PendingRequest> cancelled = teleport.get().requests().cancelAll(player.getUniqueId());
+    private void cancelAll(Player player,
+                           String[] args) {
+        List<TeleportRequestHandler.PendingRequest> cancelled =
+                teleport.get().requests().cancelAll(player.getUniqueId());
         if (cancelled.isEmpty()) {
             messenger().send(player, configs().lang().get("teleport.tpa.errors.no-requests"));
             return;

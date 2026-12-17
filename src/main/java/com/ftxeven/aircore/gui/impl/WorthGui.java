@@ -15,12 +15,16 @@ public final class WorthGui extends BaseWorthGui {
 
     public static final String ROLE = "worth";
 
-    public WorthGui(ConfigManager configs, ServiceManager services, Supplier<EconomyModule> economy, PluginGuiManager guis) {
+    public WorthGui(ConfigManager configs,
+                    ServiceManager services,
+                    Supplier<EconomyModule> economy,
+                    PluginGuiManager guis) {
         super(configs, services, economy, guis);
     }
 
     @Override
-    protected List<WorthCalculator.Entry> visibleEntries(GuiSession session, List<WorthCalculator.Entry> catalog) {
+    protected List<WorthCalculator.Entry> visibleEntries(GuiSession session,
+                                                         List<WorthCalculator.Entry> catalog) {
         return catalog;
     }
 }

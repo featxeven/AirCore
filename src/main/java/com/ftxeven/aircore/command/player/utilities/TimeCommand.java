@@ -22,13 +22,16 @@ public final class TimeCommand extends BaseCommand {
 
     private final DurationUnits durationUnits;
 
-    public TimeCommand(Context ctx, DurationUnits durationUnits) {
+    public TimeCommand(Context ctx,
+                       DurationUnits durationUnits) {
         super(ctx, KEY);
         this.durationUnits = durationUnits;
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
     public int minArgs(CommandSender sender) {
@@ -36,10 +39,15 @@ public final class TimeCommand extends BaseCommand {
     }
 
     @Override
-    public int maxArgs(CommandSender sender) { return 3; }
+    public int maxArgs(CommandSender sender) {
+        return 3;
+    }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Optional<String> action = resolveAction(args[0]);
         if (action.isEmpty()) {
             sendUsageError(sender, label, subLabel);
@@ -59,7 +67,8 @@ public final class TimeCommand extends BaseCommand {
         if (worldArg != null) {
             world = Bukkit.getWorld(worldArg);
             if (world == null) {
-                messenger().send(sender, configs().lang().get("errors.general.world-not-found"), Map.of("world", worldArg));
+                messenger().send(sender, configs().lang().get("errors.general.world-not-found"),
+                        Map.of("world", worldArg));
                 return;
             }
         } else {
@@ -81,7 +90,8 @@ public final class TimeCommand extends BaseCommand {
             boolean success = applied;
             Scheduler.runTargetAware(sender, () -> {
                 if (!success) {
-                    messenger().send(sender, configs().lang().get("errors.general.world-no-clock"), Map.of("world", world.getName()));
+                    messenger().send(sender, configs().lang().get("errors.general.world-no-clock"),
+                            Map.of("world", world.getName()));
                     return;
                 }
                 completeCooldown(sender, args);
@@ -94,7 +104,11 @@ public final class TimeCommand extends BaseCommand {
         return DurationUnits.filterFor(config().tabComplete(), 2);
     }
 
-    private void sendResult(CommandSender sender, boolean isAdd, boolean explicitWorld, long ticks, World world) {
+    private void sendResult(CommandSender sender,
+                            boolean isAdd,
+                            boolean explicitWorld,
+                            long ticks,
+                            World world) {
         Map<String, String> placeholders = new LinkedHashMap<>();
         String time = isAdd
                 ? TimeFormatter.ticks(ticks, configs().main().formatting(), configs().lang())
@@ -104,9 +118,13 @@ public final class TimeCommand extends BaseCommand {
 
         if (explicitWorld) {
             placeholders.put("world", world.getName());
-            messenger().send(sender, configs().lang().get(isAdd ? "utilities.time.world.add-in" : "utilities.time.world.set-in"), placeholders);
+            messenger().send(sender,
+                    configs().lang().get(isAdd ? "utilities.time.world.add-in" : "utilities.time.world.set-in"),
+                    placeholders);
         } else {
-            messenger().send(sender, configs().lang().get(isAdd ? "utilities.time.world.add" : "utilities.time.world.set"), placeholders);
+            messenger().send(sender,
+                    configs().lang().get(isAdd ? "utilities.time.world.add" : "utilities.time.world.set"),
+                    placeholders);
         }
     }
 }

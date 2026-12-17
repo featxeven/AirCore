@@ -47,8 +47,11 @@ public final class ImportWriter {
 
     private final Set<String> claimedNicknames = new HashSet<>();
 
-    public ImportWriter(DatabaseManager database, CacheManager cache, ConfigManager configs,
-                        TransferOptions options, TransferReport report) {
+    public ImportWriter(DatabaseManager database,
+                        CacheManager cache,
+                        ConfigManager configs,
+                        TransferOptions options,
+                        TransferReport report) {
         this.database = database;
         this.cache = cache;
         this.configs = configs;
@@ -75,8 +78,14 @@ public final class ImportWriter {
 
         if (!options.dryRun()) {
             if (existing.isEmpty()) {
-                database.players().upsert(uuid, name, skinOf(imported), defaultToggles(), defaultBalance());
+                database.players().upsert(
+                        uuid,
+                        name,
+                        skinOf(imported),
+                        defaultToggles(),
+                        defaultBalance());
             }
+
             applyProfile(imported, existing.orElse(null));
             cache.players().invalidate(uuid);
         }
@@ -89,56 +98,71 @@ public final class ImportWriter {
         writeKitClaims(imported);
     }
 
-    private void applyProfile(ImportedPlayer imported, PlayerProfile existing) {
+    private void applyProfile(ImportedPlayer imported,
+                              PlayerProfile existing) {
         PlayerRepository players = database.players();
         UUID uuid = imported.uuid();
 
         if (imported.balance() != null) {
             players.updateBalance(uuid, imported.balance());
         }
+
         if (!imported.toggles().isEmpty()) {
             PlayerProfile.Toggles base = existing != null ? existing.toggles() : defaultToggles();
             players.updateToggles(uuid, mergeToggles(base, imported.toggles()));
         }
+
         if (imported.godMode() != null) {
             players.updateGodMode(uuid, imported.godMode());
         }
+
         if (imported.flightAllowed() != null) {
             players.updateFlight(uuid, new PlayerProfile.Flight(imported.flightAllowed(), false));
         }
+
         if (imported.walkSpeed() != null) {
             players.updateWalkSpeed(uuid, Math.clamp(imported.walkSpeed(), 0f, 1f));
         }
+
         if (imported.flySpeed() != null) {
             players.updateFlySpeed(uuid, Math.clamp(imported.flySpeed(), 0f, 1f));
         }
+
         if (imported.playerTime() != null) {
             players.updatePlayerTime(uuid, imported.playerTime());
         }
+
         if (imported.playerWeather() != null) {
             players.updatePlayerWeather(uuid, imported.playerWeather());
         }
+
         if (imported.lastLocation() != null) {
             players.updateLastLocation(uuid, imported.lastLocation());
         }
     }
 
     // only the toggles the source had a value for are overridden, the rest keep their current value
-    private static PlayerProfile.Toggles mergeToggles(PlayerProfile.Toggles base, Map<ToggleKey, Boolean> values) {
+    private static PlayerProfile.Toggles mergeToggles(PlayerProfile.Toggles base,
+                                                      Map<ToggleKey, Boolean> values) {
         PlayerProfile.Toggles result = base;
+
         for (Map.Entry<ToggleKey, Boolean> entry : values.entrySet()) {
             result = entry.getKey().with(result, entry.getValue());
         }
+
         return result;
     }
 
     private PlayerProfile.Skin skinOf(ImportedPlayer imported) {
-        return imported.skin() != null && imported.skin().isPresent() ? imported.skin() : PlayerProfile.Skin.EMPTY;
+        return imported.skin() != null && imported.skin().isPresent()
+                ? imported.skin()
+                : PlayerProfile.Skin.EMPTY;
     }
 
     // Nicknames
 
-    private void writeNickname(ImportedPlayer imported, String name) {
+    private void writeNickname(ImportedPlayer imported,
+                               String name) {
         String raw = imported.nickname();
         if (raw == null || raw.isBlank()) {
             return;
@@ -152,14 +176,18 @@ public final class ImportWriter {
             report.skipped(TransferReport.Category.NICKNAMES);
             return;
         }
+
         if (value.length() > NICKNAME_MAX) {
             if (plain.length() > NICKNAME_MAX) {
                 report.skipped(TransferReport.Category.NICKNAMES);
-                report.warn(name + ": nickname '" + plain + "' is longer than " + NICKNAME_MAX + " characters, skipped");
+                report.warn(name + ": nickname '" + plain + "' is longer than " + NICKNAME_MAX
+                        + " characters, skipped");
                 return;
             }
+
             value = plain;
-            report.warn(name + ": nickname colours dropped, the tagged form didn't fit in " + NICKNAME_MAX + " characters");
+            report.warn(name + ": nickname colours dropped, the tagged form didn't fit in "
+                    + NICKNAME_MAX + " characters");
         }
 
         String normalized = plain.toLowerCase(Locale.ROOT);
@@ -195,11 +223,13 @@ public final class ImportWriter {
 
         for (ImportedPlayer.Home home : imported.homes()) {
             String name = clean(home.name());
+
             if (unusable(name, HOME_NAME_MAX)) {
                 report.skipped(TransferReport.Category.HOMES);
                 report.warn(imported.name() + ": home name '" + name + "' is unusable, skipped");
                 continue;
             }
+
             if (!seen.add(name)) {
                 // the new migration treats home names case-insensitively, the old ones didn't
                 report.skipped(TransferReport.Category.HOMES);
@@ -208,7 +238,13 @@ public final class ImportWriter {
             }
 
             if (!options.dryRun()) {
-                database.homes().save(new Home(imported.uuid(), name, home.position(), null, false, home.createdAt()));
+                database.homes().save(new Home(
+                        imported.uuid(),
+                        name,
+                        home.position(),
+                        null,
+                        false,
+                        home.createdAt()));
                 wrote = true;
             }
             report.migrated(TransferReport.Category.HOMES);
@@ -227,15 +263,18 @@ public final class ImportWriter {
         }
 
         boolean wrote = false;
+
         for (UUID target : imported.blocked()) {
             if (target.equals(imported.uuid())) {
                 report.skipped(TransferReport.Category.BLOCKS);
                 continue;
             }
+
             if (options.dryRun()) {
                 report.migrated(TransferReport.Category.BLOCKS);
                 continue;
             }
+
             if (database.blocks().block(imported.uuid(), target)) {
                 report.migrated(TransferReport.Category.BLOCKS);
                 wrote = true;
@@ -256,6 +295,7 @@ public final class ImportWriter {
         if (inventory == null) {
             return;
         }
+
         if (!options.dryRun()) {
             database.inventories().saveContents(imported.uuid(), inventory.contents(), inventory.heldSlot());
             database.inventories().saveEnderChest(imported.uuid(), inventory.enderChest());
@@ -280,7 +320,9 @@ public final class ImportWriter {
                 continue;
             }
 
-            Instant expiresAt = claim.permanent() ? CooldownRepository.PERMANENT : claim.expiresAt();
+            Instant expiresAt = claim.permanent()
+                    ? CooldownRepository.PERMANENT
+                    : claim.expiresAt();
             if (expiresAt == null || (!claim.permanent() && !expiresAt.isAfter(now))) {
                 report.skipped(TransferReport.Category.KIT_CLAIMS); // already lapsed, nothing worth carrying over
                 continue;
@@ -308,25 +350,30 @@ public final class ImportWriter {
         for (ImportedServerData.NamedPosition warp : data.warps()) {
             writeLocation(LocationRepository.Category.WARP, warp, TransferReport.Category.WARPS);
         }
+
         for (ImportedServerData.NamedPosition spawn : data.spawns()) {
             writeLocation(LocationRepository.Category.SPAWN, spawn, TransferReport.Category.SPAWNS);
         }
+
         for (ImportedServerData.Kit kit : data.kits()) {
             writeKit(kit);
         }
     }
 
-    private void writeLocation(LocationRepository.Category category, ImportedServerData.NamedPosition entry,
+    private void writeLocation(LocationRepository.Category category,
+                               ImportedServerData.NamedPosition entry,
                                TransferReport.Category reportCategory) {
         String key = clean(entry.key());
         if (unusable(key, LOCATION_KEY_MAX)) {
             report.failed(reportCategory, "unusable key '" + key + "'");
             return;
         }
+
         if (!options.overwrite() && database.locations().find(category, key).isPresent()) {
             report.skipped(reportCategory);
             return;
         }
+
         if (!options.dryRun()) {
             cache.locations().save(category, new NamedLocation(key, entry.position(), Instant.now(), null));
         }
@@ -339,6 +386,7 @@ public final class ImportWriter {
             report.failed(TransferReport.Category.KITS, "unusable kit name '" + name + "'");
             return;
         }
+
         if (!options.overwrite() && database.kits().find(name).isPresent()) {
             report.skipped(TransferReport.Category.KITS);
             return;
@@ -346,16 +394,27 @@ public final class ImportWriter {
 
         ItemStack[] items = new ItemStack[Kit.TOTAL_SLOTS];
         int slot = 0;
+
         for (ItemStack item : imported.items()) {
             if (slot >= Kit.MAIN_SIZE) {
-                report.warn("kit '" + name + "' had more than " + Kit.MAIN_SIZE + " items, the events were dropped");
+                report.warn("kit '" + name + "' had more than " + Kit.MAIN_SIZE
+                        + " items, the events were dropped");
                 break;
             }
+
             items[slot++] = item;
         }
 
-        Kit kit = new Kit(name, items, imported.oneTime(), imported.cooldownSeconds(),
-                true, false, true, Instant.now(), null);
+        Kit kit = new Kit(
+                name,
+                items,
+                imported.oneTime(),
+                imported.cooldownSeconds(),
+                true,
+                false,
+                true,
+                Instant.now(),
+                null);
 
         if (!options.dryRun()) {
             cache.kits().save(kit);
@@ -371,17 +430,25 @@ public final class ImportWriter {
 
     private PlayerProfile.Toggles defaultToggles() {
         MainConfig.ToggleDefaults defaults = configs.main().toggleDefaults();
+
         return new PlayerProfile.Toggles(
-                defaults.msgToggle(), defaults.socialSpy(), defaults.chatToggle(), defaults.mentionToggle(),
-                defaults.announceToggle(), defaults.payToggle(), defaults.payConfirmToggle(), defaults.tpToggle(),
-                defaults.tpAutoAccept(), defaults.tpConfirmToggle()
-        );
+                defaults.msgToggle(),
+                defaults.socialSpy(),
+                defaults.chatToggle(),
+                defaults.mentionToggle(),
+                defaults.announceToggle(),
+                defaults.payToggle(),
+                defaults.payConfirmToggle(),
+                defaults.tpToggle(),
+                defaults.tpAutoAccept(),
+                defaults.tpConfirmToggle());
     }
 
     public void finish() {
         if (options.dryRun()) {
             return;
         }
+
         cache.players().invalidateAll();
         cache.blocks().invalidateAll();
     }
@@ -393,7 +460,8 @@ public final class ImportWriter {
         return raw == null ? "" : raw.strip();
     }
 
-    private static boolean unusable(String value, int max) {
+    private static boolean unusable(String value,
+                                    int max) {
         return value.isEmpty() || value.length() > max;
     }
 }

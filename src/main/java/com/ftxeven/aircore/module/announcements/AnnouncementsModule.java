@@ -1,9 +1,9 @@
 package com.ftxeven.aircore.module.announcements;
 
 import com.ftxeven.aircore.config.ConfigManager;
+import com.ftxeven.aircore.database.repository.PersistentBossbarRepository;
 import com.ftxeven.aircore.module.announcements.AnnouncementsConfig.Announcement;
 import com.ftxeven.aircore.service.ServiceManager;
-import com.ftxeven.aircore.database.repository.PersistentBossbarRepository;
 import com.ftxeven.aircore.util.Messenger;
 import com.ftxeven.aircore.util.Scheduler;
 import org.bukkit.entity.Player;
@@ -22,13 +22,27 @@ public final class AnnouncementsModule {
     private final AnnouncementScheduler scheduler;
     private final AnnouncementEngine engine;
 
-    public AnnouncementsModule(JavaPlugin plugin, ConfigManager configs, Messenger messenger,
-                               PersistentBossbarRepository persistentBossbar, ServiceManager services) {
+    public AnnouncementsModule(JavaPlugin plugin,
+                               ConfigManager configs,
+                               Messenger messenger,
+                               PersistentBossbarRepository bossbarRepository,
+                               ServiceManager services) {
         this.logger = plugin.getLogger();
         this.config = configs.announcements();
         this.scheduler = new AnnouncementScheduler(logger, configs);
-        PersistentBossbarCoordinator persistentBossbars = new PersistentBossbarCoordinator(logger, messenger, persistentBossbar);
-        this.engine = new AnnouncementEngine(logger, messenger, persistentBossbars, services.players()::peek, config::hasActivePersistentBossbar);
+
+        PersistentBossbarCoordinator persistentBossbars =
+                new PersistentBossbarCoordinator(
+                        logger,
+                        messenger,
+                        bossbarRepository);
+
+        this.engine = new AnnouncementEngine(
+                logger,
+                messenger,
+                persistentBossbars,
+                services.players()::peek,
+                config::hasActivePersistentBossbar);
     }
 
     // Lifecycle
@@ -58,23 +72,27 @@ public final class AnnouncementsModule {
         return trigger(key, List.of());
     }
 
-    public boolean trigger(String key, List<String> args) {
+    public boolean trigger(String key,
+                           List<String> args) {
         Announcement announcement = config.announcements().get(key);
+
         if (announcement == null) {
             if (config.disabledByFile().contains(key)) {
                 logger.info("Announcement '" + key + "' is disabled via its config file, ignoring trigger");
             } else {
                 logger.warning("Attempted to trigger unknown announcement '" + key + "'");
             }
+
             return false;
         }
+
         if (!announcement.enabled()) {
             return false;
         }
 
         Map<String, String> placeholders = argPlaceholders(args);
-
         Scheduler.runGlobal(() -> engine.fire(key, announcement, placeholders));
+
         return true;
     }
 
@@ -92,9 +110,13 @@ public final class AnnouncementsModule {
 
     // Internal
 
-    private void scheduleIfEnabled(String key, Announcement announcement) {
+    private void scheduleIfEnabled(String key,
+                                   Announcement announcement) {
         if (announcement.enabled()) {
-            scheduler.schedule(key, announcement, () -> engine.fire(key, announcement, Map.of()));
+            scheduler.schedule(
+                    key,
+                    announcement,
+                    () -> engine.fire(key, announcement, Map.of()));
         }
     }
 
@@ -102,10 +124,13 @@ public final class AnnouncementsModule {
         if (args.isEmpty()) {
             return Map.of();
         }
+
         Map<String, String> placeholders = new LinkedHashMap<>(args.size());
+
         for (int i = 0; i < args.size(); i++) {
             placeholders.put("announcement_arg_" + (i + 1), args.get(i));
         }
+
         return placeholders;
     }
 }

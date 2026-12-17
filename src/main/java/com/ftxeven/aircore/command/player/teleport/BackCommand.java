@@ -23,23 +23,33 @@ public final class BackCommand extends BaseCommand {
     private final Supplier<TeleportModule> teleport;
     private final ConfirmationFlow confirmations;
 
-    public BackCommand(Context ctx, Supplier<TeleportModule> teleport, PluginGuiManager guis) {
+    public BackCommand(Context ctx,
+                       Supplier<TeleportModule> teleport,
+                       PluginGuiManager guis) {
         super(ctx, KEY);
         this.teleport = teleport;
         this.confirmations = new ConfirmationFlow(guis);
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public boolean playerOnly() { return true; }
+    public boolean playerOnly() {
+        return true;
+    }
 
     @Override
-    public int minArgs(CommandSender sender) { return 0; }
+    public int minArgs(CommandSender sender) {
+        return 0;
+    }
 
     @Override
-    public int maxArgs(CommandSender sender) { return 0; }
+    public int maxArgs(CommandSender sender) {
+        return 0;
+    }
 
     @Override
     public String usage(CommandSender sender) {
@@ -47,7 +57,10 @@ public final class BackCommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Player player = (Player) sender;
 
         Optional<Position> last = teleport.get().back().peek(player.getUniqueId());
@@ -57,7 +70,8 @@ public final class BackCommand extends BaseCommand {
         }
 
         confirmations.guiOnly(player, config().gui("confirm", args),
-                Map.of(), TeleportMessages.backPlaceholders(last.get()), GuiFlags.forBack(player, teleport.get()),
+                Map.of(), TeleportMessages.backPlaceholders(last.get()),
+                GuiFlags.forBack(player, teleport.get()),
                 () -> teleport.get().teleportBack(player, () -> completeCooldown(sender, args)));
     }
 }

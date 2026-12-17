@@ -14,14 +14,19 @@ import java.util.Optional;
 
 public final class CondenseCommand extends LiveActionCommand {
 
-    /** {@code cost} of the ingredient craft into one {@code block} */
+    /** {@code cost} of the ingredient craft into one {@code block}. */
     private record Compaction(Material block, int cost) {}
 
     private static final Map<Material, Compaction> COMPACTIONS = compactions();
 
     public CondenseCommand(Context ctx) {
-        super(ctx, "condense", new Keys("utilities.condense.self", "utilities.condense.other", "utilities.condense.by",
-                "utilities.condense.all", "utilities.condense.errors."));
+        super(ctx, "condense", new Keys(
+                "utilities.condense.self",
+                "utilities.condense.other",
+                "utilities.condense.by",
+                "utilities.condense.all",
+                "utilities.condense.errors."
+        ));
     }
 
     @Override
@@ -69,7 +74,9 @@ public final class CondenseCommand extends LiveActionCommand {
         return counts;
     }
 
-    private static void take(ItemStack[] contents, Material material, int amount) {
+    private static void take(ItemStack[] contents,
+                             Material material,
+                             int amount) {
         int remaining = amount;
         for (int slot = 0; slot < contents.length && remaining > 0; slot++) {
             ItemStack item = contents[slot];
@@ -134,7 +141,10 @@ public final class CondenseCommand extends LiveActionCommand {
         return Collections.unmodifiableMap(map);
     }
 
-    private static void register(Map<Material, Compaction> map, int cost, Material item, Material block) {
+    private static void register(Map<Material, Compaction> map,
+                                 int cost,
+                                 Material item,
+                                 Material block) {
         map.put(item, new Compaction(block, cost));
     }
 }

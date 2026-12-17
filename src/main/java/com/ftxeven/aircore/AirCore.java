@@ -95,7 +95,15 @@ public final class AirCore extends JavaPlugin {
 
         modules = new ModuleManager(this);
 
-        guis = PluginGuiManager.create(this, messenger, configs, hooks, services, modules, animations);
+        guis = PluginGuiManager.create(
+                this,
+                messenger,
+                configs,
+                hooks,
+                services,
+                modules,
+                animations);
+
         if (guis == null) {
             getLogger().severe("One or more GUI files failed to load, disabling plugin");
             getServer().getPluginManager().disablePlugin(this);
@@ -110,8 +118,12 @@ public final class AirCore extends JavaPlugin {
 
         services.load();
 
-        getServer().getPluginManager().registerEvents(new PlayerListener(services, configs, messenger, modules, guis), this);
-        getServer().getPluginManager().registerEvents(new GuiListener(guis.guis()), this);
+        getServer().getPluginManager().registerEvents(
+                new PlayerListener(services, configs, messenger, modules, guis),
+                this);
+        getServer().getPluginManager().registerEvents(
+                new GuiListener(guis.guis()),
+                this);
 
         commands = new CommandManager(this);
         commands.registerAll();
@@ -131,18 +143,23 @@ public final class AirCore extends JavaPlugin {
         if (placeholders != null) {
             placeholders.unregister();
         }
+
         if (guis != null) {
             guis.shutdown();
         }
+
         if (hooks != null) {
             hooks.close();
         }
+
         if (modules != null) {
             modules.stop();
         }
+
         if (services != null) {
             services.stop();
         }
+
         if (cache != null) {
             cache.close();
         }
@@ -153,32 +170,53 @@ public final class AirCore extends JavaPlugin {
         if (animations != null) {
             animations.stop();
         }
+
         if (database != null) {
             database.close();
         }
     }
 
-    public ConfigManager configs() { return configs; }
+    public ConfigManager configs() {
+        return configs;
+    }
 
-    public VaultEconomyProvider vaultEconomy() { return vault; }
+    public VaultEconomyProvider vaultEconomy() {
+        return vault;
+    }
 
-    public DatabaseManager database() { return database; }
+    public DatabaseManager database() {
+        return database;
+    }
 
-    public CacheManager cache() { return cache; }
+    public CacheManager cache() {
+        return cache;
+    }
 
     public HookRegistry hooks() {
         return hooks;
     }
 
-    public Messenger messenger() { return messenger; }
+    public Messenger messenger() {
+        return messenger;
+    }
 
-    public ServiceManager services() { return services; }
+    public ServiceManager services() {
+        return services;
+    }
 
-    public PluginGuiManager guis() { return guis; }
+    public PluginGuiManager guis() {
+        return guis;
+    }
 
-    public ModuleManager modules() { return modules; }
+    public ModuleManager modules() {
+        return modules;
+    }
 
-    public CommandManager commands() { return commands; }
+    public CommandManager commands() {
+        return commands;
+    }
 
-    public Metrics metrics() { return metrics; }
+    public Metrics metrics() {
+        return metrics;
+    }
 }

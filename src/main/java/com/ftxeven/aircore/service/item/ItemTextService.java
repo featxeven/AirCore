@@ -22,7 +22,8 @@ public final class ItemTextService {
         private final String langBase;
         private final String blacklistBypass;
 
-        Field(String langBase, String blacklistBypass) {
+        Field(String langBase,
+              String blacklistBypass) {
             this.langBase = langBase;
             this.blacklistBypass = blacklistBypass;
         }
@@ -41,33 +42,47 @@ public final class ItemTextService {
     }
 
     public sealed interface Verdict {
-        record Valid(Component component, String tagged, String plain) implements Verdict {}
-        record Invalid(NameValidator.Reason reason, String tagged, String plain) implements Verdict {}
+        record Valid(Component component,
+                     String tagged,
+                     String plain) implements Verdict {}
+
+        record Invalid(NameValidator.Reason reason,
+                       String tagged,
+                       String plain) implements Verdict {}
     }
 
     private final ConfigManager configs;
     private final ProfanityFilter profanity;
 
-    public ItemTextService(ConfigManager configs, ProfanityFilter profanity) {
+    public ItemTextService(ConfigManager configs,
+                           ProfanityFilter profanity) {
         this.configs = configs;
         this.profanity = profanity;
     }
 
     public MainConfig.ItemText rules(Field field) {
         MainConfig.UtilityDefaults defaults = configs.main().utilityDefaults();
+
         return switch (field) {
             case NAME -> defaults.itemName();
             case LORE -> defaults.itemLore().text();
         };
     }
 
-    public Verdict validate(Permissible sender, Field field, String raw) {
+    public Verdict validate(Permissible sender,
+                            Field field,
+                            String raw) {
         MainConfig.ItemText rules = rules(field);
 
-        String tagged = PlayerInputSanitizer.sanitize(raw, configs.main().formatting().messageFormat(), sender).strip();
+        String tagged = PlayerInputSanitizer.sanitize(
+                raw,
+                configs.main().formatting().messageFormat(),
+                sender
+        ).strip();
 
         Component component;
         String plain;
+
         try {
             component = MiniText.mini().deserialize(tagged);
             plain = PlainTextComponentSerializer.plainText().serialize(component);
@@ -79,20 +94,40 @@ public final class ItemTextService {
             return new Verdict.Invalid(NameValidator.Reason.INVALID_FORMAT, tagged, plain);
         }
 
-        NameValidator.Verdict plainVerdict = NameValidator.validate(sender, field.blacklistBypass, plain,
-                rules.maxLength(), rules.validationRegex(), rules.blacklist());
+        NameValidator.Verdict plainVerdict = NameValidator.validate(
+                sender,
+                field.blacklistBypass,
+                plain,
+                rules.maxLength(),
+                rules.validationRegex(),
+                rules.blacklist());
+
         if (plainVerdict instanceof NameValidator.Verdict.Reject(NameValidator.Reason reason)) {
-            return new Verdict.Invalid(reason, tagged, plain);
+            return new Verdict.Invalid(
+                    reason,
+                    tagged,
+                    plain);
         }
 
         String wordsFile = configs.chat().filters().profanity().wordsFile();
-        if (profanity.containsExtendedProfanity(sender, rules.extendProfanityWords(), wordsFile, plain)) {
-            return new Verdict.Invalid(NameValidator.Reason.PROFANITY, tagged, plain);
+        if (profanity.containsExtendedProfanity(
+                sender,
+                rules.extendProfanityWords(),
+                wordsFile,
+                plain)) {
+            return new Verdict.Invalid(
+                    NameValidator.Reason.PROFANITY,
+                    tagged,
+                    plain);
         }
 
         Component styled = rules.italic()
                 ? component
                 : component.decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
-        return new Verdict.Valid(styled, tagged, plain);
+
+        return new Verdict.Valid(
+                styled,
+                tagged,
+                plain);
     }
 }

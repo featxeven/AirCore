@@ -29,19 +29,23 @@ public final class LiveInvseeGui implements GuiRenderer.DynamicRenderer {
     private final LayoutGuiRegistry layouts;
     private final Logger logger;
 
-    public LiveInvseeGui(PlayerService players, LayoutGuiRegistry layouts, Logger logger) {
+    public LiveInvseeGui(PlayerService players,
+                         LayoutGuiRegistry layouts,
+                         Logger logger) {
         this.players = players;
         this.layouts = layouts;
         this.logger = logger;
     }
 
     @Override
-    public void prepare(Player viewer, GuiSession session) {
+    public void prepare(Player viewer,
+                        GuiSession session) {
         GuiPlaceholders.write(session, players);
     }
 
     @Override
-    public void render(Player viewer, GuiSession session) {
+    public void render(Player viewer,
+                       GuiSession session) {
         RemoteContainerRenderer container = session.attribute(ATTR_CONTAINER, RemoteContainerRenderer.class);
         if (container != null) {
             session.attachLiveContainer(container);
@@ -55,6 +59,7 @@ public final class LiveInvseeGui implements GuiRenderer.DynamicRenderer {
             logger.warning("GUI '" + session.definition().id() + "' opened for " + viewer.getName() + " without an InventoryHandle attached");
             return;
         }
+
         boolean canModify = Boolean.TRUE.equals(session.attribute(ATTR_CAN_MODIFY, Boolean.class));
 
         LayoutConfig layout = layouts.layout(session.definition());
@@ -70,28 +75,42 @@ public final class LiveInvseeGui implements GuiRenderer.DynamicRenderer {
         container.initialize(session, initialContents);
     }
 
-    private List<RemoteContainerRenderer.Region> armorRegions(LayoutConfig layout, String guiId) {
+    private List<RemoteContainerRenderer.Region> armorRegions(LayoutConfig layout,
+                                                              String guiId) {
         List<Integer> guiSlots = List.copyOf(layout.armorSlots());
         if (guiSlots.isEmpty()) {
             return List.of();
         }
+
         if (guiSlots.size() != 4) {
             logger.warning("GUI '" + guiId + "' has " + guiSlots.size() + " armor-slots configured, expected exactly 4 "
                     + "(boots, leggings, chestplate, helmet) - armor slots will be inert");
             return List.of();
         }
 
-        EquipmentSlot[] order = { EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD };
-        int[] targetSlots = { PlayerInventorySlots.ARMOR_BOOTS, PlayerInventorySlots.ARMOR_LEGGINGS,
-                PlayerInventorySlots.ARMOR_CHESTPLATE, PlayerInventorySlots.ARMOR_HELMET };
+        EquipmentSlot[] order = {
+                EquipmentSlot.FEET,
+                EquipmentSlot.LEGS,
+                EquipmentSlot.CHEST,
+                EquipmentSlot.HEAD
+        };
+
+        int[] targetSlots = {
+                PlayerInventorySlots.ARMOR_BOOTS,
+                PlayerInventorySlots.ARMOR_LEGGINGS,
+                PlayerInventorySlots.ARMOR_CHESTPLATE,
+                PlayerInventorySlots.ARMOR_HELMET
+        };
 
         List<RemoteContainerRenderer.Region> regions = new ArrayList<>(4);
+
         for (int i = 0; i < 4; i++) {
             EquipmentSlot expected = order[i];
             regions.add(RemoteContainerRenderer.Region.mapped(
                     List.of(guiSlots.get(i)), List.of(targetSlots[i]),
                     item -> RemoteContainerRenderer.isEquipmentType(item, expected)));
         }
+
         return regions;
     }
 }

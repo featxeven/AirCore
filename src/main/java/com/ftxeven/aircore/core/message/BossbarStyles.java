@@ -9,7 +9,8 @@ public final class BossbarStyles {
 
     private BossbarStyles() {}
 
-    public static BossBar.Color color(String raw, Logger logger) {
+    public static BossBar.Color color(String raw,
+                                      Logger logger) {
         try {
             return BossBar.Color.valueOf(raw.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
@@ -18,7 +19,8 @@ public final class BossbarStyles {
         }
     }
 
-    public static BossBar.Overlay overlay(String raw, Logger logger) {
+    public static BossBar.Overlay overlay(String raw,
+                                          Logger logger) {
         try {
             return BossBar.Overlay.valueOf(raw.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {

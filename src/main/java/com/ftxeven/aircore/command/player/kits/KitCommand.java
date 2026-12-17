@@ -37,7 +37,9 @@ public final class KitCommand extends BaseCommand {
     private final String othersPermission = Permissions.Command.others(KEY);
     private final String allPermission = Permissions.Command.all(KEY);
 
-    public KitCommand(Context ctx, Supplier<KitsModule> kitsModule, PluginGuiManager guis) {
+    public KitCommand(Context ctx,
+                      Supplier<KitsModule> kitsModule,
+                      PluginGuiManager guis) {
         super(ctx, KEY);
         this.kitsModule = kitsModule;
         this.guis = guis;
@@ -45,7 +47,9 @@ public final class KitCommand extends BaseCommand {
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
     public int maxArgs(CommandSender sender) {
@@ -58,7 +62,10 @@ public final class KitCommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         if (args.length == 0) {
             openMainOrList(sender, args);
             return;
@@ -67,7 +74,8 @@ public final class KitCommand extends BaseCommand {
         String kitName = args[0];
         Optional<Kit> resolved = kitsModule.get().find(kitName);
         if (resolved.isEmpty()) {
-            messenger().send(sender, configs().lang().get("kits.errors.not-found"), Map.of("name", escapeUserInput(kitName)));
+            messenger().send(sender, configs().lang().get("kits.errors.not-found"),
+                    Map.of("name", escapeUserInput(kitName)));
             return;
         }
         Kit kit = resolved.get();
@@ -97,7 +105,8 @@ public final class KitCommand extends BaseCommand {
 
     // GUI resolution
 
-    private Optional<String> resolveGui(String key, String[] args) {
+    private Optional<String> resolveGui(String key,
+                                        String[] args) {
         return config().gui(key, args).filter(guiId -> ActionSupport.guiEnabled(guis.guis(), guiId));
     }
 
@@ -107,11 +116,13 @@ public final class KitCommand extends BaseCommand {
         return sender.hasPermission(othersPermission) || sender.hasPermission(allPermission);
     }
 
-    private void openMainOrList(CommandSender sender, String[] args) {
+    private void openMainOrList(CommandSender sender,
+                                String[] args) {
         Optional<String> menuGui = resolveGui("menu", args);
         if (sender instanceof Player player && menuGui.isPresent()) {
             Function<String, String> flags = GuiFlags.forKit(player, kitsModule.get(), null);
-            guis.guis().open(player, menuGui.get(), new LinkedHashMap<>(), new OpenOptions(flags, Map.of(), OpenOptions.Kind.ENTRY, List.of()));
+            guis.guis().open(player, menuGui.get(), new LinkedHashMap<>(),
+                    new OpenOptions(flags, Map.of(), OpenOptions.Kind.ENTRY, List.of()));
             return;
         }
         listKits(sender);
@@ -148,7 +159,9 @@ public final class KitCommand extends BaseCommand {
 
     // Self-claim
 
-    private void claimSelf(CommandSender sender, Kit kit, String[] args) {
+    private void claimSelf(CommandSender sender,
+                           Kit kit,
+                           String[] args) {
         Optional<Player> resolved = requirePlayer(sender);
         if (resolved.isEmpty()) return;
         Player player = resolved.get();
@@ -160,11 +173,15 @@ public final class KitCommand extends BaseCommand {
                     applyClaimedVerdict(player, kit, kitsModule.get().claim(player, kit), args);
             case KitsModule.SelfClaimAttempt.Denied(var denial) -> denial.send(player, configs(), messenger());
             case KitsModule.SelfClaimAttempt.NeedsConfirmation ignored -> confirmations.openGui(player, confirmGui.get(),
-                    Map.of("id", kit.name()), KitClaimMessages.claimedPlaceholders(kit), GuiFlags.forKit(player, kitsModule.get(), kit));
+                    Map.of("id", kit.name()), KitClaimMessages.claimedPlaceholders(kit),
+                    GuiFlags.forKit(player, kitsModule.get(), kit));
         }
     }
 
-    private void applyClaimedVerdict(Player player, Kit kit, KitClaimHandler.Verdict verdict, String[] args) {
+    private void applyClaimedVerdict(Player player,
+                                     Kit kit,
+                                     KitClaimHandler.Verdict verdict,
+                                     String[] args) {
         if (KitClaimMessages.applySelfVerdict(player, kit, verdict, configs(), messenger())) {
             completeCooldown(player, args);
         }
@@ -172,14 +189,18 @@ public final class KitCommand extends BaseCommand {
 
     // Admin: single target
 
-    private void claimOther(CommandSender sender, Kit kit, String targetToken, String[] args) {
+    private void claimOther(CommandSender sender,
+                            Kit kit,
+                            String targetToken,
+                            String[] args) {
         Optional<Player> target = requireFound(resolver().onlinePlayer(targetToken), sender, targetToken);
         if (target.isEmpty()) return;
         Player recipient = target.get();
 
         Scheduler.runEntity(recipient, () -> {
             KitClaimHandler.Verdict verdict = kitsModule.get().give(recipient, kit);
-            if (KitClaimMessages.target(recipient, kit, verdict, services().players()) instanceof Eligibility.Denied denial) {
+            if (KitClaimMessages.target(recipient, kit, verdict, services().players())
+                    instanceof Eligibility.Denied denial) {
                 denial.send(sender, configs(), messenger());
                 return;
             }
@@ -194,12 +215,16 @@ public final class KitCommand extends BaseCommand {
 
     // Admin: selector target
 
-    private void claimAll(CommandSender sender, Kit kit, String[] args) {
+    private void claimAll(CommandSender sender,
+                          Kit kit,
+                          String[] args) {
         for (Player online : Bukkit.getOnlinePlayers()) {
             Scheduler.runEntity(online, () -> {
                 KitClaimHandler.Verdict verdict = kitsModule.get().give(online, kit);
-                if (verdict instanceof KitClaimHandler.Verdict.Claimed || verdict instanceof KitClaimHandler.Verdict.Dropped) {
-                    notifyTarget(sender, online.getUniqueId(), configs().lang().get("kits.claim.by"), KitClaimMessages.claimedPlaceholders(kit));
+                if (verdict instanceof KitClaimHandler.Verdict.Claimed
+                        || verdict instanceof KitClaimHandler.Verdict.Dropped) {
+                    notifyTarget(sender, online.getUniqueId(), configs().lang().get("kits.claim.by"),
+                            KitClaimMessages.claimedPlaceholders(kit));
                     if (verdict instanceof KitClaimHandler.Verdict.Dropped) {
                         messenger().send(online, configs().lang().get("kits.dropped"));
                     }
@@ -213,7 +238,12 @@ public final class KitCommand extends BaseCommand {
 
     // Shared
 
-    private void announceClaim(CommandSender sender, UUID targetUuid, boolean self, Kit kit) {
-        announce(sender, targetUuid, self, true, "kits.claim.self", "kits.claim.other", "kits.claim.by", KitClaimMessages.claimedPlaceholders(kit));
+    private void announceClaim(CommandSender sender,
+                               UUID targetUuid,
+                               boolean self,
+                               Kit kit) {
+        announce(sender, targetUuid, self, true,
+                "kits.claim.self", "kits.claim.other", "kits.claim.by",
+                KitClaimMessages.claimedPlaceholders(kit));
     }
 }

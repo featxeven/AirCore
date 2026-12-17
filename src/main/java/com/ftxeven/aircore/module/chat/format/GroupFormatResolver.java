@@ -22,7 +22,9 @@ public final class GroupFormatResolver {
     private final JavaPlugin plugin;
     private final AtomicBoolean warnedMissingDefault = new AtomicBoolean(false);
 
-    public GroupFormatResolver(Supplier<ChatConfig> config, GroupResolver groups, JavaPlugin plugin) {
+    public GroupFormatResolver(Supplier<ChatConfig> config,
+                               GroupResolver groups,
+                               JavaPlugin plugin) {
         this.config = config;
         this.groups = groups;
         this.plugin = plugin;
@@ -30,6 +32,7 @@ public final class GroupFormatResolver {
 
     public Resolved resolve(Player player) {
         ChatConfig.Format format = config.get().format();
+
         if (!format.enabled()) {
             return new Resolved(DISABLED_KEY, DISABLED_TEMPLATE);
         }
@@ -37,13 +40,17 @@ public final class GroupFormatResolver {
         String group = groups.primaryGroup(player);
         String key = format.groups().containsKey(group) ? group : GroupResolver.DEFAULT_KEY;
         String template = format.groups().get(key);
+
         if (template == null) {
             if (warnedMissingDefault.compareAndSet(false, true)) {
-                plugin.getLogger().warning("No _DEFAULT_ entry in format.groups (modules/chat.yml) - "
-                        + "chat messages will show a bare '%message%' until this is fixed");
+                plugin.getLogger().warning(
+                        "No _DEFAULT_ entry in format.groups (modules/chat.yml) - "
+                                + "chat messages will show a bare '%message%' until this is fixed");
             }
+
             return new Resolved(MISSING_KEY, MISSING_TEMPLATE);
         }
+
         return new Resolved(key, template);
     }
 

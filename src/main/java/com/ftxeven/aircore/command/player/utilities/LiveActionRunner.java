@@ -20,35 +20,51 @@ public final class LiveActionRunner {
     private final Messenger messenger;
     private final Feedback feedback;
 
-    public LiveActionRunner(ConfigManager configs, Messenger messenger, Feedback feedback) {
+    public LiveActionRunner(ConfigManager configs,
+                            Messenger messenger,
+                            Feedback feedback) {
         this.configs = configs;
         this.messenger = messenger;
         this.feedback = feedback;
     }
 
-    public void run(CommandSender sender, LiveScope scope, Keys keys, Function<Player, Optional<String>> apply, Runnable onDone) {
+    public void run(CommandSender sender,
+                    LiveScope scope,
+                    Keys keys,
+                    Function<Player, Optional<String>> apply,
+                    Runnable onDone) {
         switch (scope) {
             case LiveScope.Single single -> runOne(sender, single, keys, apply, onDone);
             case LiveScope.Online online -> runAll(sender, online.players(), keys, apply, onDone);
         }
     }
 
-    private void runOne(CommandSender sender, LiveScope.Single single, Keys keys, Function<Player, Optional<String>> apply, Runnable onDone) {
+    private void runOne(CommandSender sender,
+                        LiveScope.Single single,
+                        Keys keys,
+                        Function<Player, Optional<String>> apply,
+                        Runnable onDone) {
         Player target = single.player();
         boolean self = single.self();
         Scheduler.runEntity(target, () -> {
             Optional<String> skipped = apply.apply(target);
             if (skipped.isPresent()) {
                 String errorKey = keys.errorBase() + skipped.get() + (self ? "" : "-for");
-                messenger.send(sender, configs.lang().get(errorKey), self ? Map.of() : feedback.targetPlaceholders(target));
+                messenger.send(sender, configs.lang().get(errorKey),
+                        self ? Map.of() : feedback.targetPlaceholders(target));
                 return;
             }
             onDone.run();
-            feedback.announce(sender, target.getUniqueId(), self, true, keys.self(), keys.other(), keys.by(), Map.of());
+            feedback.announce(sender, target.getUniqueId(), self, true,
+                    keys.self(), keys.other(), keys.by(), Map.of());
         });
     }
 
-    private void runAll(CommandSender sender, List<Player> targets, Keys keys, Function<Player, Optional<String>> apply, Runnable onDone) {
+    private void runAll(CommandSender sender,
+                        List<Player> targets,
+                        Keys keys,
+                        Function<Player, Optional<String>> apply,
+                        Runnable onDone) {
         for (Player online : targets) {
             Scheduler.runEntity(online, () -> {
                 if (apply.apply(online).isEmpty()) {

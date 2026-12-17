@@ -22,9 +22,15 @@ import java.util.logging.Logger;
 
 public final class VariablesModule {
 
-    public enum Order { ASC, DESC }
+    public enum Order {
+        ASC,
+        DESC
+    }
 
-    public record WriteResult(boolean applied, @Nullable String value, @Nullable String reason) {
+    public record WriteResult(boolean applied,
+                              @Nullable String value,
+                              @Nullable String reason) {
+
         static WriteResult rejected(@Nullable String reason) {
             return new WriteResult(false, null, reason);
         }
@@ -37,14 +43,18 @@ public final class VariablesModule {
     private final VariableIntervalScheduler scheduler;
     private final CustomEventBridge customEvents;
 
-    public VariablesModule(JavaPlugin plugin, ConfigManager configs, Messenger messenger,
-                           VariableStore store, AnnouncementsModule announcements) {
+    public VariablesModule(JavaPlugin plugin,
+                           ConfigManager configs,
+                           Messenger messenger,
+                           VariableStore store,
+                           AnnouncementsModule announcements) {
         this.plugin = plugin;
         this.config = configs.variables();
         this.store = store;
         this.engine = new VariableEngine(plugin.getLogger(), store, messenger, announcements);
         this.scheduler = new VariableIntervalScheduler(engine);
         this.customEvents = new CustomEventBridge(plugin, this);
+
         store.projection(engine::numeric);
     }
 
@@ -69,9 +79,10 @@ public final class VariablesModule {
     private void load(boolean startup) {
         Logger logger = plugin.getLogger();
         VariableCatalog catalog = VariableCatalog.build(config, logger::warning);
-        engine.catalog(catalog);
 
+        engine.catalog(catalog);
         store.loadGlobal();
+
         if (startup && config.orphanCheck()) {
             store.purgeOrphans(catalog.keys()).whenComplete((purged, failure) -> {
                 if (failure != null) {
@@ -81,6 +92,7 @@ public final class VariablesModule {
                 }
             });
         }
+
         store.backfillNumeric(catalog.numericKeys()).thenAccept(filled -> {
             if (filled > 0) {
                 logger.info("Backfilled ranking values for " + filled + " variable row(s)");
@@ -90,6 +102,7 @@ public final class VariablesModule {
         if (startup) {
             engine.fireStartup();
         }
+
         scheduler.start(catalog.intervals());
         customEvents.start(config.customEvents());
     }
@@ -104,8 +117,10 @@ public final class VariablesModule {
         store.markOnline(player.getUniqueId()).whenComplete((bucket, failure) -> {
             if (failure != null) {
                 plugin.getLogger().warning("Skipping on-join variable hooks for " + player.getName() + ": " + failure.getMessage());
+
                 return;
             }
+
             engine.fireEvent(EventHook.JOIN, player, Map.of());
         });
     }
@@ -123,13 +138,17 @@ public final class VariablesModule {
         engine.fireEvent(EventHook.DEATH, victim, Map.of());
     }
 
-    public void handleCustom(String eventKey, @Nullable Player player, Map<String, String> captured) {
+    public void handleCustom(String eventKey,
+                             @Nullable Player player,
+                             Map<String, String> captured) {
         engine.fireCustom(eventKey, player, captured);
     }
 
     // Write API
 
-    public CompletableFuture<WriteResult> write(String key, @Nullable UUID owner, VariableWrite operation) {
+    public CompletableFuture<WriteResult> write(String key,
+                                                @Nullable UUID owner,
+                                                VariableWrite operation) {
         return engine.write(key, owner, operation);
     }
 
@@ -137,30 +156,71 @@ public final class VariablesModule {
         return !future.isDone() || future.join().applied();
     }
 
-    public boolean set(String key, String value) { return accepted(engine.write(key, null, new VariableWrite.Set(value))); }
-    public boolean add(String key, double amount) { return accepted(engine.write(key, null, new VariableWrite.Add(amount))); }
-    public boolean subtract(String key, double amount) { return accepted(engine.write(key, null, new VariableWrite.Subtract(amount))); }
-    public boolean reset(String key) { return accepted(engine.write(key, null, new VariableWrite.Reset())); }
-    public boolean toggle(String key) { return accepted(engine.write(key, null, new VariableWrite.Toggle())); }
+    public boolean set(String key,
+                       String value) {
+        return accepted(engine.write(key, null, new VariableWrite.Set(value)));
+    }
 
-    public boolean set(UUID owner, String key, String value) { return accepted(engine.write(key, owner, new VariableWrite.Set(value))); }
-    public boolean add(UUID owner, String key, double amount) { return accepted(engine.write(key, owner, new VariableWrite.Add(amount))); }
-    public boolean subtract(UUID owner, String key, double amount) { return accepted(engine.write(key, owner, new VariableWrite.Subtract(amount))); }
-    public boolean reset(UUID owner, String key) { return accepted(engine.write(key, owner, new VariableWrite.Reset())); }
-    public boolean toggle(UUID owner, String key) { return accepted(engine.write(key, owner, new VariableWrite.Toggle())); }
+    public boolean add(String key,
+                       double amount) {
+        return accepted(engine.write(key, null, new VariableWrite.Add(amount)));
+    }
 
-    // Read API. Effective values: the stored value or the configured default.
+    public boolean subtract(String key,
+                            double amount) {
+        return accepted(engine.write(key, null, new VariableWrite.Subtract(amount)));
+    }
+
+    public boolean reset(String key) {
+        return accepted(engine.write(key, null, new VariableWrite.Reset()));
+    }
+
+    public boolean toggle(String key) {
+        return accepted(engine.write(key, null, new VariableWrite.Toggle()));
+    }
+
+    public boolean set(UUID owner,
+                       String key,
+                       String value) {
+        return accepted(engine.write(key, owner, new VariableWrite.Set(value)));
+    }
+
+    public boolean add(UUID owner,
+                       String key,
+                       double amount) {
+        return accepted(engine.write(key, owner, new VariableWrite.Add(amount)));
+    }
+
+    public boolean subtract(UUID owner,
+                            String key,
+                            double amount) {
+        return accepted(engine.write(key, owner, new VariableWrite.Subtract(amount)));
+    }
+
+    public boolean reset(UUID owner,
+                         String key) {
+        return accepted(engine.write(key, owner, new VariableWrite.Reset()));
+    }
+
+    public boolean toggle(UUID owner,
+                          String key) {
+        return accepted(engine.write(key, owner, new VariableWrite.Toggle()));
+    }
+
+    // Read API (effective values: the stored value or the configured default)
 
     public Optional<String> get(String key) {
         return engine.get(key, null);
     }
 
     // empty when the owner's data isn't resident, use getAsync for offline players
-    public Optional<String> get(UUID owner, String key) {
+    public Optional<String> get(UUID owner,
+                                String key) {
         return engine.get(key, owner);
     }
 
-    public CompletableFuture<Optional<String>> getAsync(UUID owner, String key) {
+    public CompletableFuture<Optional<String>> getAsync(UUID owner,
+                                                        String key) {
         return engine.getAsync(key, owner);
     }
 
@@ -179,13 +239,19 @@ public final class VariablesModule {
 
     // PlaceholderAPI bridge
 
-    public @Nullable String resolve(@Nullable OfflinePlayer viewer, String params) {
+    public @Nullable String resolve(@Nullable OfflinePlayer viewer,
+                                    String params) {
         return engine.resolve(viewer, params);
     }
 
-    // Leaderboards. Flushes pending writes first, then ranks straight from the DB, so a ranking
-    // never misses a write that's still only sitting in memory
-    public CompletableFuture<List<Variable>> top(String key, Order order, int limit, double minValue) {
+    // Leaderboards
+
+    // flushes pending writes first, then ranks straight from the db, so a ranking never misses
+    // a write that's still only sitting in memory
+    public CompletableFuture<List<Variable>> top(String key,
+                                                 Order order,
+                                                 int limit,
+                                                 double minValue) {
         return store.top(key, order == Order.DESC, limit, minValue);
     }
 

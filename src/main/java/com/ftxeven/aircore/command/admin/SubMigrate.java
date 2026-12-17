@@ -22,33 +22,49 @@ public final class SubMigrate extends DataTaskCommand {
     }
 
     @Override
-    public String name() { return "migrate"; }
+    public String name() {
+        return "migrate";
+    }
 
     @Override
-    public int minArgs() { return 1; }
+    public int minArgs() {
+        return 1;
+    }
 
     @Override
-    public String usage() { return "/aircore migrate <" + String.join("|", ImportSources.ids()) + "> [path] [flags]"; }
+    public String usage() {
+        return "/aircore migrate <" + String.join("|", ImportSources.ids()) + "> [path] [flags]";
+    }
 
     @Override
-    protected String onlineConsequence() { return "Their data would be overwritten when they disconnect."; }
+    protected String onlineConsequence() {
+        return "Their data would be overwritten when they disconnect.";
+    }
 
     @Override
-    protected void handle(CommandSender sender, String[] args) {
+    protected void handle(CommandSender sender,
+                          String[] args) {
         Optional<ImportSource> maybeSource = ImportSources.byId(args[0]);
+
         if (maybeSource.isEmpty()) {
-            reply(sender, "Unknown migration source '" + args[0] + "'. Available: " + String.join(", ", ImportSources.ids()));
+            reply(
+                    sender,
+                    "Unknown migration source '" + args[0] + "'. Available: "
+                            + String.join(", ", ImportSources.ids())
+            );
             return;
         }
+
         ImportSource source = maybeSource.get();
 
         String pathArg = null;
         List<String> flags = new ArrayList<>();
+
         for (int i = 1; i < args.length; i++) {
             if (args[i].startsWith("--")) {
                 flags.add(args[i]);
             } else {
-                pathArg = pathArg == null ? args[i] : pathArg + " " + args[i]; // paths with spaces
+                pathArg = pathArg == null ? args[i] : pathArg + " " + args[i]; // Paths with spaces.
             }
         }
 
@@ -56,6 +72,7 @@ public final class SubMigrate extends DataTaskCommand {
         if (parsed.isEmpty()) {
             return;
         }
+
         TransferOptions options = parsed.get();
 
         Path root;
@@ -76,22 +93,31 @@ public final class SubMigrate extends DataTaskCommand {
             if (!options.dryRun()) {
                 feedback.accept("Back up your database before continuing if you haven't already.");
             }
+
             new ImportTask(plugin, source, root, options, feedback).run();
         });
     }
 
     // plugins/AirCore -> plugins -> server root
-    private Path resolvePath(ImportSource source, String pathArg) {
-        Path serverRoot = plugin.getDataFolder().getAbsoluteFile().toPath().getParent().getParent();
+    private Path resolvePath(ImportSource source,
+                             String pathArg) {
+        Path serverRoot = plugin.getDataFolder()
+                .getAbsoluteFile()
+                .toPath()
+                .getParent()
+                .getParent();
         Path path = Path.of(pathArg == null ? source.defaultPath() : pathArg);
+
         return (path.isAbsolute() ? path : serverRoot.resolve(path)).normalize();
     }
 
     @Override
-    public List<String> tabComplete(CommandSender sender, String[] args) {
+    public List<String> tabComplete(CommandSender sender,
+                                    String[] args) {
         if (args.length == 1) {
             return CommandDispatcher.filterPrefix(ImportSources.ids(), args[0]);
         }
+
         return completeFlags(args, 1);
     }
 }

@@ -26,7 +26,8 @@ public final class ItemloreCommand extends ItemTextCommand {
     }
 
     @Override
-    public int minArgs(CommandSender sender, String[] args) {
+    public int minArgs(CommandSender sender,
+                       String[] args) {
         return switch (actionOf(args)) {
             case ACTION_SET -> 3;
             case ACTION_ADD, ACTION_REMOVE -> 2;
@@ -35,7 +36,8 @@ public final class ItemloreCommand extends ItemTextCommand {
     }
 
     @Override
-    public int maxArgs(CommandSender sender, String[] args) {
+    public int maxArgs(CommandSender sender,
+                       String[] args) {
         return switch (actionOf(args)) {
             case ACTION_CLEAR -> 1;
             case ACTION_REMOVE -> 2;
@@ -44,7 +46,10 @@ public final class ItemloreCommand extends ItemTextCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Player player = (Player) sender;
         switch (actionOf(args)) {
             case ACTION_ADD -> add(player, args);
@@ -55,7 +60,8 @@ public final class ItemloreCommand extends ItemTextCommand {
         }
     }
 
-    private void add(Player player, String[] args) {
+    private void add(Player player,
+                     String[] args) {
         Optional<ItemStack> held = requireHeldItem(player);
         if (held.isEmpty()) {
             return;
@@ -86,7 +92,8 @@ public final class ItemloreCommand extends ItemTextCommand {
         reply(player, "added", Map.of("line", String.valueOf(lore.size())));
     }
 
-    private void set(Player player, String[] args) {
+    private void set(Player player,
+                     String[] args) {
         Optional<ItemStack> held = requireHeldItem(player);
         if (held.isEmpty()) {
             return;
@@ -112,7 +119,8 @@ public final class ItemloreCommand extends ItemTextCommand {
         reply(player, "set", Map.of("line", String.valueOf(number.getAsInt())));
     }
 
-    private void remove(Player player, String[] args) {
+    private void remove(Player player,
+                        String[] args) {
         Optional<ItemStack> held = requireHeldItem(player);
         if (held.isEmpty()) {
             return;
@@ -134,7 +142,8 @@ public final class ItemloreCommand extends ItemTextCommand {
         reply(player, "removed", Map.of("line", String.valueOf(number.getAsInt())));
     }
 
-    private void clear(Player player, String[] args) {
+    private void clear(Player player,
+                       String[] args) {
         Optional<ItemStack> held = requireHeldItem(player);
         if (held.isEmpty()) {
             return;
@@ -159,13 +168,17 @@ public final class ItemloreCommand extends ItemTextCommand {
         return lore == null ? new ArrayList<>() : new ArrayList<>(lore);
     }
 
-    private static void store(ItemStack item, ItemMeta meta, List<Component> lore) {
+    private static void store(ItemStack item,
+                              ItemMeta meta,
+                              List<Component> lore) {
         meta.lore(lore.isEmpty() ? null : lore);
         item.setItemMeta(meta);
     }
 
     // the 1-based line the player typed; empty once they've been told it isn't a line of this lore
-    private OptionalInt resolveLine(Player player, String typed, List<Component> lore) {
+    private OptionalInt resolveLine(Player player,
+                                    String typed,
+                                    List<Component> lore) {
         if (lore.isEmpty()) {
             reply(player, "errors.no-lore", Map.of());
             return OptionalInt.empty();

@@ -16,12 +16,20 @@ public interface GroupResolver {
     String primaryGroup(Player player);
 
     static GroupResolver create() {
-        return Bukkit.getPluginManager().isPluginEnabled("Vault") ? new VaultGroups() : NONE;
+        return Bukkit.getPluginManager().isPluginEnabled("Vault")
+                ? new VaultGroups()
+                : NONE;
     }
 
-    static <T> T resolve(Map<String, T> byGroup, String group) {
-        T value = group != null ? byGroup.get(group) : null;
-        return value != null ? value : byGroup.get(DEFAULT_KEY);
+    static <T> T resolve(Map<String, T> byGroup,
+                         String group) {
+        T value = group != null
+                ? byGroup.get(group)
+                : null;
+
+        return value != null
+                ? value
+                : byGroup.get(DEFAULT_KEY);
     }
 
     final class VaultGroups implements GroupResolver {
@@ -37,8 +45,12 @@ public interface GroupResolver {
             if (permission == null && !hook()) {
                 return null;
             }
+
             String group = permission.getPrimaryGroup(player);
-            return (group == null || group.isBlank()) ? null : group;
+
+            return group == null || group.isBlank()
+                    ? null
+                    : group;
         }
 
         public boolean isHooked() {
@@ -47,10 +59,13 @@ public interface GroupResolver {
 
         private boolean hook() {
             RegisteredServiceProvider<Permission> provider = Bukkit.getServicesManager().getRegistration(Permission.class);
+
             if (provider == null) {
                 return false;
             }
+
             permission = provider.getProvider();
+
             return true;
         }
     }

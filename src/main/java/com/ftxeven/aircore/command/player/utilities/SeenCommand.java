@@ -21,16 +21,25 @@ public final class SeenCommand extends BaseCommand {
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public int minArgs() { return 1; }
+    public int minArgs() {
+        return 1;
+    }
 
     @Override
-    public int maxArgs() { return 1; }
+    public int maxArgs() {
+        return 1;
+    }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         resolveTarget(sender, args[0], target -> {
             completeCooldown(sender, args);
             if (Bukkit.getPlayer(target.uuid()) != null) {
@@ -41,18 +50,23 @@ public final class SeenCommand extends BaseCommand {
         });
     }
 
-    private void sendOnline(CommandSender sender, PlayerTargetResolver.Target target) {
+    private void sendOnline(CommandSender sender,
+                            PlayerTargetResolver.Target target) {
         messenger().send(sender, configs().lang().get("utilities.seen.online"), targetPlaceholders(target));
     }
 
-    private void sendOffline(CommandSender sender, PlayerTargetResolver.Target target) {
+    private void sendOffline(CommandSender sender,
+                             PlayerTargetResolver.Target target) {
         Instant lastSeen = target.profile().lastSeenAt();
 
         Map<String, String> placeholders = targetPlaceholders(target);
         placeholders.put("date", TimeFormatter.date(lastSeen, configs().main().formatting()));
         placeholders.put("time", TimeFormatter.time(lastSeen, configs().main().formatting()));
         placeholders.put("ago", TimeFormatter.duration(
-                Duration.between(lastSeen, Instant.now()), configs().main().formatting(), configs().lang()));
+                Duration.between(lastSeen, Instant.now()),
+                configs().main().formatting(),
+                configs().lang()
+        ));
 
         messenger().send(sender, configs().lang().get("utilities.seen.offline"), placeholders);
     }

@@ -37,69 +37,91 @@ public final class AfkConfig extends BaseConfig {
         actionsAfter = readActionsAfter(yaml);
     }
 
-    public General general() { return general; }
-    public Activity.Rules activity() { return activity; }
-    public Reason reason() { return reason; }
-    public Notice notice() { return notice; }
-    public List<Action> actionsAfter() { return actionsAfter; }
+    public General general() {
+        return general;
+    }
 
-    // Section readers
+    public Activity.Rules activity() {
+        return activity;
+    }
+
+    public Reason reason() {
+        return reason;
+    }
+
+    public Notice notice() {
+        return notice;
+    }
+
+    public List<Action> actionsAfter() {
+        return actionsAfter;
+    }
 
     private General readGeneral(ConfigurationSection sec) {
         sec = orEmpty(sec);
+
         return new General(
                 getBoolean(sec, "broadcast", true),
-                getInt(sec, "idle-timeout", -1)
-        );
+                getInt(sec, "idle-timeout", -1));
     }
 
     private Reason readReason(ConfigurationSection sec) {
         sec = orEmpty(sec);
+
         return new Reason(
                 getBoolean(sec, "enabled", true),
                 getInt(sec, "max-length", 100),
                 readPatternList(sec, "blacklist"),
-                getBoolean(sec, "extend-profanity-words", false)
-        );
+                getBoolean(sec, "extend-profanity-words", false));
     }
 
     private Notice readNotice(ConfigurationSection sec) {
         sec = orEmpty(sec);
+
         ConfigurationSection actions = orEmpty(sec.getConfigurationSection("actions"));
         Set<NotifyAction> enabled = EnumSet.noneOf(NotifyAction.class);
+
         for (NotifyAction action : NotifyAction.values()) {
             if (getBoolean(actions, action.key(), true)) {
                 enabled.add(action);
             }
         }
+
         return new Notice(
                 getBoolean(sec, "enabled", true),
                 getInt(sec, "cooldown", 30),
-                Collections.unmodifiableSet(enabled)
-        );
+                Collections.unmodifiableSet(enabled));
     }
 
     private List<Action> readActionsAfter(ConfigurationSection yaml) {
         List<Action> actions = new ArrayList<>();
         int index = 0;
+
         for (Map<?, ?> raw : yaml.getMapList("actions-after")) {
             index++;
+
             ConfigurationSection step = new MemoryConfiguration().createSection("action", raw);
             Action action = readAction(step, index);
+
             if (action != null) {
                 actions.add(action);
             }
         }
+
         return List.copyOf(actions);
     }
 
-    private @Nullable Action readAction(ConfigurationSection step, int index) {
+    private @Nullable Action readAction(ConfigurationSection step,
+                                        int index) {
         if (!step.isSet("seconds")) {
             plugin.getLogger().warning("AFK action #" + index + " in " + fileName()
                     + " (actions-after) is missing 'seconds' - skipping");
+
             return null;
         }
+
         int seconds = step.getInt("seconds", -1);
+
         if (seconds < 0) {
             plugin.getLogger().warning("AFK action #" + index + " in " + fileName()
                     + " (actions-after) needs 'seconds' of 0 or more - skipping");
@@ -113,13 +135,14 @@ public final class AfkConfig extends BaseConfig {
                 readTitle(step.getConfigurationSection("title")),
                 step.getString("subtitle", ""),
                 readSound(step.getConfigurationSection("sound")),
-                readCommand(step.getConfigurationSection("command"))
-        );
+                readCommand(step.getConfigurationSection("command")));
+
         if (action.isEmpty()) {
             plugin.getLogger().warning("AFK action #" + index + " in " + fileName()
                     + " (actions-after) has nothing to do - skipping");
             return null;
         }
+
         return action;
     }
 
@@ -127,39 +150,50 @@ public final class AfkConfig extends BaseConfig {
         if (sec == null) {
             return null;
         }
+
         return new ActionTitle(
                 sec.getString("text", ""),
                 optionalInt(sec, "fade-in", 10),
                 optionalInt(sec, "stay", 40),
-                optionalInt(sec, "fade-out", 10)
-        );
+                optionalInt(sec, "fade-out", 10));
     }
 
     private @Nullable ActionSound readSound(@Nullable ConfigurationSection sec) {
         if (sec == null) {
             return null;
         }
+
         String key = sec.getString("key", "");
+
         if (key.isBlank()) {
             return null;
         }
-        return new ActionSound(key, sec.getDouble("volume", 1.0), sec.getDouble("pitch", 1.0));
+
+        return new ActionSound(
+                key,
+                sec.getDouble("volume", 1.0),
+                sec.getDouble("pitch", 1.0));
     }
 
     private @Nullable ActionCommand readCommand(@Nullable ConfigurationSection sec) {
         if (sec == null) {
             return null;
         }
+
         String command = sec.getString("command", "").strip();
+
         if (command.isEmpty()) {
             return null;
         }
-        return new ActionCommand(optionalEnum(sec, "run-as", CommandSource.class, CommandSource.CONSOLE), command);
+
+        return new ActionCommand(
+                optionalEnum(sec, "run-as", CommandSource.class, CommandSource.CONSOLE),
+                command);
     }
 
     // Section types
 
-    // What an AFK notice can be triggered by; the key is the entry under notify.actions
+    // what an afk notice can be triggered by; the key is the entry under notify.actions
     public enum NotifyAction {
         PRIVATE_MESSAGES,
         MENTIONS,
@@ -180,23 +214,42 @@ public final class AfkConfig extends BaseConfig {
         }
     }
 
-    public record Reason(boolean enabled, int maxLength, List<Pattern> blacklist, boolean extendProfanityWords) {}
+    public record Reason(
+            boolean enabled,
+            int maxLength,
+            List<Pattern> blacklist,
+            boolean extendProfanityWords) {}
 
-    public record Notice(boolean enabled, int cooldown, Set<NotifyAction> actions) {
+    public record Notice(
+            boolean enabled,
+            int cooldown,
+            Set<NotifyAction> actions) {
 
         public boolean applies(NotifyAction action) {
             return enabled && actions.contains(action);
         }
     }
 
-    public record ActionTitle(String text, int fadeIn, int stay, int fadeOut) {}
+    public record ActionTitle(
+            String text,
+            int fadeIn,
+            int stay,
+            int fadeOut) {}
 
-    public record ActionSound(String key, double volume, double pitch) {}
+    public record ActionSound(String key,
+                              double volume,
+                              double pitch) {}
 
-    public record ActionCommand(CommandSource runAs, String command) {}
+    public record ActionCommand(CommandSource runAs,
+                                String command) {}
 
-    public record Action(int seconds, List<String> conditions, List<String> chat, @Nullable ActionTitle title,
-                         String subtitle, @Nullable ActionSound sound, @Nullable ActionCommand command) {
+    public record Action(int seconds,
+                         List<String> conditions,
+                         List<String> chat,
+                         @Nullable ActionTitle title,
+                         String subtitle,
+                         @Nullable ActionSound sound,
+                         @Nullable ActionCommand command) {
 
         boolean isEmpty() {
             return chat.isEmpty() && title == null && subtitle.isBlank() && sound == null && command == null;

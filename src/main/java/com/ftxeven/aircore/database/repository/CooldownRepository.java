@@ -13,20 +13,34 @@ public interface CooldownRepository {
     // Sentinel expiry for a cooldown that never lapses
     Instant PERMANENT = Instant.ofEpochMilli(Long.MAX_VALUE);
 
-    Optional<Instant> find(UUID owner, CooldownScope scope, String key, String arg, Instant now);
+    Optional<Instant> find(UUID owner,
+                           CooldownScope scope,
+                           String key,
+                           String arg,
+                           Instant now);
 
     // every still-active cooldown a player has, across all scopes
-    List<Cooldown> findAllActive(UUID owner, Instant now);
+    List<Cooldown> findAllActive(UUID owner,
+                                 Instant now);
 
-    void set(UUID owner, CooldownScope scope, String key, String arg, Instant expiresAt);
+    void set(UUID owner,
+             CooldownScope scope,
+             String key,
+             String arg,
+             Instant expiresAt);
 
-    void clear(UUID owner, CooldownScope scope, String key, String arg);
+    void clear(UUID owner,
+               CooldownScope scope,
+               String key,
+               String arg);
 
-    void clearAll(UUID owner, CooldownScope scope);
+    void clearAll(UUID owner,
+                  CooldownScope scope);
 
     // drops every player's cooldown row for one key within a scope - used when the underlying
     // object is deleted (e.g. a kit), so orphaned rows (including permanent claims) don't linger
-    int clearAllForKey(CooldownScope scope, String key);
+    int clearAllForKey(CooldownScope scope,
+                       String key);
 
     // drops rows that expired before the cutoff. PERMANENT rows never match "expires_at <=
     // before", so one-time claims are naturally immune to purging

@@ -33,13 +33,17 @@ public abstract class BaseWorthGui extends BaseHoldingGui {
     protected final ConfigManager configs;
     protected final Supplier<EconomyModule> economy;
 
-    protected BaseWorthGui(ConfigManager configs, ServiceManager services, Supplier<EconomyModule> economy, PluginGuiManager guis) {
+    protected BaseWorthGui(ConfigManager configs,
+                           ServiceManager services,
+                           Supplier<EconomyModule> economy,
+                           PluginGuiManager guis) {
         super(services, guis, HoldingKind.SELL);
         this.configs = configs;
         this.economy = economy;
     }
 
-    protected abstract List<WorthCalculator.Entry> visibleEntries(GuiSession session, List<WorthCalculator.Entry> catalog);
+    protected abstract List<WorthCalculator.Entry> visibleEntries(GuiSession session,
+                                                                  List<WorthCalculator.Entry> catalog);
 
     @Override
     public void prepare(Player viewer, GuiSession session) {
@@ -48,11 +52,13 @@ public abstract class BaseWorthGui extends BaseHoldingGui {
         LayoutConfig layout = layout(session);
         List<WorthCalculator.Entry> catalog = catalog(session, layout);
         List<WorthCalculator.Entry> searched = visibleEntries(session, catalog);
-        PageResult<WorthCalculator.Entry> page = paginate(session, layout, withinCategory(session, layout.filters(), searched));
+        PageResult<WorthCalculator.Entry> page = paginate(session, layout,
+                withinCategory(session, layout.filters(), searched));
 
         Map<String, String> placeholders = session.placeholders();
         placeholders.put("current", String.valueOf(page.totalResults()));
         placeholders.put("total", String.valueOf(catalog.size()));
+
         GuiCyclers.write(session, configs, layout.filters(), GuiCyclers.WORTH_CATEGORY, categoryCounts(searched));
         GuiCyclers.write(session, configs, layout.sorts(), GuiCyclers.WORTH_SORT, null);
     }
@@ -68,7 +74,9 @@ public abstract class BaseWorthGui extends BaseHoldingGui {
         }
 
         List<WorthCalculator.Entry> searched = visibleEntries(session, catalog(session, layout));
-        PageResult<WorthCalculator.Entry> page = paginate(session, layout, withinCategory(session, layout.filters(), searched));
+        PageResult<WorthCalculator.Entry> page = paginate(session, layout,
+                withinCategory(session, layout.filters(), searched));
+
         List<RenderEntry> entries = new ArrayList<>(page.items().size());
         for (WorthCalculator.Entry entry : page.items()) {
             Map<String, String> specific = new LinkedHashMap<>();
@@ -76,6 +84,7 @@ public abstract class BaseWorthGui extends BaseHoldingGui {
             entries.add(new RenderEntry(base.withMaterial(entry.key()), null, GuiPlaceholders.combine(session, specific),
                     GuiFlags.forWorth(viewer, entry), entry.key(), null));
         }
+
         guis.guis().renderer().drawEntries(viewer, session, entries, layout.worthSlots());
     }
 
@@ -85,24 +94,30 @@ public abstract class BaseWorthGui extends BaseHoldingGui {
 
     // Filter selection -> entries
 
-    protected Optional<FilterConfig.WorthCategory> resolveCategoryFilter(GuiSession session, LayoutConfig.Cycler filters) {
+    protected Optional<FilterConfig.WorthCategory> resolveCategoryFilter(GuiSession session,
+                                                                         LayoutConfig.Cycler filters) {
         if (filters.isExcluded(GuiCyclers.WORTH_CATEGORY.id())) {
             return Optional.empty();
         }
+
         String selectedId = GuiCyclers.selected(session, configs, GuiCyclers.WORTH_CATEGORY);
         if (selectedId.equals(FilterConfig.ALL_ID)) {
             return Optional.empty();
         }
+
         return configs.filter().worthCategory(selectedId);
     }
 
-    protected List<WorthCalculator.Entry> withinCategory(GuiSession session, LayoutConfig.Cycler filters, List<WorthCalculator.Entry> entries) {
+    protected List<WorthCalculator.Entry> withinCategory(GuiSession session,
+                                                         LayoutConfig.Cycler filters,
+                                                         List<WorthCalculator.Entry> entries) {
         return resolveCategoryFilter(session, filters)
                 .map(category -> entries.stream().filter(entry -> inCategory(category, entry)).toList())
                 .orElse(entries);
     }
 
-    private static boolean inCategory(FilterConfig.WorthCategory category, WorthCalculator.Entry entry) {
+    private static boolean inCategory(FilterConfig.WorthCategory category,
+                                      WorthCalculator.Entry entry) {
         return category.matches(entry.key()) || entry.categories().contains(category.id());
     }
 
@@ -111,28 +126,36 @@ public abstract class BaseWorthGui extends BaseHoldingGui {
         for (FilterConfig.WorthCategory category : configs.filter().worthCategories().values()) {
             counts.put(category.id(), searched.stream().filter(entry -> inCategory(category, entry)).count());
         }
+
         return counts;
     }
 
     // Sorting
 
-    protected WorthSort currentSort(GuiSession session, LayoutConfig.Cycler sorts) {
+    protected WorthSort currentSort(GuiSession session,
+                                    LayoutConfig.Cycler sorts) {
         if (sorts.isExcluded(GuiCyclers.WORTH_SORT.id())) {
             return WorthSort.DEFAULT;
         }
+
         return GuiCyclers.worthSort(GuiCyclers.selected(session, configs, GuiCyclers.WORTH_SORT));
     }
 
     // Catalog
 
-    protected List<WorthCalculator.Entry> catalog(GuiSession session, LayoutConfig layout) {
+    protected List<WorthCalculator.Entry> catalog(GuiSession session,
+                                                  LayoutConfig layout) {
         return economy.get().worth().catalog(currentSort(session, layout.sorts()));
     }
 
     // Pagination
 
-    protected PageResult<WorthCalculator.Entry> paginate(GuiSession session, LayoutConfig layout, List<WorthCalculator.Entry> entries) {
-        PageResult<WorthCalculator.Entry> page = PageResult.of(entries, session.page(), Math.max(1, layout.worthSlots().size()));
+    protected PageResult<WorthCalculator.Entry> paginate(GuiSession session,
+                                                         LayoutConfig layout,
+                                                         List<WorthCalculator.Entry> entries) {
+        PageResult<WorthCalculator.Entry> page = PageResult.of(entries, session.page(),
+                Math.max(1, layout.worthSlots().size()));
+
         session.page(page.page());
         session.totalPages(page.totalPages());
         return page;

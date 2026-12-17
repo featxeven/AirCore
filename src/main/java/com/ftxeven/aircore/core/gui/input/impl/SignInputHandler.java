@@ -30,13 +30,16 @@ public final class SignInputHandler implements InputRegistry.Handler {
     private final Messenger messenger;
     private final Map<UUID, Pending> pending = new ConcurrentHashMap<>();
 
-    public SignInputHandler(InputRegistry registry, Messenger messenger) {
+    public SignInputHandler(InputRegistry registry,
+                            Messenger messenger) {
         this.registry = registry;
         this.messenger = messenger;
     }
 
     @Override
-    public void request(GuiActionContext context, String inputKey, Consumer<String> onSubmit) {
+    public void request(GuiActionContext context,
+                        String inputKey,
+                        Consumer<String> onSubmit) {
         SignInputConfig.Context resolved = registry.sign().context(inputKey).orElse(null);
         if (resolved == null) {
             context.logger().warning("[sign input] Unknown context '" + inputKey + "' requested by item '"
@@ -63,11 +66,14 @@ public final class SignInputHandler implements InputRegistry.Handler {
 
     // Sign construction
 
-    private void openEditor(Player viewer, SignInputConfig.Context resolved, Map<String, String> placeholders) {
+    private void openEditor(Player viewer,
+                            SignInputConfig.Context resolved,
+                            Map<String, String> placeholders) {
         Location location = viewer.getLocation();
 
         BlockData blockData = SIGN_MATERIAL.createBlockData();
         Sign sign = (Sign) blockData.createBlockState();
+
         applyLines(viewer, sign, resolved, placeholders);
 
         viewer.sendBlockChange(location, blockData);
@@ -75,15 +81,21 @@ public final class SignInputHandler implements InputRegistry.Handler {
         viewer.openVirtualSign(location, Side.FRONT);
     }
 
-    private void applyLines(Player viewer, Sign sign, SignInputConfig.Context resolved, Map<String, String> placeholders) {
+    private void applyLines(Player viewer,
+                            Sign sign,
+                            SignInputConfig.Context resolved,
+                            Map<String, String> placeholders) {
         SignSide front = sign.getSide(Side.FRONT);
+
         for (Map.Entry<Integer, String> entry : resolved.lines().entrySet()) {
             int line = entry.getKey();
             if (line < 1 || line > 3) {
                 continue;
             }
+
             front.line(line, messenger.renderLine(viewer, entry.getValue(), placeholders));
         }
+
         front.line(INPUT_LINE, Component.empty());
     }
 
@@ -108,8 +120,13 @@ public final class SignInputHandler implements InputRegistry.Handler {
     }
 
     private String plainLine(Component component) {
-        return component == null ? "" : PlainTextComponentSerializer.plainText().serialize(component).trim();
+        return component == null
+                ? ""
+                : PlainTextComponentSerializer.plainText().serialize(component).trim();
     }
 
-    private record Pending(GuiActionContext context, SignInputConfig.Context resolved, Consumer<String> onSubmit) {}
+    private record Pending(GuiActionContext context,
+                           SignInputConfig.Context resolved,
+                           Consumer<String> onSubmit) {
+    }
 }

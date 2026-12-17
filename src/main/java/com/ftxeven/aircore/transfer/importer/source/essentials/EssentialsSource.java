@@ -52,8 +52,12 @@ public final class EssentialsSource implements ImportSource {
 
     @Override
     public List<String> notMigrated() {
-        return List.of("inventories (EssentialsX doesn't store them)", "mail", "bans, mutes and jails",
-                "kits (EssentialsX stores them as text, not as items)", "powertools, unlimited blocks, ip addresses");
+        return List.of(
+                "inventories (EssentialsX doesn't store them)",
+                "mail",
+                "bans, mutes and jails",
+                "kits (EssentialsX stores them as text, not as items)",
+                "powertools, unlimited blocks, ip addresses");
     }
 
     @Override
@@ -67,6 +71,7 @@ public final class EssentialsSource implements ImportSource {
         if (!Files.isDirectory(userdata)) {
             throw new IOException("No 'userdata' folder inside " + root);
         }
+
         return new EssentialsReader(root, userdata);
     }
 
@@ -77,7 +82,8 @@ public final class EssentialsSource implements ImportSource {
         private final Path root;
         private final Path userdata;
 
-        private EssentialsReader(Path root, Path userdata) {
+        private EssentialsReader(Path root,
+                                 Path userdata) {
             this.root = root;
             this.userdata = userdata;
         }
@@ -85,26 +91,32 @@ public final class EssentialsSource implements ImportSource {
         @Override
         public List<Candidate> players() throws IOException {
             List<Candidate> candidates = new ArrayList<>();
+
             try (Stream<Path> files = Files.list(userdata)) {
                 for (Path file : files.toList()) {
                     String fileName = file.getFileName().toString();
                     if (!fileName.toLowerCase(Locale.ROOT).endsWith(".yml")) {
                         continue;
                     }
+
                     UUID uuid = parseUuid(fileName.substring(0, fileName.length() - 4));
                     if (uuid == null) {
                         continue;
                     }
+
                     candidates.add(new Candidate(uuid, "", loginTimestamp(file), fileName));
                 }
             }
+
             candidates.sort(Comparator.comparingLong(Candidate::order));
+
             return candidates;
         }
 
         private long loginTimestamp(Path file) {
             try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.ISO_8859_1)) {
                 String line;
+
                 while ((line = reader.readLine()) != null) {
                     Matcher matcher = LOGIN.matcher(line);
                     if (matcher.matches()) {
@@ -114,6 +126,7 @@ public final class EssentialsSource implements ImportSource {
             } catch (Exception ignored) {
                 // fall through to the file's own timestamp
             }
+
             try {
                 return Files.getLastModifiedTime(file).toMillis();
             } catch (IOException e) {
@@ -153,8 +166,9 @@ public final class EssentialsSource implements ImportSource {
             ConfigurationSection homes = yaml.getConfigurationSection("homes");
             if (homes != null) {
                 for (String key : homes.getKeys(false)) {
-                    YamlPositions.read(homes.getConfigurationSection(key)).ifPresent(position ->
-                            builder.home(new ImportedPlayer.Home(key, position, Instant.now())));
+                    YamlPositions.read(homes.getConfigurationSection(key))
+                            .ifPresent(position ->
+                                    builder.home(new ImportedPlayer.Home(key, position, Instant.now())));
                 }
             }
 
@@ -180,18 +194,23 @@ public final class EssentialsSource implements ImportSource {
             }
 
             List<ImportedServerData.NamedPosition> result = new ArrayList<>();
+
             try (Stream<Path> files = Files.list(warps)) {
                 for (Path file : files.toList()) {
                     String fileName = file.getFileName().toString();
                     if (!fileName.toLowerCase(Locale.ROOT).endsWith(".yml")) {
                         continue;
                     }
+
                     YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file.toFile());
                     String key = yaml.getString("name", fileName.substring(0, fileName.length() - 4));
-                    YamlPositions.read(yaml).ifPresent(position ->
-                            result.add(new ImportedServerData.NamedPosition(key, position)));
+
+                    YamlPositions.read(yaml)
+                            .ifPresent(position ->
+                                    result.add(new ImportedServerData.NamedPosition(key, position)));
                 }
             }
+
             return result;
         }
 
@@ -208,13 +227,16 @@ public final class EssentialsSource implements ImportSource {
             }
 
             List<ImportedServerData.NamedPosition> result = new ArrayList<>();
+
             for (String group : spawns.getKeys(false)) {
                 Optional<Position> position = YamlPositions.read(spawns.getConfigurationSection(group));
                 if (position.isEmpty()) {
                     continue;
                 }
+
                 result.add(new ImportedServerData.NamedPosition(spawnKey(group), position.get()));
             }
+
             return result;
         }
 
@@ -223,9 +245,11 @@ public final class EssentialsSource implements ImportSource {
             if (group.equalsIgnoreCase("default")) {
                 return LocationRepository.SPAWN_DEFAULT;
             }
+
             if (group.equalsIgnoreCase("newbies")) {
                 return LocationRepository.SPAWN_FIRST_JOIN;
             }
+
             return LocationRepository.spawnGroup(group);
         }
 
@@ -234,22 +258,26 @@ public final class EssentialsSource implements ImportSource {
             // nothing to release
         }
 
-        private static @Nullable String string(ConfigurationSection section, String... keys) {
+        private static @Nullable String string(ConfigurationSection section,
+                                               String... keys) {
             for (String key : keys) {
                 String value = section.getString(key);
                 if (value != null && !value.isBlank()) {
                     return value;
                 }
             }
+
             return null;
         }
 
-        private static @Nullable Boolean bool(ConfigurationSection section, String... keys) {
+        private static @Nullable Boolean bool(ConfigurationSection section,
+                                              String... keys) {
             for (String key : keys) {
                 if (section.isSet(key)) {
                     return section.getBoolean(key);
                 }
             }
+
             return null;
         }
 
@@ -258,6 +286,7 @@ public final class EssentialsSource implements ImportSource {
             if (raw == null) {
                 return null;
             }
+
             try {
                 return new BigDecimal(String.valueOf(raw).trim()).doubleValue();
             } catch (NumberFormatException e) {

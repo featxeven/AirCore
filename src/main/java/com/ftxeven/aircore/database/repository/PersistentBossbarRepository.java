@@ -12,18 +12,17 @@ public interface PersistentBossbarRepository {
 
     void clear(String key);
 
-    record State(
-            String key, // the announcement's config key
-            String text,
-            int durationSeconds, // <= 0 means infinite
-            String color,
-            String overlay,
-            boolean countdown,
-            double initialProgress,
-            long startedAtEpochMillis,
-            Map<String, String> placeholders,
-            boolean syncOnJoin,
-            boolean force,
-            List<String> conditions  // re-checked per joining player
+    record State(String key, // the announcement's config key
+                 String text,
+                 int durationSeconds, // <= 0 means infinite
+                 String color,
+                 String overlay,
+                 boolean countdown,
+                 double initialProgress,
+                 long startedAtEpochMillis,
+                 Map<String, String> placeholders,
+                 boolean syncOnJoin,
+                 boolean force,
+                 List<String> conditions  // re-checked per joining player
     ) {}
 }

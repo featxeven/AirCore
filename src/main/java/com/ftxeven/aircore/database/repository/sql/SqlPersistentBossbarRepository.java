@@ -20,7 +20,8 @@ public final class SqlPersistentBossbarRepository implements PersistentBossbarRe
     private final DataSource dataSource;
     private final String table;
 
-    public SqlPersistentBossbarRepository(DataSource dataSource, String tablePrefix) {
+    public SqlPersistentBossbarRepository(DataSource dataSource,
+                                          String tablePrefix) {
         this.dataSource = dataSource;
         this.table = tablePrefix + "persistent_bossbar";
     }
@@ -29,6 +30,7 @@ public final class SqlPersistentBossbarRepository implements PersistentBossbarRe
     public List<State> findAll() {
         String sql = "SELECT * FROM " + table;
         List<State> results = new ArrayList<>();
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql);
              ResultSet result = statement.executeQuery()) {
@@ -38,6 +40,7 @@ public final class SqlPersistentBossbarRepository implements PersistentBossbarRe
         } catch (SQLException e) {
             throw new IllegalStateException("Could not load persistent bossbar states", e);
         }
+
         return results;
     }
 
@@ -46,13 +49,18 @@ public final class SqlPersistentBossbarRepository implements PersistentBossbarRe
         String insertSql = "INSERT INTO " + table
                 + " (announcement_key, bar_text, duration_seconds, color, overlay, countdown, initial_progress, started_at, placeholders, sync_on_join, forced, conditions) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
         try (Connection connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);
+
             try {
-                try (PreparedStatement delete = connection.prepareStatement("DELETE FROM " + table + " WHERE announcement_key = ?")) {
+                try (PreparedStatement delete = connection.prepareStatement(
+                        "DELETE FROM " + table + " WHERE announcement_key = ?"
+                )) {
                     delete.setString(1, state.key());
                     delete.executeUpdate();
                 }
+
                 try (PreparedStatement insert = connection.prepareStatement(insertSql)) {
                     insert.setString(1, state.key());
                     insert.setString(2, state.text());
@@ -68,6 +76,7 @@ public final class SqlPersistentBossbarRepository implements PersistentBossbarRe
                     insert.setString(12, encodeList(state.conditions()));
                     insert.executeUpdate();
                 }
+
                 connection.commit();
             } catch (SQLException e) {
                 connection.rollback();
@@ -83,6 +92,7 @@ public final class SqlPersistentBossbarRepository implements PersistentBossbarRe
     @Override
     public void clear(String key) {
         String sql = "DELETE FROM " + table + " WHERE announcement_key = ?";
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, key);
@@ -111,24 +121,33 @@ public final class SqlPersistentBossbarRepository implements PersistentBossbarRe
 
     private String encodePlaceholders(Map<String, String> placeholders) {
         StringBuilder sb = new StringBuilder();
+
         placeholders.forEach((key, value) -> {
-            if (!sb.isEmpty()) sb.append(ENTRY_SEPARATOR);
+            if (!sb.isEmpty()) {
+                sb.append(ENTRY_SEPARATOR);
+            }
+
             sb.append(key).append(KV_SEPARATOR).append(value);
         });
+
         return sb.toString();
     }
 
     private Map<String, String> decodePlaceholders(String raw) {
         Map<String, String> result = new LinkedHashMap<>();
+
         if (raw == null || raw.isEmpty()) {
             return result;
         }
+
         for (String entry : raw.split(String.valueOf(ENTRY_SEPARATOR))) {
             String[] parts = entry.split(String.valueOf(KV_SEPARATOR), 2);
+
             if (parts.length == 2) {
                 result.put(parts[0], parts[1]);
             }
         }
+
         return result;
     }
 
@@ -140,6 +159,7 @@ public final class SqlPersistentBossbarRepository implements PersistentBossbarRe
         if (raw == null || raw.isEmpty()) {
             return List.of();
         }
+
         return new ArrayList<>(List.of(raw.split(String.valueOf(ENTRY_SEPARATOR))));
     }
 }

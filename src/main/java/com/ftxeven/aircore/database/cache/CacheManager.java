@@ -30,11 +30,20 @@ public final class CacheManager {
     private final BlockCache blocks;
     private final CooldownCache cooldowns;
 
-    public CacheManager(DatabaseManager database, Logger logger) {
+    public CacheManager(DatabaseManager database,
+                        Logger logger) {
         writes = new WriteBehind("AirCore-Writes", logger);
 
         Predicate<UUID> online = uuid -> Bukkit.getPlayer(uuid) != null;
-        players = new PlayerCache(database.players(), TOTAL_BALANCE_TTL, IDENTITY_TTL, OFFLINE_PROFILE_TTL, online);
+
+        players = new PlayerCache(
+                database.players(),
+                TOTAL_BALANCE_TTL,
+                IDENTITY_TTL,
+                OFFLINE_PROFILE_TTL,
+                online
+        );
+
         homes = new HomeCache(database.homes(), writes, online, logger);
         variables = new VariableStore(database.variables(), logger, VariableStore.Settings.DEFAULT);
         locations = new LocationCache(database.locations(), writes, Duration.ofMinutes(30));
@@ -43,19 +52,43 @@ public final class CacheManager {
         cooldowns = new CooldownCache(database.cooldowns(), writes);
     }
 
-    public WriteBehind writes() { return writes; }
-    public PlayerCache players() { return players; }
-    public HomeCache homes() { return homes; }
-    public VariableStore variables() { return variables; }
-    public LocationCache locations() { return locations; }
-    public KitCache kits() { return kits; }
-    public BlockCache blocks() { return blocks; }
-    public CooldownCache cooldowns() { return cooldowns; }
+    public WriteBehind writes() {
+        return writes;
+    }
+
+    public PlayerCache players() {
+        return players;
+    }
+
+    public HomeCache homes() {
+        return homes;
+    }
+
+    public VariableStore variables() {
+        return variables;
+    }
+
+    public LocationCache locations() {
+        return locations;
+    }
+
+    public KitCache kits() {
+        return kits;
+    }
+
+    public BlockCache blocks() {
+        return blocks;
+    }
+
+    public CooldownCache cooldowns() {
+        return cooldowns;
+    }
 
     public void startMaintenance(Logger logger) {
         Scheduler.runAsyncTimer(() -> {
             try {
                 int purged = cooldowns.purgeExpired(Instant.now());
+
                 if (purged > 0) {
                     logger.info("Purged " + purged + " expired cooldown row(s)");
                 }
@@ -77,6 +110,7 @@ public final class CacheManager {
 
     public void flush() {
         writes.flush();
+
         if (!variables.flushNow().join()) {
             throw new IllegalStateException("Some variable changes could not be written to the database");
         }

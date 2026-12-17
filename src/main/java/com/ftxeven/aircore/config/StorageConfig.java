@@ -16,10 +16,13 @@ public final class StorageConfig extends BaseConfig {
         database = readDatabase(yaml.getConfigurationSection("database"));
     }
 
-    public Database database() { return database; }
+    public Database database() {
+        return database;
+    }
 
     private Database readDatabase(ConfigurationSection sec) {
         sec = orEmpty(sec);
+
         return new Database(
                 enumOr(sec, "driver", Driver.class, Driver.SQLITE),
                 getString(sec, "table-prefix", "ac_"),
@@ -31,11 +34,15 @@ public final class StorageConfig extends BaseConfig {
 
     private Sqlite readSqlite(ConfigurationSection sec) {
         sec = orEmpty(sec);
-        return new Sqlite(getString(sec, "file", "data/database.db"));
+
+        return new Sqlite(
+                getString(sec, "file", "data/database.db")
+        );
     }
 
     private Mysql readMysql(ConfigurationSection sec) {
         sec = orEmpty(sec);
+
         return new Mysql(
                 getString(sec, "host", "localhost"),
                 getInt(sec, "port", 3306),
@@ -50,6 +57,7 @@ public final class StorageConfig extends BaseConfig {
 
     private MysqlPool readMysqlPool(ConfigurationSection sec) {
         sec = orEmpty(sec);
+
         return new MysqlPool(
                 getInt(sec, "size", 5),
                 getString(sec, "name", "AirCore-Pool"),
@@ -61,6 +69,7 @@ public final class StorageConfig extends BaseConfig {
 
     private Mongodb readMongodb(ConfigurationSection sec) {
         sec = orEmpty(sec);
+
         return new Mongodb(
                 getString(sec, "uri", ""),
                 getString(sec, "host", "localhost"),
@@ -76,6 +85,7 @@ public final class StorageConfig extends BaseConfig {
 
     private MongodbPool readMongodbPool(ConfigurationSection sec) {
         sec = orEmpty(sec);
+
         return new MongodbPool(
                 getInt(sec, "min-size", 0),
                 getInt(sec, "max-size", 5),
@@ -89,7 +99,10 @@ public final class StorageConfig extends BaseConfig {
     // Section types
 
     public enum Driver {
-        SQLITE, MYSQL, MARIADB, MONGODB;
+        SQLITE,
+        MYSQL,
+        MARIADB,
+        MONGODB;
 
         public Driver canonical() {
             return this == MARIADB ? MYSQL : this;
@@ -98,15 +111,48 @@ public final class StorageConfig extends BaseConfig {
 
     public record Sqlite(String file) {}
 
-    public record MysqlPool(int size, String name, int connectionTimeout, int idleTimeout, int maxLifetime) {}
+    public record MysqlPool(int size,
+                            String name,
+                            int connectionTimeout,
+                            int idleTimeout,
+                            int maxLifetime
+    ) {}
 
-    public record Mysql(String host, int port, String database, String user, String password, boolean ssl, boolean autoReconnect, MysqlPool pool) {}
+    public record Mysql(String host,
+                        int port,
+                        String database,
+                        String user,
+                        String password,
+                        boolean ssl,
+                        boolean autoReconnect,
+                        MysqlPool pool
+    ) {}
 
-    public record MongodbPool(int minSize, int maxSize, int connectTimeout, int serverSelectionTimeout, int idleTimeout, int maxLifetime) {}
+    public record MongodbPool(int minSize,
+                              int maxSize,
+                              int connectTimeout,
+                              int serverSelectionTimeout,
+                              int idleTimeout,
+                              int maxLifetime
+    ) {}
 
-    public record Mongodb(String uri, String host, int port, String database, String user, String password, String authSource, boolean ssl, MongodbPool pool) {}
+    public record Mongodb(String uri,
+                          String host,
+                          int port,
+                          String database,
+                          String user,
+                          String password,
+                          String authSource,
+                          boolean ssl,
+                          MongodbPool pool
+    ) {}
 
-    public record Database(Driver driver, String tablePrefix, Sqlite sqlite, Mysql mysql, Mongodb mongodb) {
+    public record Database(Driver driver,
+                           String tablePrefix,
+                           Sqlite sqlite,
+                           Mysql mysql,
+                           Mongodb mongodb
+    ) {
 
         public Database withDriver(Driver driver) {
             return new Database(driver, tablePrefix, sqlite, mysql, mongodb);

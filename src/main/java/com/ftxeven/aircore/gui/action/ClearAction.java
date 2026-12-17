@@ -21,7 +21,10 @@ public final class ClearAction implements ActionRegistry.Handler<GuiActionContex
     private final Scopes scopes;
     private final LiveActionRunner runner;
 
-    public ClearAction(ConfigManager configs, ServiceManager services, Scopes scopes, LiveActionRunner runner) {
+    public ClearAction(ConfigManager configs,
+                       ServiceManager services,
+                       Scopes scopes,
+                       LiveActionRunner runner) {
         this.configs = configs;
         this.services = services;
         this.scopes = scopes;
@@ -29,11 +32,13 @@ public final class ClearAction implements ActionRegistry.Handler<GuiActionContex
     }
 
     @Override
-    public void execute(GuiActionContext context, String args) {
+    public void execute(GuiActionContext context,
+                        String args) {
         String type = ActionArgs.requireType(context, VERB, args);
         if (type == null) {
             return;
         }
+
         switch (type) {
             case "inventory" -> clearInventory(context, args);
             default -> ActionArgs.warnUnknownType(context, VERB, type);
@@ -42,13 +47,18 @@ public final class ClearAction implements ActionRegistry.Handler<GuiActionContex
 
     // inventory
 
-    private void clearInventory(GuiActionContext context, String args) {
+    private void clearInventory(GuiActionContext context,
+                                String args) {
         Player player = context.viewer();
         String target = ActionSupport.resolveArgOrAttribute(context, args, "target");
         String commandName = configs.commands().findCommandOrDisabled(ClearinventoryCommand.KEY).name();
 
         scopes.resolveLive(player, target, ACCESS, scope ->
-                runner.run(player, scope, ClearinventoryCommand.KEYS, ClearinventoryCommand::clear,
+                runner.run(
+                        player,
+                        scope,
+                        ClearinventoryCommand.KEYS,
+                        ClearinventoryCommand::clear,
                         () -> services.commandCooldowns().complete(commandName, player, new String[0])));
     }
 }

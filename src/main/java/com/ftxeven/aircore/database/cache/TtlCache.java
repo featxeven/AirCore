@@ -18,24 +18,29 @@ public final class TtlCache<K, V> {
         this(ttl, -1);
     }
 
-    public TtlCache(Duration ttl, int maxSize) {
+    public TtlCache(Duration ttl,
+                    int maxSize) {
         this.ttlNanos = ttl.toNanos();
         this.maxSize = maxSize;
     }
 
     public Optional<V> get(K key) {
         Entry<V> cached = entries.get(key);
+
         if (cached == null) {
             return Optional.empty();
         }
+
         if (cached.isExpired()) {
             entries.remove(key, cached);
             return Optional.empty();
         }
+
         return Optional.of(cached.value());
     }
 
-    public V resolve(K key, Supplier<V> loader) {
+    public V resolve(K key,
+                     Supplier<V> loader) {
         return get(key).orElseGet(() -> {
             V value = loader.get();
             put(key, value);
@@ -43,10 +48,12 @@ public final class TtlCache<K, V> {
         });
     }
 
-    public void put(K key, V value) {
+    public void put(K key,
+                    V value) {
         if (maxSize > 0 && entries.size() >= maxSize) {
             entries.clear();
         }
+
         entries.put(key, new Entry<>(value, System.nanoTime() + ttlNanos));
     }
 
@@ -60,6 +67,7 @@ public final class TtlCache<K, V> {
 
     public List<V> liveValues() {
         List<V> live = new ArrayList<>(entries.size());
+
         for (Map.Entry<K, Entry<V>> entry : entries.entrySet()) {
             if (entry.getValue().isExpired()) {
                 entries.remove(entry.getKey(), entry.getValue());
@@ -67,10 +75,14 @@ public final class TtlCache<K, V> {
                 live.add(entry.getValue().value());
             }
         }
+
         return live;
     }
 
-    private record Entry<V>(V value, long expiresAtNanos) {
+    private record Entry<V>(V value,
+                            long expiresAtNanos
+    ) {
+
         boolean isExpired() {
             return System.nanoTime() >= expiresAtNanos;
         }

@@ -18,7 +18,7 @@ import java.util.Map;
 
 /**
  * [search] type:home|leaderboard|worth gui:<id>, page:, target:, filter:<dim>:<value>, sort:<dim>:<value>,
- * restore:<...>, query:<answer>>
+ * restore:<...>, query:<answer>
  */
 public final class SearchAction extends DeferredNavigationAction {
 
@@ -31,11 +31,13 @@ public final class SearchAction extends DeferredNavigationAction {
     }
 
     @Override
-    protected @Nullable Destination destinationFor(GuiActionContext context, Map<String, String> args) {
+    protected @Nullable Destination destinationFor(GuiActionContext context,
+                                                   Map<String, String> args) {
         String type = ActionArgs.requireType(context, VERB, args);
         if (type == null) {
             return null;
         }
+
         return switch (type) {
             case "home" -> homeDestination(context, args);
             case "leaderboard" -> leaderboardDestination(context, args);
@@ -52,39 +54,59 @@ public final class SearchAction extends DeferredNavigationAction {
         return "query";
     }
 
-    private @Nullable Destination homeDestination(GuiActionContext context, Map<String, String> args) {
+    private @Nullable Destination homeDestination(GuiActionContext context,
+                                                  Map<String, String> args) {
         String guiId = searchGui(context, args, HomeSearchGui.ROLE);
-        return guiId != null ? new QueryDestination(guiId, "homes.search", BaseHomeGui.ATTR_SEARCH_QUERY) : null;
+
+        return guiId != null
+                ? new QueryDestination(guiId, "homes.search", BaseHomeGui.ATTR_SEARCH_QUERY)
+                : null;
     }
 
-    private @Nullable Destination worthDestination(GuiActionContext context, Map<String, String> args) {
+    private @Nullable Destination worthDestination(GuiActionContext context,
+                                                   Map<String, String> args) {
         String guiId = searchGui(context, args, WorthSearchGui.ROLE);
-        return guiId != null ? new QueryDestination(guiId, "worth.search", BaseWorthGui.ATTR_SEARCH_QUERY) : null;
+
+        return guiId != null
+                ? new QueryDestination(guiId, "worth.search", BaseWorthGui.ATTR_SEARCH_QUERY)
+                : null;
     }
 
-    private @Nullable Destination leaderboardDestination(GuiActionContext context, Map<String, String> args) {
+    private @Nullable Destination leaderboardDestination(GuiActionContext context,
+                                                         Map<String, String> args) {
         GuiSession session = context.session();
-        String boardId = BaseLeaderboardGui.boardOf(session, guis.layouts().layout(session.definition()));
+        String boardId = BaseLeaderboardGui.boardOf(
+                session,
+                guis.layouts().layout(session.definition()));
+
         if (boardId == null) {
             context.logger().warning("[" + VERB + "] action on item '" + context.itemKey() + "' in GUI '"
                     + context.guiId() + "' can't tell which leaderboard to search: the GUI has no 'layout.leaderboard' "
                     + "and wasn't opened from a leaderboard screen - it will not do anything until this is fixed");
             return null;
         }
+
         String guiId = searchGui(context, args, LeaderboardSearchGui.ROLE);
-        return guiId != null ? new LeaderboardDestination(guiId, boardId) : null;
+
+        return guiId != null
+                ? new LeaderboardDestination(guiId, boardId)
+                : null;
     }
 
     // Destination resolution
 
-    private @Nullable String searchGui(GuiActionContext context, Map<String, String> args, String role) {
+    private @Nullable String searchGui(GuiActionContext context,
+                                       Map<String, String> args,
+                                       String role) {
         String explicit = args.get("gui");
         if (explicit != null && !explicit.isBlank()) {
             return explicitGui(context, explicit.trim(), role);
         }
+
         if (guis.declaresRole(context.guiId(), role)) {
             return context.guiId(); // already on a search screen of this type
         }
+
         return switch (guis.resolveRole(role)) {
             case PluginGuiManager.RoleResolution.Found(String guiId) -> guiId;
 
@@ -104,32 +126,45 @@ public final class SearchAction extends DeferredNavigationAction {
         };
     }
 
-    private @Nullable String explicitGui(GuiActionContext context, String guiId, String role) {
+    private @Nullable String explicitGui(GuiActionContext context,
+                                         String guiId,
+                                         String role) {
         if (!ActionSupport.guiEnabled(context.manager(), guiId)) {
             context.logger().warning("[" + VERB + "] action on item '" + context.itemKey() + "' in GUI '"
                     + context.guiId() + "' points 'gui:' at '" + guiId + "', which isn't a registered/enabled GUI - "
                     + "it will not do anything until this is fixed");
             return null;
         }
+
         if (!guis.declaresRole(guiId, role)) {
             context.logger().warning("[" + VERB + "] action on item '" + context.itemKey() + "' in GUI '"
                     + context.guiId() + "' points 'gui:' at '" + guiId + "', which doesn't declare 'role: " + role
                     + "' and would render without search results - it will not do anything until this is fixed");
             return null;
         }
+
         return guiId;
     }
 
-    private record QueryDestination(String guiId, String inputKey, String attribute) implements Destination {
+    private record QueryDestination(String guiId,
+                                    String inputKey,
+                                    String attribute) implements Destination {
+
         @Override
         public Map<String, Object> attributesFor(String answer) {
             String query = normalize(answer);
-            return query != null ? Map.of(attribute, query) : Map.of();
+
+            return query != null
+                    ? Map.of(attribute, query)
+                    : Map.of();
         }
     }
 
     // the board always travels with the destination, the query only when there is one
-    private record LeaderboardDestination(String guiId, String boardId) implements Destination {
+
+    private record LeaderboardDestination(String guiId,
+                                          String boardId) implements Destination {
+
         @Override
         public String inputKey() {
             return "leaderboards.search";
@@ -138,6 +173,7 @@ public final class SearchAction extends DeferredNavigationAction {
         @Override
         public Map<String, Object> attributesFor(String answer) {
             String query = normalize(answer);
+
             return query != null
                     ? Map.of(BaseLeaderboardGui.ATTR_BOARD, boardId, BaseLeaderboardGui.ATTR_SEARCH_QUERY, query)
                     : Map.of(BaseLeaderboardGui.ATTR_BOARD, boardId);
@@ -148,6 +184,7 @@ public final class SearchAction extends DeferredNavigationAction {
         if (raw == null) {
             return null;
         }
+
         String trimmed = raw.trim();
         return trimmed.isEmpty() ? null : trimmed;
     }

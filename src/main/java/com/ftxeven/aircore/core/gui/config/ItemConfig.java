@@ -14,58 +14,81 @@ public record ItemConfig(
         Set<Integer> slots,
         Template template
 ) {
+
     public ItemConfig {
         slots = Collections.unmodifiableSet(new LinkedHashSet<>(slots));
     }
 
     // Kept in sync with ItemConfigReader.readFields() - anything that
     // needs to tell "this is one of a template's fields" apart from something else
+
     public static final Set<String> FIELD_KEYS = Set.of(
-            "material", "display-name", "lore", "amount", "glow",
-            "hide-tooltip", "unbreakable", "custom-model-data", "item-model", "tooltip-style",
-            "item-flags", "enchants", "damage", "leather-color", "potion-color",
-            "cooldown", "cooldown-message", "actions", "animation"
+            "material",
+            "display-name",
+            "lore",
+            "amount",
+            "glow",
+            "hide-tooltip",
+            "unbreakable",
+            "custom-model-data",
+            "item-model",
+            "tooltip-style",
+            "item-flags",
+            "enchants",
+            "damage",
+            "leather-color",
+            "potion-color",
+            "cooldown",
+            "cooldown-message",
+            "actions",
+            "animation"
     );
 
-    public record Template(Fields fields, List<List<PriorityTier>> priority) {
+    public record Template(Fields fields,
+                           List<List<PriorityTier>> priority) {
+
         public Template {
             priority = priority.stream().map(List::copyOf).toList();
         }
 
         // this template with its material replaced, for entries whose material comes from data
+
         public Template withMaterial(String material) {
             return new Template(fields.withMaterial(material), priority);
         }
     }
 
-    public record PriorityTier(List<String> conditions, Fields fields, List<List<PriorityTier>> priority) {
+    public record PriorityTier(List<String> conditions,
+                               Fields fields,
+                               List<List<PriorityTier>> priority) {
+
         public PriorityTier {
             conditions = List.copyOf(conditions);
             priority = priority.stream().map(List::copyOf).toList();
         }
     }
 
-    public record Fields(
-            @Nullable String material,
-            @Nullable String displayName,
-            @Nullable List<String> lore,
-            @Nullable Integer amount,
-            @Nullable Boolean glow,
-            @Nullable Boolean hideTooltip,
-            @Nullable Boolean unbreakable,
-            @Nullable String customModelData,
-            @Nullable String itemModel,
-            @Nullable String tooltipStyle,
-            @Nullable List<String> itemFlags,
-            @Nullable List<String> enchants,
-            @Nullable Integer damage,
-            @Nullable String leatherColor,
-            @Nullable String potionColor,
-            @Nullable Double cooldown,
-            @Nullable String cooldownMessage,
-            @Nullable Map<ClickType, List<String>> actions,
-            @Nullable Animation animation
+    public record Fields(@Nullable String material,
+                         @Nullable String displayName,
+                         @Nullable List<String> lore,
+                         @Nullable Integer amount,
+                         @Nullable Boolean glow,
+                         @Nullable Boolean hideTooltip,
+                         @Nullable Boolean unbreakable,
+                         @Nullable String customModelData,
+                         @Nullable String itemModel,
+                         @Nullable String tooltipStyle,
+                         @Nullable List<String> itemFlags,
+                         @Nullable List<String> enchants,
+                         @Nullable Integer damage,
+                         @Nullable String leatherColor,
+                         @Nullable String potionColor,
+                         @Nullable Double cooldown,
+                         @Nullable String cooldownMessage,
+                         @Nullable Map<ClickType, List<String>> actions,
+                         @Nullable Animation animation
     ) {
+
         public static final Fields EMPTY = new Fields(
                 null, null, null, null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null, null, null);
@@ -95,16 +118,37 @@ public record ItemConfig(
         }
 
         public Fields withMaterial(@Nullable String material) {
-            return new Fields(material, displayName, lore, amount, glow, hideTooltip, unbreakable,
-                    customModelData, itemModel, tooltipStyle, itemFlags, enchants, damage,
-                    leatherColor, potionColor, cooldown, cooldownMessage, actions, animation);
+            return new Fields(
+                    material,
+                    displayName,
+                    lore,
+                    amount,
+                    glow,
+                    hideTooltip,
+                    unbreakable,
+                    customModelData,
+                    itemModel,
+                    tooltipStyle,
+                    itemFlags,
+                    enchants,
+                    damage,
+                    leatherColor,
+                    potionColor,
+                    cooldown,
+                    cooldownMessage,
+                    actions,
+                    animation);
         }
 
-        private static <T> T firstNonNull(T override, T base) {
+        private static <T> T firstNonNull(T override,
+                                          T base) {
             return override != null ? override : base;
         }
 
-        public record Animation(int interval, boolean loop, List<Fields> frames) {
+        public record Animation(int interval,
+                                boolean loop,
+                                List<Fields> frames) {
+
             public Animation {
                 frames = List.copyOf(frames);
             }
@@ -112,7 +156,14 @@ public record ItemConfig(
     }
 
     public enum ClickType {
-        LEFT, RIGHT, LEFT_SHIFT, RIGHT_SHIFT, DROP, CONTROL_DROP, NUMBER, OFFHAND;
+        LEFT,
+        RIGHT,
+        LEFT_SHIFT,
+        RIGHT_SHIFT,
+        DROP,
+        CONTROL_DROP,
+        NUMBER,
+        OFFHAND;
 
         public static @Nullable ClickType from(InventoryClickEvent event) {
             return switch (event.getClick()) {

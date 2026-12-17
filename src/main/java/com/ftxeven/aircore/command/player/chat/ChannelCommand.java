@@ -22,16 +22,21 @@ public final class ChannelCommand extends BaseCommand {
     private final String othersPermission = Permissions.Command.others(KEY);
     private final String allPermission = Permissions.Command.all(KEY);
 
-    public ChannelCommand(Context ctx, Supplier<ChatModule> chatModule) {
+    public ChannelCommand(Context ctx,
+                          Supplier<ChatModule> chatModule) {
         super(ctx, KEY);
         this.chatModule = chatModule;
     }
 
     @Override
-    public boolean enabled() { return super.enabled() && configs().chat().channels().enabled(); }
+    public boolean enabled() {
+        return super.enabled() && configs().chat().channels().enabled();
+    }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
     public int maxArgs(CommandSender sender) {
@@ -44,7 +49,10 @@ public final class ChannelCommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         if (args.length == 0) {
             listChannels(sender);
             return;
@@ -53,7 +61,8 @@ public final class ChannelCommand extends BaseCommand {
         String channelKey = args[0];
         ChatConfig.ChannelDefinition definition = configs().chat().channels().definitions().get(channelKey);
         if (definition == null) {
-            messenger().send(sender, configs().lang().get("chat.channel.errors.not-found"), Map.of("channel", channelKey));
+            messenger().send(sender, configs().lang().get("chat.channel.errors.not-found"),
+                    Map.of("channel", channelKey));
             return;
         }
 
@@ -110,28 +119,36 @@ public final class ChannelCommand extends BaseCommand {
         ));
     }
 
-    private void switchSelf(CommandSender sender, String[] args, String channelKey) {
+    private void switchSelf(CommandSender sender,
+                            String[] args,
+                            String channelKey) {
         Optional<Player> resolved = requirePlayer(sender);
         if (resolved.isEmpty()) return;
         Player player = resolved.get();
 
         if (!Permissions.Access.hasChannel(player, channelKey)) {
-            messenger().send(sender, configs().lang().get("chat.channel.errors.no-permission"), Map.of("channel", channelKey));
+            messenger().send(sender, configs().lang().get("chat.channel.errors.no-permission"),
+                    Map.of("channel", channelKey));
             return;
         }
 
         ChannelMembership membership = chatModule.get().channelMembership();
         if (membership.current(player).equals(channelKey)) {
-            messenger().send(sender, configs().lang().get("chat.channel.errors.already-in"), Map.of("channel", channelKey));
+            messenger().send(sender, configs().lang().get("chat.channel.errors.already-in"),
+                    Map.of("channel", channelKey));
             return;
         }
 
         membership.switchTo(player, channelKey);
         completeCooldown(sender, args);
-        messenger().send(sender, configs().lang().get("chat.channel.switched"), Map.of("channel", channelKey));
+        messenger().send(sender, configs().lang().get("chat.channel.switched"),
+                Map.of("channel", channelKey));
     }
 
-    private void switchOther(CommandSender sender, String[] args, String channelKey, String targetToken) {
+    private void switchOther(CommandSender sender,
+                             String[] args,
+                             String channelKey,
+                             String targetToken) {
         if (!checkPermission(sender, othersPermission)) return;
 
         Optional<Player> target = requireFound(resolver().onlinePlayer(targetToken), sender, targetToken);
@@ -140,17 +157,22 @@ public final class ChannelCommand extends BaseCommand {
 
         ChannelMembership membership = chatModule.get().channelMembership();
         if (membership.current(targetPlayer).equals(channelKey)) {
-            messenger().send(sender, configs().lang().get("chat.channel.errors.already-in-for"), targetPlaceholders(targetPlayer.getUniqueId(), channelKey));
+            messenger().send(sender, configs().lang().get("chat.channel.errors.already-in-for"),
+                    targetPlaceholders(targetPlayer.getUniqueId(), channelKey));
             return;
         }
 
         membership.switchTo(targetPlayer, channelKey);
         completeCooldown(sender, args);
-        messenger().send(sender, configs().lang().get("chat.channel.switched-for"), targetPlaceholders(targetPlayer.getUniqueId(), channelKey));
-        notifyTarget(sender, targetPlayer.getUniqueId(), configs().lang().get("chat.channel.switched-by"), Map.of("channel", channelKey));
+        messenger().send(sender, configs().lang().get("chat.channel.switched-for"),
+                targetPlaceholders(targetPlayer.getUniqueId(), channelKey));
+        notifyTarget(sender, targetPlayer.getUniqueId(),
+                configs().lang().get("chat.channel.switched-by"), Map.of("channel", channelKey));
     }
 
-    private void switchAll(CommandSender sender, String[] args, String channelKey) {
+    private void switchAll(CommandSender sender,
+                           String[] args,
+                           String channelKey) {
         if (!checkPermission(sender, allPermission)) return;
 
         ChannelMembership membership = chatModule.get().channelMembership();
@@ -160,14 +182,17 @@ public final class ChannelCommand extends BaseCommand {
                 continue;
             }
             membership.switchTo(online, channelKey);
-            notifyTarget(sender, online.getUniqueId(), configs().lang().get("chat.channel.switched-by"), byPlaceholders);
+            notifyTarget(sender, online.getUniqueId(),
+                    configs().lang().get("chat.channel.switched-by"), byPlaceholders);
         }
 
         completeCooldown(sender, args);
-        messenger().send(sender, configs().lang().get("chat.channel.switched-all"), Map.of("channel", channelKey));
+        messenger().send(sender, configs().lang().get("chat.channel.switched-all"),
+                Map.of("channel", channelKey));
     }
 
-    private Map<String, String> targetPlaceholders(UUID targetUuid, String channelKey) {
+    private Map<String, String> targetPlaceholders(UUID targetUuid,
+                                                   String channelKey) {
         Map<String, String> placeholders = new LinkedHashMap<>();
         services().players().formatDisplayName(placeholders, "target", targetUuid);
         placeholders.put("channel", channelKey);

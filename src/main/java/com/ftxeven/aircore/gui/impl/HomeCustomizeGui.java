@@ -28,12 +28,16 @@ public final class HomeCustomizeGui extends BaseHomeGui {
 
     public static final String ROLE = "homes-customize";
 
-    public HomeCustomizeGui(ConfigManager configs, ServiceManager services, Supplier<HomesModule> homes, PluginGuiManager guis) {
+    public HomeCustomizeGui(ConfigManager configs,
+                            ServiceManager services,
+                            Supplier<HomesModule> homes,
+                            PluginGuiManager guis) {
         super(configs, services, homes, guis);
     }
 
     @Override
-    public void prepare(Player viewer, GuiSession session) {
+    public void prepare(Player viewer,
+                        GuiSession session) {
         GuiPlaceholders.write(session, services.players());
         resolveTargetHome(viewer, session);
 
@@ -45,7 +49,10 @@ public final class HomeCustomizeGui extends BaseHomeGui {
         session.placeholders().put("current", String.valueOf(filteredIcons.size()));
 
         int pageSize = layout.iconSlots().size();
-        int totalPages = pageSize > 0 ? Math.max(1, (int) Math.ceil(filteredIcons.size() / (double) pageSize)) : 1;
+        int totalPages = pageSize > 0
+                ? Math.max(1, (int) Math.ceil(filteredIcons.size() / (double) pageSize))
+                : 1;
+
         int page = Math.clamp(session.page(), 1, totalPages);
         session.page(page);
         session.totalPages(totalPages);
@@ -54,15 +61,18 @@ public final class HomeCustomizeGui extends BaseHomeGui {
     }
 
     @Override
-    public void render(Player viewer, GuiSession session) {
+    public void render(Player viewer,
+                       GuiSession session) {
         drawTargetHome(viewer, session);
         drawIconPage(viewer, session);
     }
 
-    private void drawIconPage(Player viewer, GuiSession session) {
+    private void drawIconPage(Player viewer,
+                              GuiSession session) {
         LayoutConfig layout = layout(session);
         ItemConfig.Template iconTemplate = layout.icon();
         int pageSize = layout.iconSlots().size();
+
         if (iconTemplate == null || pageSize == 0) {
             return;
         }
@@ -74,22 +84,37 @@ public final class HomeCustomizeGui extends BaseHomeGui {
         int page = session.page();
         int from = (page - 1) * pageSize;
         int to = Math.min(from + pageSize, filteredIcons.size());
-        List<FilterConfig.HomeIcon> pageIcons = from < to ? filteredIcons.subList(from, to) : List.of();
+
+        List<FilterConfig.HomeIcon> pageIcons = from < to
+                ? filteredIcons.subList(from, to)
+                : List.of();
 
         List<RenderEntry> entries = new ArrayList<>(pageIcons.size());
         for (FilterConfig.HomeIcon icon : pageIcons) {
-            Map<String, String> specific = new LinkedHashMap<>(GuiPlaceholders.icon(configs.filter(), icon));
+            Map<String, String> specific = new LinkedHashMap<>(
+                    GuiPlaceholders.icon(configs.filter(), icon));
+
             specific.putAll(GuiPlaceholders.iconGridState(icon, home, viewer));
-            entries.add(new RenderEntry(overlayIcon(iconTemplate, icon.icon()), null, entryPlaceholders(session, specific),
-                    GuiFlags.forIcon(viewer, configs.filter(), owner, home, icon, homes.get().homeResolver(owner))));
+
+            entries.add(new RenderEntry(
+                    overlayIcon(iconTemplate, icon.icon()),
+                    null,
+                    entryPlaceholders(session, specific),
+                    GuiFlags.forIcon(viewer, configs.filter(), owner, home, icon, homes.get().homeResolver(owner))
+            ));
         }
+
         drawEntries(viewer, session, entries, layout.iconSlots());
     }
 
-    private List<FilterConfig.HomeIcon> filteredIcons(GuiSession session, LayoutConfig.Cycler filters) {
+    private List<FilterConfig.HomeIcon> filteredIcons(GuiSession session,
+                                                      LayoutConfig.Cycler filters) {
         Set<String> icons = resolveIconFilter(session, filters).orElse(null);
         List<FilterConfig.HomeIcon> all = new ArrayList<>(configs.filter().homeIcons().values());
-        return icons == null ? all : all.stream().filter(icon -> icons.contains(icon.id())).toList();
+
+        return icons == null
+                ? all
+                : all.stream().filter(icon -> icons.contains(icon.id())).toList();
     }
 
     private void writeIconFilterCycler(GuiSession session, LayoutConfig.Cycler filters) {
@@ -101,6 +126,7 @@ public final class HomeCustomizeGui extends BaseHomeGui {
                 counts.put(filter.id(), (long) filter.matchIds().size());
             }
         }
+
         GuiCyclers.write(session, configs, filters, GuiCyclers.HOME_ICON, counts);
     }
 }

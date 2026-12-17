@@ -5,15 +5,14 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Set;
 import java.util.UUID;
 
-public record HomeQuery(
-        UUID owner,
-        @Nullable String world,
-        @Nullable Set<String> icons,
-        @Nullable String search,
-        boolean favoritesOnly,
-        HomeSort sort,
-        int page,
-        int pageSize
+public record HomeQuery(UUID owner,
+                        @Nullable String world,
+                        @Nullable Set<String> icons,
+                        @Nullable String search,
+                        boolean favoritesOnly,
+                        HomeSort sort,
+                        int page,
+                        int pageSize
 ) {
 
     public HomeQuery {
@@ -22,24 +21,44 @@ public record HomeQuery(
         icons = icons != null ? Set.copyOf(icons) : null;
     }
 
-    public static Builder builder(UUID owner, int pageSize) {
+    public static Builder builder(UUID owner,
+                                  int pageSize) {
         return new Builder(owner, pageSize);
     }
 
     public HomeQuery withoutWorld() {
-        return new HomeQuery(owner, null, icons, search, favoritesOnly, sort, page, pageSize);
+        return new HomeQuery(
+                owner,
+                null,
+                icons,
+                search,
+                favoritesOnly,
+                sort,
+                page,
+                pageSize
+        );
     }
 
     // used when computing icon facet counts, so the icon breakdown isn't narrowed by
     // whichever icon filter is currently selected
     public HomeQuery withoutIcons() {
-        return new HomeQuery(owner, world, null, search, favoritesOnly, sort, page, pageSize);
+        return new HomeQuery(
+                owner,
+                world,
+                null,
+                search,
+                favoritesOnly,
+                sort,
+                page,
+                pageSize
+        );
     }
 
     public static final class Builder {
 
         private final UUID owner;
         private final int pageSize;
+
         private String world;
         private Set<String> icons;
         private String search;
@@ -47,7 +66,8 @@ public record HomeQuery(
         private HomeSort sort = HomeSort.ALPHABETICAL;
         private int page = 1;
 
-        private Builder(UUID owner, int pageSize) {
+        private Builder(UUID owner,
+                        int pageSize) {
             this.owner = owner;
             this.pageSize = pageSize;
         }
@@ -90,7 +110,16 @@ public record HomeQuery(
         }
 
         public HomeQuery build() {
-            return new HomeQuery(owner, world, icons, search, favoritesOnly, sort, page, pageSize);
+            return new HomeQuery(
+                    owner,
+                    world,
+                    icons,
+                    search,
+                    favoritesOnly,
+                    sort,
+                    page,
+                    pageSize
+            );
         }
     }
 }

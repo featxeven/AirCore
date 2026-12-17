@@ -49,7 +49,8 @@ public final class TransferReport {
         counter(category)[1]++;
     }
 
-    public void failed(Category category, String warning) {
+    public void failed(Category category,
+                       String warning) {
         counter(category)[2]++;
         warn(warning);
     }
@@ -76,28 +77,37 @@ public final class TransferReport {
 
     public List<String> lines() {
         List<String> lines = new ArrayList<>();
+
         for (Category category : Category.values()) {
             int[] values = counters.get(category);
             if (values == null) {
                 continue;
             }
+
             lines.add("  " + category.label() + ": " + values[0] + " migrated, "
                     + values[1] + " skipped, " + values[2] + " failed");
         }
+
         return lines;
     }
 
-    public void summarize(Consumer<String> feedback, Logger logger) {
+    public void summarize(Consumer<String> feedback,
+                          Logger logger) {
         lines().forEach(feedback);
 
         if (warnings.isEmpty()) {
             return;
         }
+
         feedback.accept(warnings.size() + " warning(s):");
-        warnings.stream().limit(WARNINGS_SHOWN).forEach(warning -> feedback.accept("  - " + warning));
+        warnings.stream()
+                .limit(WARNINGS_SHOWN)
+                .forEach(warning -> feedback.accept("  - " + warning));
+
         if (warnings.size() > WARNINGS_SHOWN || droppedWarnings > 0) {
             feedback.accept("  ... the full list is in the server log.");
         }
+
         warnings.forEach(warning -> logger.warning("[transfer] " + warning));
     }
 

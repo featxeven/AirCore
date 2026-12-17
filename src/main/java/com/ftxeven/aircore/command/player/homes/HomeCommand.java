@@ -2,8 +2,8 @@ package com.ftxeven.aircore.command.player.homes;
 
 import com.ftxeven.aircore.command.BaseCommand;
 import com.ftxeven.aircore.command.ConfirmationFlow;
-import com.ftxeven.aircore.core.gui.OpenOptions;
 import com.ftxeven.aircore.core.condition.FlagGate;
+import com.ftxeven.aircore.core.gui.OpenOptions;
 import com.ftxeven.aircore.gui.PluginGuiManager;
 import com.ftxeven.aircore.gui.action.ActionSupport;
 import com.ftxeven.aircore.gui.render.GuiFlags;
@@ -28,7 +28,10 @@ public final class HomeCommand extends BaseCommand {
     private final PluginGuiManager guis;
     private final ConfirmationFlow confirmations;
 
-    public HomeCommand(Context ctx, Supplier<HomesModule> homes, Supplier<TeleportModule> teleport, PluginGuiManager guis) {
+    public HomeCommand(Context ctx,
+                       Supplier<HomesModule> homes,
+                       Supplier<TeleportModule> teleport,
+                       PluginGuiManager guis) {
         super(ctx, KEY);
         this.homes = homes;
         this.teleport = teleport;
@@ -37,16 +40,25 @@ public final class HomeCommand extends BaseCommand {
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public boolean playerOnly() { return true; }
+    public boolean playerOnly() {
+        return true;
+    }
 
     @Override
-    public int maxArgs() { return 1; }
+    public int maxArgs() {
+        return 1;
+    }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Player player = (Player) sender;
 
         if (args.length == 0) {
@@ -57,17 +69,21 @@ public final class HomeCommand extends BaseCommand {
         teleportNamed(player, args[0], args);
     }
 
-    private void openMenuOrBrowse(Player player, String[] args) {
+    private void openMenuOrBrowse(Player player,
+                                  String[] args) {
         Optional<String> menuGui = config().gui("menu", args);
         if (menuGui.isPresent() && ActionSupport.guiEnabled(guis.guis(), menuGui.get())) {
             guis.guis().open(player, menuGui.get(), new LinkedHashMap<>(),
                     new OpenOptions(FlagGate.NO_FLAGS, Map.of(), OpenOptions.Kind.ENTRY, List.of()));
             return;
         }
-        HomeTeleporter.browse(messenger(), configs(), services(), homes, teleport, player, () -> completeCooldown(player, args));
+        HomeTeleporter.browse(messenger(), configs(), services(), homes, teleport, player,
+                () -> completeCooldown(player, args));
     }
 
-    private void teleportNamed(Player player, String name, String[] args) {
+    private void teleportNamed(Player player,
+                               String name,
+                               String[] args) {
         Optional<Home> resolved = homes.get().find(player.getUniqueId(), name);
         if (resolved.isEmpty()) {
             messenger().send(player, configs().lang().get("homes.errors.not-found"), Map.of("name", name));

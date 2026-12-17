@@ -17,18 +17,21 @@ public final class PreviewEnderchestGui implements GuiRenderer.DynamicRenderer {
     private final PlayerService players;
     private final LayoutGuiRegistry layouts;
 
-    public PreviewEnderchestGui(PlayerService players, LayoutGuiRegistry layouts) {
+    public PreviewEnderchestGui(PlayerService players,
+                                LayoutGuiRegistry layouts) {
         this.players = players;
         this.layouts = layouts;
     }
 
     @Override
-    public void prepare(Player viewer, GuiSession session) {
+    public void prepare(Player viewer,
+                        GuiSession session) {
         GuiPlaceholders.write(session, players);
     }
 
     @Override
-    public void render(Player viewer, GuiSession session) {
+    public void render(Player viewer,
+                       GuiSession session) {
         ItemStack[] contents = session.attribute(ATTR_CONTENTS, ItemStack[].class);
         if (contents != null) {
             ContainerRenderer.draw(session, contents, layouts.layout(session.definition()).enderchestSlots());

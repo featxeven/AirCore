@@ -23,22 +23,28 @@ public final class WorthSearchGui extends BaseWorthGui {
 
     private static final Pattern DIACRITICS = Pattern.compile("\\p{M}+");
 
-    public WorthSearchGui(ConfigManager configs, ServiceManager services, Supplier<EconomyModule> economy, PluginGuiManager guis) {
+    public WorthSearchGui(ConfigManager configs,
+                          ServiceManager services,
+                          Supplier<EconomyModule> economy,
+                          PluginGuiManager guis) {
         super(configs, services, economy, guis);
     }
 
     @Override
-    public void prepare(Player viewer, GuiSession session) {
+    public void prepare(Player viewer,
+                        GuiSession session) {
         session.placeholders().put("query", query(session));
         super.prepare(viewer, session);
     }
 
     @Override
-    protected List<WorthCalculator.Entry> visibleEntries(GuiSession session, List<WorthCalculator.Entry> catalog) {
+    protected List<WorthCalculator.Entry> visibleEntries(GuiSession session,
+                                                         List<WorthCalculator.Entry> catalog) {
         String query = query(session);
         if (query.isBlank()) {
             return catalog;
         }
+
         String needle = fold(query);
         LangConfig lang = configs.lang();
         return catalog.stream()

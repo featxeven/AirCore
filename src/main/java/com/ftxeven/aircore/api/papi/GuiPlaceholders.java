@@ -24,19 +24,22 @@ final class GuiPlaceholders {
     private static final String ID_SUFFIX = "_id";
     private static final String SLOT_PREFIX = "slot_";
 
-
     private final PluginGuiManager guis;
     private final ConfigManager configs;
     private final PlayerService players;
 
-    GuiPlaceholders(PluginGuiManager guis, ConfigManager configs, PlayerService players) {
+    GuiPlaceholders(PluginGuiManager guis,
+                    ConfigManager configs,
+                    PlayerService players) {
         this.guis = guis;
         this.configs = configs;
         this.players = players;
     }
 
-    @Nullable String resolve(Player viewer, String key) {
+    @Nullable String resolve(Player viewer,
+                             String key) {
         GuiSession session = guis.guis().session(viewer);
+
         if (session == null) {
             return "";
         }
@@ -68,21 +71,29 @@ final class GuiPlaceholders {
 
     private String previousId(GuiSession session) {
         GuiContext back = session.navBack();
-        return back != null ? back.screen().guiId() : "";
+
+        return back != null
+                ? back.screen().guiId()
+                : "";
     }
 
     private String target(GuiSession session) {
         UUID target = session.target();
+
         return target != null ? target.toString() : "";
     }
 
     private String targetName(GuiSession session) {
         UUID target = session.target();
+
         if (target == null) {
             return "";
         }
+
         Map<String, String> resolved = new HashMap<>();
+
         players.formatDisplayName(resolved, "target", target);
+
         return resolved.getOrDefault("target", "");
     }
 
@@ -92,39 +103,58 @@ final class GuiPlaceholders {
                 return attribute.getValue();
             }
         }
+
         return "";
     }
 
     private String board(GuiSession session) {
         LayoutConfig layout = guis.layouts().layout(session.definition());
         String id = BaseLeaderboardGui.boardOf(session, layout);
-        return id != null ? id : "";
+
+        return id != null
+                ? id
+                : "";
     }
 
     private String homeName(GuiSession session) {
         Home home = session.attribute(BaseHomeGui.ATTR_TARGET_HOME, Home.class);
-        return home != null ? home.name() : "";
+
+        return home != null
+                ? home.name()
+                : "";
     }
 
-    private @Nullable String cyclerValue(GuiSession session, GuiCyclers.Kind kind, String rest) {
+    private @Nullable String cyclerValue(GuiSession session,
+                                         GuiCyclers.Kind kind,
+                                         String rest) {
         boolean idOnly = rest.endsWith(ID_SUFFIX);
-        String id = idOnly ? rest.substring(0, rest.length() - ID_SUFFIX.length()) : rest;
+        String id = idOnly
+                ? rest.substring(0, rest.length() - ID_SUFFIX.length())
+                : rest;
 
         GuiCyclers.Dimension dimension = GuiCyclers.find(kind, id);
+
         if (dimension == null) {
             return null;
         }
+
         String selected = session.attribute(dimension.attribute(), String.class);
+
         if (selected == null) {
             return "";
         }
-        return idOnly ? selected : dimension.options(configs).getOrDefault(selected, selected);
+
+        return idOnly
+                ? selected
+                : dimension.options(configs).getOrDefault(selected, selected);
     }
 
     // Slots
 
-    private @Nullable String slot(GuiSession session, String index) {
+    private @Nullable String slot(GuiSession session,
+                                  String index) {
         int slot;
+
         try {
             slot = Integer.parseInt(index);
         } catch (NumberFormatException e) {
@@ -132,14 +162,21 @@ final class GuiPlaceholders {
         }
 
         GuiSession.DynamicSlot drawn = session.dynamicSlot(slot);
+
         if (drawn != null) {
-            return drawn.kind() != null ? drawn.kind() : "";
+            return drawn.kind() != null
+                    ? drawn.kind()
+                    : "";
         }
 
         LayoutConfig layout = guis.layouts().layout(session.definition());
+
         if (!layout.homeSlots().contains(slot)) {
             return "";
         }
-        return layout.availableSlots().enabled() ? BaseHomeGui.SLOT_LOCKED : BaseHomeGui.SLOT_EMPTY;
+
+        return layout.availableSlots().enabled()
+                ? BaseHomeGui.SLOT_LOCKED
+                : BaseHomeGui.SLOT_EMPTY;
     }
 }

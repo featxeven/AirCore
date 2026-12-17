@@ -15,17 +15,20 @@ final class HomePlaceholders {
     private final HomesModule homes;
     private final ConfigManager configs;
 
-    HomePlaceholders(HomesModule homes, ConfigManager configs) {
+    HomePlaceholders(HomesModule homes,
+                     ConfigManager configs) {
         this.homes = homes;
         this.configs = configs;
     }
 
-    @Nullable String resolve(@Nullable OfflinePlayer viewer, String key) {
+    @Nullable String resolve(@Nullable OfflinePlayer viewer,
+                             String key) {
         String lower = key.toLowerCase(Locale.ROOT);
 
         if (lower.equals("icon_total")) {
             return String.valueOf(configs.filter().homeIcons().size());
         }
+
         if (lower.equals("icon_accessible")) {
             return (viewer != null && viewer.isOnline())
                     ? String.valueOf(accessibleIconCount(viewer.getPlayer()))
@@ -48,32 +51,50 @@ final class HomePlaceholders {
         return configs.filter().homeIcons().values().stream().filter(icon -> icon.isAccessibleTo(viewer)).count();
     }
 
-    private @Nullable String resolveAttribute(OfflinePlayer viewer, String key, String lower) {
+    private @Nullable String resolveAttribute(OfflinePlayer viewer,
+                                              String key,
+                                              String lower) {
         HomeAttribute attribute = HomeAttribute.matching(lower);
+
         if (attribute == null) {
             return null;
         }
+
         String homeName = key.substring(0, key.length() - attribute.suffix().length());
+
         if (homeName.isEmpty()) {
             return null;
         }
-        return homes.resolve(viewer.getUniqueId(), homeName).map(attribute::render).orElse(attribute.whenMissing());
+
+        return homes.resolve(viewer.getUniqueId(), homeName)
+                .map(attribute::render)
+                .orElse(attribute.whenMissing());
     }
 
     private int limit(OfflinePlayer viewer) {
-        return viewer.isOnline() ? homes.limitFor(viewer.getPlayer()) : configs.homes().general().maxHomes();
+        return viewer.isOnline()
+                ? homes.limitFor(viewer.getPlayer())
+                : configs.homes().general().maxHomes();
     }
 
     private String available(OfflinePlayer viewer) {
         int limit = limit(viewer);
+
         if (limit < 0) {
             return "-1";
         }
+
         return String.valueOf(Math.max(0, limit - homes.count(viewer.getUniqueId())));
     }
 
     private enum HomeAttribute {
-        NAME("_name", ""), WORLD("_world", ""), X("_x", ""), Y("_y", ""), Z("_z", ""), EXISTS("_exists", "false");
+
+        NAME("_name", ""),
+        WORLD("_world", ""),
+        X("_x", ""),
+        Y("_y", ""),
+        Z("_z", ""),
+        EXISTS("_exists", "false");
 
         private final String suffix;
         private final String whenMissing;
@@ -83,11 +104,17 @@ final class HomePlaceholders {
             this.whenMissing = whenMissing;
         }
 
-        String suffix() { return suffix; }
-        String whenMissing() { return whenMissing; }
+        String suffix() {
+            return suffix;
+        }
+
+        String whenMissing() {
+            return whenMissing;
+        }
 
         String render(Home home) {
             Position position = home.position();
+
             return switch (this) {
                 case NAME -> home.name();
                 case WORLD -> position.world();
@@ -104,6 +131,7 @@ final class HomePlaceholders {
                     return attribute;
                 }
             }
+
             return null;
         }
     }

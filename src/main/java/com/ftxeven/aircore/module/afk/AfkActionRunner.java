@@ -4,6 +4,10 @@ import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.config.MessageComponents;
 import com.ftxeven.aircore.core.command.CommandExecution;
 import com.ftxeven.aircore.core.condition.ConditionEvaluator;
+import com.ftxeven.aircore.module.afk.AfkConfig.Action;
+import com.ftxeven.aircore.module.afk.AfkConfig.ActionCommand;
+import com.ftxeven.aircore.module.afk.AfkConfig.ActionSound;
+import com.ftxeven.aircore.module.afk.AfkConfig.ActionTitle;
 import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.util.Messenger;
 import com.ftxeven.aircore.util.MiniText;
@@ -31,27 +35,36 @@ final class AfkActionRunner {
     private final Messenger messenger;
     private final ConditionEvaluator conditions;
 
-    AfkActionRunner(Logger logger, ConfigManager configs, Messenger messenger) {
+    AfkActionRunner(Logger logger,
+                    ConfigManager configs,
+                    Messenger messenger) {
         this.configs = configs;
         this.messenger = messenger;
         this.conditions = new ConditionEvaluator(logger::warning);
     }
 
     // 'placeholders' yields the session's placeholders when a step is due, or null if the session already ended
-    List<ScheduledTask> schedule(Player player, Supplier<Map<String, String>> placeholders) {
+    List<ScheduledTask> schedule(Player player,
+                                 Supplier<Map<String, String>> placeholders) {
         if (player.hasPermission(Permissions.Bypass.AFK_ACTIONS)) {
             return List.of();
         }
-        List<AfkConfig.Action> actionsAfter = configs.afk().actionsAfter();
+
+        List<Action> actionsAfter = configs.afk().actionsAfter();
+
         if (actionsAfter.isEmpty()) {
             return List.of();
         }
 
         List<ScheduledTask> tasks = new ArrayList<>(actionsAfter.size());
-        for (AfkConfig.Action action : actionsAfter) {
-            Scheduler.runEntityLater(player, () -> fire(player, action, placeholders), action.seconds() * 20L)
+
+        for (Action action : actionsAfter) {
+            long delayTicks = action.seconds() * 20L;
+
+            Scheduler.runEntityLater(player, () -> fire(player, action, placeholders), delayTicks)
                     .ifPresent(tasks::add);
         }
+
         return List.copyOf(tasks);
     }
 
@@ -61,35 +74,49 @@ final class AfkActionRunner {
         }
     }
 
-    private void fire(Player player, AfkConfig.Action action, Supplier<Map<String, String>> source) {
+    private void fire(Player player,
+                      Action action,
+                      Supplier<Map<String, String>> source) {
         Map<String, String> placeholders = source.get();
+
         if (placeholders == null || !player.isOnline()) {
             return; // session ended (or the player left) before this step was due
         }
+
         if (!conditions.evaluate(action.conditions(), Placeholders.resolver(player, placeholders))) {
             return;
         }
 
         MessageComponents.Bundle message = bundleOf(action);
+
         if (message != null) {
             messenger.send(player, message, placeholders, BOSSBAR_KEY_PREFIX + action.seconds());
         }
+
         runCommand(player, action.command(), placeholders);
     }
 
     // null when the step is command-only
-    private static @Nullable MessageComponents.Bundle bundleOf(AfkConfig.Action action) {
-        AfkConfig.ActionTitle title = action.title();
-        AfkConfig.ActionSound sound = action.sound();
+    private static @Nullable MessageComponents.Bundle bundleOf(Action action) {
+        ActionTitle title = action.title();
+        ActionSound sound = action.sound();
         boolean hasSubtitle = !action.subtitle().isBlank();
 
-        if (action.chat().isEmpty() && title == null && !hasSubtitle && sound == null) {
+        if (action.chat().isEmpty()
+                && title == null
+                && !hasSubtitle
+                && sound == null) {
             return null;
         }
 
         MessageComponents.Timed timedTitle = null;
+
         if (title != null) {
-            timedTitle = new MessageComponents.Timed(title.text(), title.fadeIn(), title.stay(), title.fadeOut());
+            timedTitle = new MessageComponents.Timed(
+                    title.text(),
+                    title.fadeIn(),
+                    title.stay(),
+                    title.fadeOut());
         } else if (hasSubtitle) {
             timedTitle = BLANK_TITLE;
         }
@@ -100,21 +127,26 @@ final class AfkActionRunner {
                 hasSubtitle ? action.subtitle() : null,
                 null, // actionbar
                 null, // bossbar
-                sound != null ? new MessageComponents.Sound(sound.key(), sound.volume(), sound.pitch()) : null
-        );
+                sound != null
+                        ? new MessageComponents.Sound(sound.key(), sound.volume(), sound.pitch())
+                        : null);
     }
 
-    private void runCommand(Player player, @Nullable AfkConfig.ActionCommand command, Map<String, String> placeholders) {
+    private void runCommand(Player player,
+                            @Nullable ActionCommand command,
+                            Map<String, String> placeholders) {
         if (command == null) {
             return;
         }
 
         // commands get the real name and the unescaped reason, not the MiniMessage-flavoured display values
         Map<String, String> plain = new LinkedHashMap<>(placeholders);
+
         plain.put("player", player.getName());
         plain.put("reason", MiniText.plain(placeholders.get("reason")));
 
         String resolved = Placeholders.apply(player, command.command(), plain);
+
         switch (command.runAs()) {
             case CONSOLE -> CommandExecution.asConsole(resolved);
             case PLAYER -> CommandExecution.asPlayer(player, resolved);

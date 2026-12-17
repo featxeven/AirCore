@@ -24,13 +24,17 @@ public final class MessageTagRenderer {
     private final BossbarTracker bossBars;
     private final Logger logger;
 
-    public MessageTagRenderer(AnimationManager animations, Logger logger, BossbarTracker bossBars) {
+    public MessageTagRenderer(AnimationManager animations,
+                              Logger logger,
+                              BossbarTracker bossBars) {
         this.animations = animations;
         this.logger = logger;
         this.bossBars = bossBars;
     }
 
-    public void render(CommandSender target, MessageTag tag, TitleBuffer titleBuffer) {
+    public void render(CommandSender target,
+                       MessageTag tag,
+                       TitleBuffer titleBuffer) {
         switch (tag) {
             case MessageTag.Sound sound -> playSound(target, sound);
             case MessageTag.ActionBar actionBar -> sendActionBar(target, actionBar.text());
@@ -40,16 +44,19 @@ public final class MessageTagRenderer {
         }
     }
 
-    public void flushTitle(CommandSender target, TitleBuffer buffer) {
+    public void flushTitle(CommandSender target,
+                           TitleBuffer buffer) {
         if (!buffer.isEmpty()) {
             showTitle(target, buffer);
         }
     }
 
-    private void playSound(CommandSender target, MessageTag.Sound sound) {
+    private void playSound(CommandSender target,
+                           MessageTag.Sound sound) {
         try {
             Key key = Key.key(sound.key().toLowerCase(Locale.ROOT));
             Sound rendered = Sound.sound(key, Sound.Source.MASTER, sound.volume(), sound.pitch());
+
             if (target instanceof Entity) {
                 target.playSound(rendered, Sound.Emitter.self());
             } else {
@@ -60,9 +67,11 @@ public final class MessageTagRenderer {
         }
     }
 
-    private void sendActionBar(CommandSender target, String rawText) {
+    private void sendActionBar(CommandSender target,
+                               String rawText) {
         String text = animations.ensureLoopCount(rawText, "an action bar message");
         long refStart = animations.currentTick();
+
         target.sendActionBar(deserialize(animations.resolve(text, refStart)));
 
         if (!animations.isAnimated(text)) {
@@ -70,71 +79,124 @@ public final class MessageTagRenderer {
         }
 
         long duration = animations.duration(text);
-        animations.scheduleRedrawLoop(target, refStart, duration,
+
+        animations.scheduleRedrawLoop(
+                target,
+                refStart,
+                duration,
                 elapsed -> target.sendActionBar(deserialize(animations.resolve(text, refStart))),
-                () -> { });
+                () -> {}
+        );
     }
 
-    private void showTitle(CommandSender target, TitleBuffer buffer) {
+    private void showTitle(CommandSender target,
+                           TitleBuffer buffer) {
         String main = buffer.main != null ? buffer.main : "";
         String sub = buffer.sub != null ? buffer.sub : "";
+
         if (buffer.sub != null && buffer.main == null) {
             logger.warning("Subtitle tag used without an accompanying title tag, using default timing (20/60/20)");
         }
 
-        Title.Times times = Title.Times.times(ticks(buffer.fadeIn), ticks(buffer.stay), ticks(buffer.fadeOut));
+        Title.Times times = Title.Times.times(
+                ticks(buffer.fadeIn),
+                ticks(buffer.stay),
+                ticks(buffer.fadeOut)
+        );
 
         boolean animated = animations.isAnimated(main) || animations.isAnimated(sub);
+
         if (!animated) {
-            target.showTitle(Title.title(deserialize(main), deserialize(sub), times));
+            target.showTitle(Title.title(
+                    deserialize(main),
+                    deserialize(sub),
+                    times
+            ));
+
             return;
         }
 
         long refStart = animations.currentTick();
+
         target.showTitle(Title.title(
                 deserialize(animations.resolve(main, refStart)),
                 deserialize(animations.resolve(sub, refStart)),
-                times));
+                times
+        ));
 
         if (buffer.fadeIn <= 0) {
             beginLiveTitle(target, main, sub, buffer.stay, buffer.fadeOut);
         } else {
-            Scheduler.runTargetAwareLater(target, () -> beginLiveTitle(target, main, sub, buffer.stay, buffer.fadeOut), buffer.fadeIn);
+            Scheduler.runTargetAwareLater(
+                    target,
+                    () -> beginLiveTitle(target, main, sub, buffer.stay, buffer.fadeOut),
+                    buffer.fadeIn
+            );
         }
     }
 
-    private void beginLiveTitle(CommandSender target, String main, String sub, long stayTicks, long fadeOutTicks) {
+    private void beginLiveTitle(CommandSender target,
+                                String main,
+                                String sub,
+                                long stayTicks,
+                                long fadeOutTicks) {
         long liveStart = animations.currentTick();
-        animations.scheduleRedrawLoop(target, liveStart, stayTicks,
+
+        animations.scheduleRedrawLoop(
+                target,
+                liveStart,
+                stayTicks,
                 elapsed -> target.showTitle(Title.title(
                         deserialize(animations.resolve(main, liveStart)),
                         deserialize(animations.resolve(sub, liveStart)),
-                        Title.Times.times(Duration.ZERO, ticks(4), Duration.ZERO))),
+                        Title.Times.times(Duration.ZERO, ticks(4), Duration.ZERO)
+                )),
                 () -> target.showTitle(Title.title(
                         deserialize(animations.resolve(main, liveStart)),
                         deserialize(animations.resolve(sub, liveStart)),
-                        Title.Times.times(Duration.ZERO, Duration.ZERO, ticks(fadeOutTicks)))));
+                        Title.Times.times(Duration.ZERO, Duration.ZERO, ticks(fadeOutTicks))
+                ))
+        );
     }
 
     // Bossbars
 
-    private void showBossBar(CommandSender target, MessageTag.BossBar tag) {
+    private void showBossBar(CommandSender target,
+                             MessageTag.BossBar tag) {
         boolean persistent = tag.durationTicks() <= 0;
+
         if (persistent && tag.countdown()) {
             logger.warning("Bossbar has 'countdown: true' but a non-positive duration; countdown needs a " +
                     "fixed duration to count down over, ignoring countdown");
         }
-        displayBossBar(target, tag, animations.currentTick(), animations.isAnimated(tag.text()), persistent);
+
+        displayBossBar(
+                target,
+                tag,
+                animations.currentTick(),
+                animations.isAnimated(tag.text()),
+                persistent
+        );
     }
 
-    private void displayBossBar(CommandSender target, MessageTag.BossBar tag, long refStart, boolean animated, boolean persistent) {
+    private void displayBossBar(CommandSender target,
+                                MessageTag.BossBar tag,
+                                long refStart,
+                                boolean animated,
+                                boolean persistent) {
         String initialText = animations.resolve(tag.text(), refStart);
         BossBar bar = BossBar.bossBar(deserialize(initialText), tag.initialProgress(), tag.color(), tag.overlay());
         boolean countdown = tag.countdown() && !persistent;
 
         if (!animated && !countdown) {
-            ScheduledTask hideTask = persistent ? null
-                    : Scheduler.runTargetAwareLater(target, () -> hideIfStillActive(target, tag.key(), bar), tag.durationTicks());
+            ScheduledTask hideTask = persistent
+                    ? null
+                    : Scheduler.runTargetAwareLater(
+                    target,
+                    () -> hideIfStillActive(target, tag.key(), bar),
+                    tag.durationTicks()
+            );
+
             show(target, tag.key(), bar, hideTask);
             return;
         }
@@ -142,28 +204,46 @@ public final class MessageTagRenderer {
         String[] lastText = animated ? new String[]{initialText} : null;
 
         ScheduledTask redrawTask = persistent
-                ? animations.scheduleInfiniteRedrawLoop(target, refStart, elapsed -> redrawName(bar, tag, refStart, lastText))
-                : animations.scheduleRedrawLoop(target, refStart, tag.durationTicks(), elapsed -> {
-            if (animated) {
-                redrawName(bar, tag, refStart, lastText);
-            }
-            if (countdown) {
-                bar.progress(Math.max(0f, tag.initialProgress() * (1f - (float) elapsed / tag.durationTicks())));
-            }
-        }, () -> hideIfStillActive(target, tag.key(), bar));
+                ? animations.scheduleInfiniteRedrawLoop(
+                target,
+                refStart,
+                elapsed -> redrawName(bar, tag, refStart, lastText)
+        )
+                : animations.scheduleRedrawLoop(
+                target,
+                refStart,
+                tag.durationTicks(),
+                elapsed -> {
+                    if (animated) {
+                        redrawName(bar, tag, refStart, lastText);
+                    }
+
+                    if (countdown) {
+                        bar.progress(Math.max(0f, tag.initialProgress() * (1f - (float) elapsed / tag.durationTicks())));
+                    }
+                },
+                () -> hideIfStillActive(target, tag.key(), bar)
+        );
 
         show(target, tag.key(), bar, redrawTask);
     }
 
-    private void redrawName(BossBar bar, MessageTag.BossBar tag, long refStart, String[] lastText) {
+    private void redrawName(BossBar bar,
+                            MessageTag.BossBar tag,
+                            long refStart,
+                            String[] lastText) {
         String resolved = animations.resolve(tag.text(), refStart);
+
         if (!resolved.equals(lastText[0])) {
             bar.name(deserialize(resolved));
             lastText[0] = resolved;
         }
     }
 
-    private void show(CommandSender target, String key, BossBar bar, @Nullable ScheduledTask task) {
+    private void show(CommandSender target,
+                      String key,
+                      BossBar bar,
+                      @Nullable ScheduledTask task) {
         if (target instanceof Player player) {
             bossBars.show(player, key, bar, task);
         } else {
@@ -171,7 +251,9 @@ public final class MessageTagRenderer {
         }
     }
 
-    private void hideIfStillActive(CommandSender target, String key, BossBar bar) {
+    private void hideIfStillActive(CommandSender target,
+                                   String key,
+                                   BossBar bar) {
         if (target instanceof Player player) {
             if (bossBars.isActive(player.getUniqueId(), key, bar)) {
                 bossBars.hide(player.getUniqueId(), key);
@@ -195,6 +277,7 @@ public final class MessageTagRenderer {
     }
 
     public static final class TitleBuffer {
+
         private String main;
         private String sub;
         private long fadeIn = 20;

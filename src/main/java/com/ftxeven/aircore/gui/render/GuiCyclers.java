@@ -32,7 +32,8 @@ public final class GuiCyclers {
         private final String key;
         private final LayoutConfig.Cycler.Format fallback;
 
-        Kind(String key, LayoutConfig.Cycler.Format fallback) {
+        Kind(String key,
+             LayoutConfig.Cycler.Format fallback) {
             this.key = key;
             this.fallback = fallback;
         }
@@ -48,7 +49,10 @@ public final class GuiCyclers {
         }
     }
 
-    public record Dimension(String module, Kind kind, String id, String attribute,
+    public record Dimension(String module,
+                            Kind kind,
+                            String id,
+                            String attribute,
                             Function<ConfigManager, LinkedHashMap<String, String>> source) {
 
         public LinkedHashMap<String, String> options(ConfigManager configs) {
@@ -83,75 +87,84 @@ public final class GuiCyclers {
                 return dimension;
             }
         }
+
         return null;
     }
 
-    private static @Nullable Dimension find(Kind kind, String module, String id) {
+    private static @Nullable Dimension find(Kind kind,
+                                            String module,
+                                            String id) {
         for (Dimension dimension : DIMENSIONS) {
             if (dimension.kind() == kind && dimension.module().equals(module) && dimension.id().equals(id)) {
                 return dimension;
             }
         }
+
         return null;
     }
 
     // Actions
 
-    public static @Nullable CyclerAction.Dimensions dimensions(Kind kind, String module, ConfigManager configs,
+    public static @Nullable CyclerAction.Dimensions dimensions(Kind kind,
+                                                               String module,
+                                                               ConfigManager configs,
                                                                Function<GuiSession, LayoutConfig> layouts) {
         boolean declared = DIMENSIONS.stream().anyMatch(dimension -> dimension.kind() == kind && dimension.module().equals(module));
         return declared ? new ActionView(kind, module, configs, layouts) : null;
     }
 
-    private static final class ActionView implements CyclerAction.Dimensions {
-
-        private final Kind kind;
-        private final String module;
-        private final ConfigManager configs;
-        private final Function<GuiSession, LayoutConfig> layouts;
-
-        private ActionView(Kind kind, String module, ConfigManager configs, Function<GuiSession, LayoutConfig> layouts) {
-            this.kind = kind;
-            this.module = module;
-            this.configs = configs;
-            this.layouts = layouts;
-        }
+    private record ActionView(Kind kind,
+                              String module,
+                              ConfigManager configs,
+                              Function<GuiSession, LayoutConfig> layouts) implements CyclerAction.Dimensions {
 
         @Override
-        public @Nullable String attribute(String dimension) {
-            Dimension found = find(kind, module, dimension);
-            return found != null ? found.attribute() : null;
-        }
-
-        @Override
-        public @Nullable List<String> options(GuiSession session, String dimension) {
-            Dimension found = find(kind, module, dimension);
-            if (found == null || !found.offeredBy(layouts.apply(session))) {
-                return null;
+            public @Nullable String attribute(String dimension) {
+                Dimension found = find(kind, module, dimension);
+                return found != null ? found.attribute() : null;
             }
-            return List.copyOf(found.options(configs).keySet());
+
+            @Override
+            public @Nullable List<String> options(GuiSession session, String dimension) {
+                Dimension found = find(kind, module, dimension);
+                if (found == null || !found.offeredBy(layouts.apply(session))) {
+                    return null;
+                }
+
+                return List.copyOf(found.options(configs).keySet());
+            }
         }
-    }
 
     // Selection / placeholders
 
-    public static String selected(GuiSession session, ConfigManager configs, Dimension dimension) {
+    public static String selected(GuiSession session,
+                                  ConfigManager configs,
+                                  Dimension dimension) {
         return selected(session, dimension, dimension.options(configs));
     }
 
-    private static String selected(GuiSession session, Dimension dimension, LinkedHashMap<String, String> options) {
+    private static String selected(GuiSession session,
+                                   Dimension dimension,
+                                   LinkedHashMap<String, String> options) {
         String value = session.attribute(dimension.attribute(), String.class);
         if (value != null && (value.equals(FilterConfig.ALL_ID) || options.containsKey(value))) {
             return value;
         }
-        String resolved = options.isEmpty() ? FilterConfig.ALL_ID : options.keySet().iterator().next();
+
+        String resolved = options.isEmpty()
+                ? FilterConfig.ALL_ID
+                : options.keySet().iterator().next();
         session.attribute(dimension.attribute(), resolved);
+
         return resolved;
     }
 
     // Writes %<kind>_<ID>%, %<kind>_<ID>_id% and %<kind>_<ID>_list% for a dimension
-    public static void write(GuiSession session, ConfigManager configs, LayoutConfig.Cycler cycler,
-                             Dimension dimension, @Nullable Map<String, Long> counts) {
+    public static void write(GuiSession session,
+                             ConfigManager configs,
+                             LayoutConfig.Cycler cycler,
+                             Dimension dimension,
+                             @Nullable Map<String, Long> counts) {
         LinkedHashMap<String, String> options = dimension.options(configs);
         String current = selected(session, dimension, options);
         if (options.isEmpty()) {
@@ -173,8 +186,10 @@ public final class GuiCyclers {
             if (!list.isEmpty()) {
                 list.append('\n');
             }
+
             list.append(line);
         }
+
         placeholders.put(key + "_list", list.toString());
     }
 
@@ -207,20 +222,24 @@ public final class GuiCyclers {
 
     // Filter-bucket resolution
 
-    public static String worldFilterKey(FilterConfig filter, String world) {
+    public static String worldFilterKey(FilterConfig filter,
+                                        String world) {
         return filter.homeWorlds().containsKey(world) ? world : FilterConfig.ALL_ID;
     }
 
-    public static String iconFilterKey(FilterConfig filter, @Nullable String icon) {
+    public static String iconFilterKey(FilterConfig filter,
+                                       @Nullable String icon) {
         if (icon == null) {
             return FilterConfig.ALL_ID;
         }
+
         return filter.homeIcon(icon)
                 .map(resolved -> resolved.bundleId() != null ? resolved.bundleId() : resolved.id())
                 .orElse(FilterConfig.ALL_ID);
     }
 
-    public static boolean iconResolvable(FilterConfig filter, @Nullable String icon) {
+    public static boolean iconResolvable(FilterConfig filter,
+                                         @Nullable String icon) {
         return icon != null && filter.homeIcon(icon).isPresent();
     }
 

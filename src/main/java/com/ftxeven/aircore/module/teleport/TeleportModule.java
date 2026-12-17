@@ -58,8 +58,12 @@ public final class TeleportModule {
     private final Activity.Countdowns countdown;
     private final TeleportRequestHandler requests;
 
-    public TeleportModule(ConfigManager configs, LocationCache locations, ServiceManager services,
-                          AfkModule afk, GroupResolver groups, Messenger messenger) {
+    public TeleportModule(ConfigManager configs,
+                          LocationCache locations,
+                          ServiceManager services,
+                          AfkModule afk,
+                          GroupResolver groups,
+                          Messenger messenger) {
         this.configs = configs;
         this.locations = locations;
         this.services = services;
@@ -74,16 +78,29 @@ public final class TeleportModule {
         this.requests.onExpire(this::handleRequestExpired);
     }
 
-    public Activity.Countdowns countdown() { return countdown; }
-    public BackLocationTracker back() { return back; }
-    public TeleportRequestHandler requests() { return requests; }
+    public Activity.Countdowns countdown() {
+        return countdown;
+    }
 
-    public void teleportWithCountdown(Player player, CommandSender initiator, DestinationSource destination, TeleportType type, TeleportSession session) {
+    public BackLocationTracker back() {
+        return back;
+    }
+
+    public TeleportRequestHandler requests() {
+        return requests;
+    }
+
+    public void teleportWithCountdown(Player player,
+                                      CommandSender initiator,
+                                      DestinationSource destination,
+                                      TeleportType type,
+                                      TeleportSession session) {
         destination.resolve(initial -> {
             if (initial.isEmpty()) {
                 session.onComplete(new TeleportExecutor.Outcome.DestinationOffline());
                 return;
             }
+
             if (executor.blocksDisabledWorld(player, initiator, initial.get().getWorld(), type)) {
                 session.onComplete(new TeleportExecutor.Outcome.DisabledWorld());
                 return;
@@ -107,15 +124,18 @@ public final class TeleportModule {
                             session.onComplete(new TeleportExecutor.Outcome.DestinationOffline());
                             return;
                         }
+
                         if (executor.blocksDisabledWorld(player, initiator, current.get().getWorld(), type)) {
                             session.onComplete(new TeleportExecutor.Outcome.DisabledWorld());
                             return;
                         }
+
                         executor.resolveDestination(current.get(), type, resolved -> {
                             if (resolved.isEmpty()) {
                                 session.onComplete(new TeleportExecutor.Outcome.UnsafeDestination());
                                 return;
                             }
+
                             executor.finish(player, resolved.get(), type);
                             session.onComplete(new TeleportExecutor.Outcome.Teleported());
                         });
@@ -125,24 +145,34 @@ public final class TeleportModule {
         });
     }
 
-    private void startCountdown(Player player, CommandSender initiator, TeleportType type, Activity.Session session) {
+    private void startCountdown(Player player,
+                                CommandSender initiator,
+                                TeleportType type,
+                                Activity.Session session) {
         Scheduler.runEntity(player, () -> {
             TeleportConfig config = configs.teleport();
             TeleportConfig.Countdown settings = config.countdown();
+
             boolean skip = config.general().isRestrictionExempt(type)
                     || player.hasPermission(Permissions.Bypass.COUNTDOWN)
                     || initiator.hasPermission(Permissions.Bypass.COUNTDOWN);
-            int seconds = skip ? 0 : settings.resolveDuration(player.getWorld().getName(), type);
+
+            int seconds = skip
+                    ? 0
+                    : settings.resolveDuration(player.getWorld().getName(), type);
+
             countdown.start(player, seconds, settings.repeatMessage(), settings.cancelOn(), session);
         });
     }
 
-    public void teleportBack(Player player, Runnable onSuccess) {
+    public void teleportBack(Player player,
+                             Runnable onSuccess) {
         Optional<Position> last = back.peek(player.getUniqueId());
         if (last.isEmpty()) {
             messenger.send(player, configs.lang().get("teleport.back.errors.no-location"));
             return;
         }
+
         Position position = last.get();
 
         Location destination = switch (StoredLocations.resolve(position)) {
@@ -152,13 +182,26 @@ public final class TeleportModule {
                 yield null;
             }
         };
+
         if (destination == null) {
             return;
         }
 
-        teleportWithCountdown(player, player, DestinationSource.fixed(destination), TeleportType.BACK,
-                TeleportMessages.session(messenger, configs, services, player, player, destination.getWorld(), null,
-                        "teleport.back.cancelled", Map.of(),
+        teleportWithCountdown(
+                player,
+                player,
+                DestinationSource.fixed(destination),
+                TeleportType.BACK,
+                TeleportMessages.session(
+                        messenger,
+                        configs,
+                        services,
+                        player,
+                        player,
+                        destination.getWorld(),
+                        null,
+                        "teleport.back.cancelled",
+                        Map.of(),
                         () -> {
                             onSuccess.run();
                             back.remove(player.getUniqueId(), position);
@@ -179,26 +222,41 @@ public final class TeleportModule {
         if (!configs.teleport().requests().requireConfirmation()) {
             return false;
         }
+
         return services.players().peek(sender.getUniqueId())
                 .map(profile -> profile.toggles().tpConfirm())
                 .orElse(true);
     }
 
-    public Optional<TeleportRequestHandler.SendResult> previewRequest(Player sender, Player target) {
+    public Optional<TeleportRequestHandler.SendResult> previewRequest(Player sender,
+                                                                      Player target) {
         Optional<TeleportRequestHandler.SendResult> blocked = blockedFromRequest(sender, target);
         if (blocked.isPresent()) {
             return blocked;
         }
+
         return requests.preview(sender, target.getUniqueId(), targetAcceptsRequests(target), maxPendingFor(target));
     }
 
-    public TeleportRequestHandler.SendResult sendRequest(Player sender, Player target, TeleportType type) {
+    public TeleportRequestHandler.SendResult sendRequest(Player sender,
+                                                         Player target,
+                                                         TeleportType type) {
         Optional<TeleportRequestHandler.SendResult> blocked = blockedFromRequest(sender, target);
-        return blocked.orElseGet(() -> requests.send(sender, target.getUniqueId(), type, targetAcceptsRequests(target), maxPendingFor(target)));
+
+        return blocked.orElseGet(() -> requests.send(
+                sender,
+                target.getUniqueId(),
+                type,
+                targetAcceptsRequests(target),
+                maxPendingFor(target)));
     }
 
     public int maxPendingFor(Permissible permissible) {
-        double resolved = PermissionTiers.resolveTier(permissible, Permissions.Bypass.MAX_PENDING, configs.teleport().requests().maxPending());
+        double resolved = PermissionTiers.resolveTier(
+                permissible,
+                Permissions.Bypass.MAX_PENDING,
+                configs.teleport().requests().maxPending());
+
         return (int) resolved;
     }
 
@@ -210,33 +268,49 @@ public final class TeleportModule {
         requests.markAllSent(sender);
     }
 
-    private Optional<TeleportRequestHandler.SendResult> blockedFromRequest(Player sender, Player target) {
-        boolean blocked = services.blocks().blocksInteraction(MainConfig.BlockAction.TELEPORT_REQUESTS, target.getUniqueId(), sender);
-        return blocked ? Optional.of(new TeleportRequestHandler.SendResult.Blocked()) : Optional.empty();
+    private Optional<TeleportRequestHandler.SendResult> blockedFromRequest(Player sender,
+                                                                           Player target) {
+        boolean blocked = services.blocks().blocksInteraction(
+                MainConfig.BlockAction.TELEPORT_REQUESTS,
+                target.getUniqueId(),
+                sender);
+
+        return blocked
+                ? Optional.of(new TeleportRequestHandler.SendResult.Blocked())
+                : Optional.empty();
     }
 
     private boolean targetAcceptsRequests(Player target) {
-        return services.players().peek(target.getUniqueId()).map(profile -> profile.toggles().tp()).orElse(true);
+        return services.players().peek(target.getUniqueId())
+                .map(profile -> profile.toggles().tp())
+                .orElse(true);
     }
 
     public boolean targetAutoAccepts(Player target) {
-        return services.players().peek(target.getUniqueId()).map(profile -> profile.toggles().tpAutoAccept()).orElse(false);
+        return services.players().peek(target.getUniqueId())
+                .map(profile -> profile.toggles().tpAutoAccept())
+                .orElse(false);
     }
 
-    public void notifyIfAfk(Player sender, Player target) {
+    public void notifyIfAfk(Player sender,
+                            Player target) {
         afk.notifyIfAfk(sender, target.getUniqueId(), AfkConfig.NotifyAction.TELEPORT_REQUESTS);
     }
 
-    public AcceptOutcome acceptRequest(UUID targetUuid, UUID senderUuid, TeleportSession session) {
+    public AcceptOutcome acceptRequest(UUID targetUuid,
+                                       UUID senderUuid,
+                                       TeleportSession session) {
         return acceptRequestWith(targetUuid, senderUuid, request -> session);
     }
 
-    public AcceptOutcome acceptRequestWith(UUID targetUuid, UUID senderUuid,
+    public AcceptOutcome acceptRequestWith(UUID targetUuid,
+                                           UUID senderUuid,
                                            Function<TeleportRequestHandler.PendingRequest, TeleportSession> sessionFor) {
         Optional<TeleportRequestHandler.PendingRequest> resolved = requests.accept(targetUuid, senderUuid);
         if (resolved.isEmpty()) {
             return new AcceptOutcome.NotFound();
         }
+
         TeleportRequestHandler.PendingRequest request = resolved.get();
 
         Player traveller = Bukkit.getPlayer(request.travellerUuid());
@@ -247,6 +321,7 @@ public final class TeleportModule {
 
         TeleportSession session = sessionFor.apply(request);
         UUID anchorUuid = request.anchorUuid();
+
         Scheduler.runEntity(anchor, () -> {
             DestinationSource destination = DestinationSource.ofPlayer(anchorUuid);
             teleportWithCountdown(traveller, traveller, destination, request.type(), session);
@@ -281,11 +356,15 @@ public final class TeleportModule {
         return locations.findAll(LocationRepository.Category.WARP);
     }
 
-    public void saveWarp(String name, Position position, UUID createdBy) {
+    public void saveWarp(String name,
+                         Position position,
+                         UUID createdBy) {
         Optional<NamedLocation> existing = findWarp(name);
+
         Instant createdAt = existing.map(NamedLocation::createdAt).orElse(Instant.now());
         UUID owner = existing.map(NamedLocation::createdBy).orElse(createdBy);
         String key = existing.map(NamedLocation::key).orElse(name);
+
         locations.save(LocationRepository.Category.WARP, new NamedLocation(key, position, createdAt, owner));
     }
 
@@ -293,29 +372,37 @@ public final class TeleportModule {
         return locations.delete(LocationRepository.Category.WARP, name);
     }
 
-    public boolean isWarpingDisabled(Permissible sender, String world) {
+    public boolean isWarpingDisabled(Permissible sender,
+                                     String world) {
         if (sender.hasPermission(Permissions.Bypass.teleportDisabledWorlds("warp"))) {
             return false;
         }
+
         return configs.teleport().warps().disabledWorlds().contains(world);
     }
 
     public List<String> accessibleWarpNames(Permissible sender) {
         List<String> names = new ArrayList<>();
+
         for (NamedLocation warp : findAllWarps()) {
             if (Permissions.Access.hasWarp(sender, warp.key())) {
                 names.add(warp.key());
             }
         }
+
         return names;
     }
 
     public List<String> allWarpNames() {
-        return findAllWarps().stream().map(NamedLocation::key).toList();
+        return findAllWarps().stream()
+                .map(NamedLocation::key)
+                .toList();
     }
 
-    public boolean canWarp(Permissible sender, NamedLocation warp) {
-        return Permissions.Access.hasWarp(sender, warp.key()) && !isWarpingDisabled(sender, warp.position().world());
+    public boolean canWarp(Permissible sender,
+                           NamedLocation warp) {
+        return Permissions.Access.hasWarp(sender, warp.key())
+                && !isWarpingDisabled(sender, warp.position().world());
     }
 
     // Spawn
@@ -325,7 +412,8 @@ public final class TeleportModule {
     }
 
     public Optional<Location> resolveSpawn(String key) {
-        return findSpawn(key).map(location -> Positions.toLocation(location.position()));
+        return findSpawn(key)
+                .map(location -> Positions.toLocation(location.position()));
     }
 
     public Optional<Location> defaultSpawn() {
@@ -334,7 +422,10 @@ public final class TeleportModule {
 
     public Optional<Location> firstJoinSpawn() {
         Optional<Location> firstJoin = resolveSpawn(LocationRepository.SPAWN_FIRST_JOIN);
-        return firstJoin.isPresent() ? firstJoin : defaultSpawn();
+
+        return firstJoin.isPresent()
+                ? firstJoin
+                : defaultSpawn();
     }
 
     public sealed interface SpawnResolution {
@@ -349,18 +440,24 @@ public final class TeleportModule {
         if (group != null) {
             Optional<SpawnResolution> groupSpawn = findSpawn(LocationRepository.spawnGroup(group))
                     .map(location -> new SpawnResolution.Group(group, location.position()));
+
             if (groupSpawn.isPresent()) {
                 return groupSpawn;
             }
         }
+
         return findSpawn(LocationRepository.SPAWN_DEFAULT)
                 .map(location -> new SpawnResolution.Default(location.position()));
     }
 
-    public void setSpawn(String key, Position position, UUID setBy) {
+    public void setSpawn(String key,
+                         Position position,
+                         UUID setBy) {
         Optional<NamedLocation> existing = findSpawn(key);
+
         Instant createdAt = existing.map(NamedLocation::createdAt).orElse(Instant.now());
         String storedKey = existing.map(NamedLocation::key).orElse(key);
+
         locations.save(LocationRepository.Category.SPAWN, new NamedLocation(storedKey, position, createdAt, setBy));
     }
 
@@ -370,21 +467,29 @@ public final class TeleportModule {
 
     public List<String> configuredSpawnGroups() {
         List<String> names = new ArrayList<>();
+
         for (NamedLocation location : locations.findAll(LocationRepository.Category.SPAWN)) {
             LocationRepository.groupNameFromSpawnKey(location.key()).ifPresent(names::add);
         }
+
         return names;
     }
 
     // Lifecycle
 
-    public void handleJoin(Player player, boolean firstJoin) {
-        Optional<Location> spawn = firstJoin ? firstJoinSpawn() : returningPlayerSpawn();
+    public void handleJoin(Player player,
+                           boolean firstJoin) {
+        Optional<Location> spawn = firstJoin
+                ? firstJoinSpawn()
+                : returningPlayerSpawn();
+
         spawn.ifPresent(location -> executor.teleport(player, player, location, TeleportType.SPAWN, outcome -> { }));
     }
 
     private Optional<Location> returningPlayerSpawn() {
-        return configs.teleport().spawn().onJoin() ? defaultSpawn() : Optional.empty();
+        return configs.teleport().spawn().onJoin()
+                ? defaultSpawn()
+                : Optional.empty();
     }
 
     public void handleDeath(Player player) {
@@ -393,6 +498,7 @@ public final class TeleportModule {
         if (!configs.teleport().back().saveOn().death() || executor.blocksBackInWorld(player, player.getWorld())) {
             return;
         }
+
         back.push(player.getUniqueId(), Positions.of(player.getLocation()));
         sendDeathBackHint(player);
     }
@@ -401,6 +507,7 @@ public final class TeleportModule {
         if (!configs.teleport().back().notifyOnDeath() || !player.hasPermission(Permissions.Command.of("back"))) {
             return;
         }
+
         messenger.send(player, configs.lang().get("teleport.back.death-hint"));
     }
 
@@ -408,16 +515,20 @@ public final class TeleportModule {
         if (!configs.teleport().spawn().onDeath()) {
             return;
         }
+
         resolveRespawnLocation(event).ifPresent(event::setRespawnLocation);
     }
 
     private Optional<Location> resolveRespawnLocation(PlayerRespawnEvent event) {
         TeleportConfig.Respawn respawn = configs.teleport().respawn();
+
         boolean keepBed = event.isBedSpawn() && respawn.preferBed();
         boolean keepAnchor = event.isAnchorSpawn() && respawn.preferAnchor();
+
         if (keepBed || keepAnchor) {
             return Optional.empty();
         }
+
         return defaultSpawn();
     }
 

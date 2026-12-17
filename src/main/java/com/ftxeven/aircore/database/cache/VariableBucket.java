@@ -16,6 +16,7 @@ public final class VariableBucket {
 
     @FunctionalInterface
     public interface Transform {
+
         @Nullable String apply(@Nullable String current);
     }
 
@@ -31,7 +32,9 @@ public final class VariableBucket {
     private volatile long lastAccessNanos = System.nanoTime();
     private volatile long evictMark = Long.MIN_VALUE;
 
-    VariableBucket(String ownerId, Map<String, String> initial, Queue<VariableBucket> flushQueue) {
+    VariableBucket(String ownerId,
+                   Map<String, String> initial,
+                   Queue<VariableBucket> flushQueue) {
         this.ownerId = ownerId;
         this.values = new ConcurrentHashMap<>(Math.max(4, initial.size()));
         this.values.putAll(initial);
@@ -46,9 +49,11 @@ public final class VariableBucket {
         return Map.copyOf(values);
     }
 
-    public @Nullable String update(String key, Transform transform) {
+    public @Nullable String update(String key,
+                                   Transform transform) {
         String next = values.compute(key, (k, current) -> transform.apply(current));
         markDirty(key); // strictly after the value is visible
+
         return next;
     }
 
@@ -56,6 +61,7 @@ public final class VariableBucket {
 
     private void markDirty(String key) {
         dirty.add(key);
+
         if (queued.compareAndSet(false, true)) {
             flushQueue.add(this);
         }
@@ -65,17 +71,29 @@ public final class VariableBucket {
         markDirty(key);
     }
 
-    void drain(VariableStore.Projection projection, List<VariableRepository.Change> out, List<VariableBucket> sources) {
+    void drain(VariableStore.Projection projection,
+               List<VariableRepository.Change> out,
+               List<VariableBucket> sources) {
         queued.set(false);
+
         if (discarded) {
             dirty.clear();
             return;
         }
+
         for (Iterator<String> it = dirty.iterator(); it.hasNext(); ) {
             String key = it.next();
             it.remove();
+
             String value = values.get(key);
-            out.add(new VariableRepository.Change(ownerId, key, value, value == null ? null : projection.numeric(key, value)));
+
+            out.add(new VariableRepository.Change(
+                    ownerId,
+                    key,
+                    value,
+                    value == null ? null : projection.numeric(key, value)
+            ));
+
             sources.add(this);
         }
     }
@@ -97,6 +115,7 @@ public final class VariableBucket {
 
     void touch() {
         long now = System.nanoTime();
+
         if (now - lastAccessNanos > TOUCH_GRANULARITY_NANOS) {
             lastAccessNanos = now;
         }
@@ -113,9 +132,11 @@ public final class VariableBucket {
     // two-phase eviction: a bucket is only dropped if it stayed untouched across two consecutive sweeps
     boolean confirmEviction() {
         long seen = lastAccessNanos;
+
         if (evictMark == seen) {
             return true;
         }
+
         evictMark = seen;
         return false;
     }

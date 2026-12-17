@@ -17,29 +17,41 @@ public final class DeletewarpCommand extends BaseCommand {
 
     private final Supplier<TeleportModule> teleport;
 
-    public DeletewarpCommand(Context ctx, Supplier<TeleportModule> teleport) {
+    public DeletewarpCommand(Context ctx,
+                             Supplier<TeleportModule> teleport) {
         super(ctx, KEY);
         this.teleport = teleport;
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public int minArgs() { return 1; }
+    public int minArgs() {
+        return 1;
+    }
 
     @Override
-    public int maxArgs() { return 1; }
+    public int maxArgs() {
+        return 1;
+    }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Optional<NamedLocation> warp = teleport.get().findWarp(args[0]);
         if (warp.isEmpty() || !teleport.get().deleteWarp(warp.get().key())) {
-            messenger().send(sender, configs().lang().get("teleport.warps.errors.not-found"), Map.of("name", escapeUserInput(args[0])));
+            messenger().send(sender, configs().lang().get("teleport.warps.errors.not-found"),
+                    Map.of("name", escapeUserInput(args[0])));
             return;
         }
 
         completeCooldown(sender, args);
-        messenger().send(sender, configs().lang().get("teleport.warps.deleted"), TeleportMessages.warpPlaceholders(warp.get()));
+        messenger().send(sender, configs().lang().get("teleport.warps.deleted"),
+                TeleportMessages.warpPlaceholders(warp.get()));
     }
 }

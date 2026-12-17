@@ -19,22 +19,32 @@ public final class MsgCommand extends BaseCommand {
     private final Supplier<ChatModule> chatModule;
     private final String everyonePermission = Permissions.Command.all(KEY);
 
-    public MsgCommand(Context ctx, Supplier<ChatModule> chatModule) {
+    public MsgCommand(Context ctx,
+                      Supplier<ChatModule> chatModule) {
         super(ctx, KEY);
         this.chatModule = chatModule;
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public int minArgs() { return 2; }
+    public int minArgs() {
+        return 2;
+    }
 
     @Override
-    public int maxArgs() { return -1; }
+    public int maxArgs() {
+        return -1;
+    }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         String targetToken = args[0];
         String message = String.join(" ", Arrays.copyOfRange(args, 1, args.length));
 
@@ -53,13 +63,15 @@ public final class MsgCommand extends BaseCommand {
         Optional<Player> target = requireFound(resolver().onlinePlayer(targetToken), sender, targetToken);
         if (target.isEmpty()) return;
 
-        PrivateMessageHandler.SendResult result = chatModule.get().privateMessages().sendToPlayer(sender, target.get(), message);
+        PrivateMessageHandler.SendResult result = chatModule.get().privateMessages()
+                .sendToPlayer(sender, target.get(), message);
         if (result == PrivateMessageHandler.SendResult.SENT) {
             onSent(sender, args);
         }
     }
 
-    private void onSent(CommandSender sender, String[] args) {
+    private void onSent(CommandSender sender,
+                        String[] args) {
         completeCooldown(sender, args);
     }
 }

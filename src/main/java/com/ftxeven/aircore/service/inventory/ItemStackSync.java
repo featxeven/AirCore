@@ -8,12 +8,15 @@ final class ItemStackSync {
     private ItemStackSync() {
     }
 
-    static boolean matches(@Nullable ItemStack a, @Nullable ItemStack b) {
+    static boolean matches(@Nullable ItemStack a,
+                           @Nullable ItemStack b) {
         boolean aEmpty = isEmpty(a);
         boolean bEmpty = isEmpty(b);
+
         if (aEmpty || bEmpty) {
             return aEmpty == bEmpty;
         }
+
         return a.isSimilar(b) && a.getAmount() == b.getAmount();
     }
 
@@ -22,6 +25,8 @@ final class ItemStackSync {
     }
 
     static @Nullable ItemStack clone(@Nullable ItemStack item) {
-        return isEmpty(item) ? null : item.clone();
+        return isEmpty(item)
+                ? null
+                : item.clone();
     }
 }

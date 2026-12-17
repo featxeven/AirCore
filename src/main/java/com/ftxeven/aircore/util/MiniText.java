@@ -11,18 +11,23 @@ public final class MiniText {
     private static final MiniMessage MINI = MiniMessage.miniMessage();
     private static final MiniMessage STRICT = MiniMessage.builder().strict(true).build();
 
-    public static MiniMessage mini() { return MINI; }
+    public static MiniMessage mini() {
+        return MINI;
+    }
 
     public static Component parseDynamic(String miniMessageText) {
         return MINI.deserialize(miniMessageText);
     }
 
-    public static Component parse(String miniMessageText, TagResolver resolver) {
+    public static Component parse(String miniMessageText,
+                                  TagResolver resolver) {
         return MINI.deserialize(miniMessageText, resolver);
     }
 
     public static String plain(Component component) {
-        return component != null ? PlainTextComponentSerializer.plainText().serialize(component) : "";
+        return component != null
+                ? PlainTextComponentSerializer.plainText().serialize(component)
+                : "";
     }
 
     public static String plain(String miniMessageText) {

@@ -22,16 +22,25 @@ public final class SudoCommand extends BaseCommand {
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public int minArgs() { return 2; }
+    public int minArgs() {
+        return 2;
+    }
 
     @Override
-    public int maxArgs() { return -1; }
+    public int maxArgs() {
+        return -1;
+    }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         String targetToken = args[0];
         String command = String.join(" ", Arrays.copyOfRange(args, 1, args.length));
 
@@ -41,7 +50,8 @@ public final class SudoCommand extends BaseCommand {
                 runAsPlayer(online, command);
             }
             completeCooldown(sender, args);
-            messenger().send(sender, configs().lang().get("utilities.sudo.executed-all"), Map.of("command", command));
+            messenger().send(sender, configs().lang().get("utilities.sudo.executed-all"),
+                    Map.of("command", command));
             return;
         }
 
@@ -53,11 +63,14 @@ public final class SudoCommand extends BaseCommand {
         announceExecuted(sender, target.get(), command);
     }
 
-    private void runAsPlayer(Player player, String command) {
+    private void runAsPlayer(Player player,
+                             String command) {
         Scheduler.runEntity(player, () -> player.performCommand(command));
     }
 
-    private void announceExecuted(CommandSender sender, Player target, String command) {
+    private void announceExecuted(CommandSender sender,
+                                  Player target,
+                                  String command) {
         Map<String, String> placeholders = new LinkedHashMap<>();
         services().players().formatDisplayName(placeholders, "target", target.getUniqueId());
         placeholders.put("command", command);

@@ -29,20 +29,29 @@ public final class PlaceholdersConfig extends BaseFolderConfig {
 
     // Section readers
 
-    private Placeholder readPlaceholder(ConfigurationSection sec, String key) {
+    private Placeholder readPlaceholder(ConfigurationSection sec,
+                                        String key) {
         sec = orEmpty(sec);
-        return new Placeholder(readArgs(sec.getList("args")), integer(sec, "cache", 0), readEntries(sec.getList("entries")));
+
+        return new Placeholder(
+                readArgs(sec.getList("args")),
+                integer(sec, "cache", 0),
+                readEntries(sec.getList("entries"))
+        );
     }
 
     private List<PlaceholderArg> readArgs(List<?> raw) {
         if (raw == null) {
             return List.of();
         }
+
         List<PlaceholderArg> args = new ArrayList<>();
+
         for (Object item : raw) {
             ConfigurationSection argSec = YamlMaps.toSection(item);
             args.add(new PlaceholderArg(string(argSec, "name", ""), string(argSec, "default", "")));
         }
+
         return List.copyOf(args);
     }
 
@@ -50,10 +59,13 @@ public final class PlaceholdersConfig extends BaseFolderConfig {
         if (raw == null) {
             return List.of();
         }
+
         List<PlaceholderEntry> entries = new ArrayList<>();
+
         for (Object item : raw) {
             entries.add(readEntry(YamlMaps.toSection(item)));
         }
+
         return List.copyOf(entries);
     }
 
@@ -74,6 +86,7 @@ public final class PlaceholdersConfig extends BaseFolderConfig {
         if (sec == null) {
             return null;
         }
+
         return new Bar(
                 string(sec, "current", ""),
                 string(sec, "max", ""),
@@ -89,11 +102,18 @@ public final class PlaceholdersConfig extends BaseFolderConfig {
         if (raw == null) {
             return List.of();
         }
+
         List<RandomOption> options = new ArrayList<>();
+
         for (Object item : raw) {
             ConfigurationSection optSec = YamlMaps.toSection(item);
-            options.add(new RandomOption(integer(optSec, "weight", 1), stringList(optSec, "conditions"), string(optSec, "output", "")));
+
+            options.add(new RandomOption(
+                    integer(optSec, "weight", 1),
+                    stringList(optSec, "conditions"),
+                    string(optSec, "output", "")));
         }
+
         return List.copyOf(options);
     }
 
@@ -101,13 +121,16 @@ public final class PlaceholdersConfig extends BaseFolderConfig {
         if (raw == null) {
             return List.of();
         }
+
         List<Transform> transforms = new ArrayList<>();
+
         for (Object item : raw) {
             Transform transform = readTransform(item);
             if (transform != null) {
                 transforms.add(transform);
             }
         }
+
         return List.copyOf(transforms);
     }
 
@@ -121,10 +144,12 @@ public final class PlaceholdersConfig extends BaseFolderConfig {
                 default -> null;
             };
         }
+
         if (item instanceof Map<?, ?> map && !map.isEmpty()) {
             Map.Entry<?, ?> entry = map.entrySet().iterator().next();
             String key = String.valueOf(entry.getKey()).toLowerCase(Locale.ROOT);
             Object value = entry.getValue();
+
             return switch (key) {
                 case "truncate" -> readTruncate(value);
                 case "replace" -> readReplace(value);
@@ -132,6 +157,7 @@ public final class PlaceholdersConfig extends BaseFolderConfig {
                 default -> null;
             };
         }
+
         return null;
     }
 
@@ -139,7 +165,9 @@ public final class PlaceholdersConfig extends BaseFolderConfig {
         if (value instanceof Number n) {
             return new Transform.Truncate(n.intValue(), "");
         }
+
         ConfigurationSection sec = YamlMaps.toSection(value);
+
         return new Transform.Truncate(integer(sec, "length", 32), string(sec, "suffix", ""));
     }
 
@@ -147,28 +175,61 @@ public final class PlaceholdersConfig extends BaseFolderConfig {
         if (value instanceof List<?> list && list.size() >= 2) {
             return new Transform.Replace(String.valueOf(list.get(0)), String.valueOf(list.get(1)));
         }
+
         return new Transform.Replace("", "");
     }
 
     // Section types
 
-    public record PlaceholderArg(String name, String defaultValue) {}
+    public record PlaceholderArg(String name,
+                                 String defaultValue) {}
 
-    public record Bar(String current, String max, int segments, String filledChar, String emptyChar, String filledColor, String emptyColor) {}
+    public record Bar(String current,
+                      String max,
+                      int segments,
+                      String filledChar,
+                      String emptyChar,
+                      String filledColor,
+                      String emptyColor) {}
 
-    public record RandomOption(int weight, List<String> conditions, String output) {}
+    public record RandomOption(int weight,
+                               List<String> conditions,
+                               String output) {}
 
-    public sealed interface Transform permits Transform.Uppercase, Transform.Lowercase, Transform.Capitalize, Transform.Trim, Transform.Truncate, Transform.Replace, Transform.NumberFormat {
+    public sealed interface Transform
+            permits Transform.Uppercase,
+            Transform.Lowercase,
+            Transform.Capitalize,
+            Transform.Trim,
+            Transform.Truncate,
+            Transform.Replace,
+            Transform.NumberFormat {
+
         record Uppercase() implements Transform {}
+
         record Lowercase() implements Transform {}
+
         record Capitalize() implements Transform {}
+
         record Trim() implements Transform {}
-        record Truncate(int length, String suffix) implements Transform {}
-        record Replace(String from, String to) implements Transform {}
+
+        record Truncate(int length,
+                        String suffix) implements Transform {}
+
+        record Replace(String from,
+                       String to) implements Transform {}
+
         record NumberFormat(String pattern) implements Transform {}
     }
 
-    public record PlaceholderEntry(List<String> conditions, String output, String math, Bar bar, List<RandomOption> random, List<Transform> transform) {}
+    public record PlaceholderEntry(List<String> conditions,
+                                   String output,
+                                   String math,
+                                   Bar bar,
+                                   List<RandomOption> random,
+                                   List<Transform> transform) {}
 
-    public record Placeholder(List<PlaceholderArg> args, int cache, List<PlaceholderEntry> entries) {}
+    public record Placeholder(List<PlaceholderArg> args,
+                              int cache,
+                              List<PlaceholderEntry> entries) {}
 }

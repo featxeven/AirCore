@@ -32,6 +32,7 @@ public final class ItemDisplayTagHandler implements DisplayTagHandler {
     @Override
     public void contribute(Player sender, Map<String, String> placeholders) {
         ItemStack item = heldItem(sender);
+
         ItemDisplay.formatInto(placeholders, "item", item, lang.get());
         placeholders.put("amount", String.valueOf(item.getAmount()));
     }
@@ -39,7 +40,12 @@ public final class ItemDisplayTagHandler implements DisplayTagHandler {
     @Override
     public Optional<DisplayTagClickContext> click(Player sender) {
         ItemStack item = heldItem(sender);
-        return item.getType().isAir() ? Optional.empty() : Optional.of(new DisplayTagClickContext.ItemPreview(item.clone()));
+
+        if (item.getType().isAir()) {
+            return Optional.empty();
+        }
+
+        return Optional.of(new DisplayTagClickContext.ItemPreview(item.clone()));
     }
 
     private ItemStack heldItem(Player sender) {

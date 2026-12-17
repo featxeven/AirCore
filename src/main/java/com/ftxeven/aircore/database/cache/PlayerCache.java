@@ -24,7 +24,11 @@ public final class PlayerCache {
 
     private static final String TOTAL_BALANCE_KEY = "TOTAL_BALANCE";
 
-    private record Entry(PlayerProfile profile, long expiresAtNanos) {
+    private record Entry(
+            PlayerProfile profile,
+            long expiresAtNanos
+    ) {
+
         boolean expired(long nowNanos) {
             return nowNanos - expiresAtNanos >= 0; // overflow-safe nanoTime comparison
         }
@@ -38,8 +42,11 @@ public final class PlayerCache {
     private final long offlineTtlNanos;
     private final Predicate<UUID> isOnline;
 
-    public PlayerCache(PlayerRepository repository, Duration totalBalanceTtl, Duration identityTtl,
-                       Duration offlineTtl, Predicate<UUID> isOnline) {
+    public PlayerCache(PlayerRepository repository,
+                       Duration totalBalanceTtl,
+                       Duration identityTtl,
+                       Duration offlineTtl,
+                       Predicate<UUID> isOnline) {
         this.repository = repository;
         this.totalBalance = new TtlCache<>(totalBalanceTtl);
         this.identities = new TtlCache<>(identityTtl);
@@ -51,9 +58,11 @@ public final class PlayerCache {
 
     public Optional<PlayerProfile> find(UUID uuid) {
         PlayerProfile resident = resident(uuid);
+
         if (resident != null) {
             return Optional.of(resident);
         }
+
         return repository.find(uuid).map(this::admit);
     }
 
@@ -67,6 +76,7 @@ public final class PlayerCache {
 
         for (UUID uuid : uuids) {
             PlayerProfile resident = resident(uuid);
+
             if (resident != null) {
                 result.put(uuid, resident);
             } else {
@@ -77,6 +87,7 @@ public final class PlayerCache {
         if (!missing.isEmpty()) {
             repository.findAll(missing).forEach((id, profile) -> result.put(id, admit(profile)));
         }
+
         return result;
     }
 
@@ -84,21 +95,31 @@ public final class PlayerCache {
 
     public Optional<PlayerRepository.Identity> identity(UUID uuid) {
         PlayerProfile resident = resident(uuid);
+
         if (resident != null) {
             return Optional.of(identityOf(resident));
         }
+
         Optional<PlayerRepository.Identity> cached = identities.get(uuid);
+
         if (cached.isPresent()) {
             return cached;
         }
-        return repository.findIdentities(List.of(uuid)).values().stream().findFirst().map(this::admitIdentity);
+
+        return repository.findIdentities(List.of(uuid))
+                .values()
+                .stream()
+                .findFirst()
+                .map(this::admitIdentity);
     }
 
     public Optional<PlayerRepository.Identity> identityByName(String name) {
         UUID known = identityNames.get(name.toLowerCase(Locale.ROOT));
+
         if (known != null) {
             return identity(known);
         }
+
         return repository.findByName(name).map(profile -> admitIdentity(identityOf(profile)));
     }
 
@@ -108,11 +129,14 @@ public final class PlayerCache {
 
         for (UUID uuid : uuids) {
             PlayerProfile resident = resident(uuid);
+
             if (resident != null) {
                 result.put(uuid, identityOf(resident));
                 continue;
             }
+
             Optional<PlayerRepository.Identity> cached = identities.get(uuid);
+
             if (cached.isPresent()) {
                 result.put(uuid, cached.get());
             } else {
@@ -121,8 +145,10 @@ public final class PlayerCache {
         }
 
         if (!missing.isEmpty()) {
-            repository.findIdentities(missing).forEach((uuid, loaded) -> result.put(uuid, admitIdentity(loaded)));
+            repository.findIdentities(missing)
+                    .forEach((uuid, loaded) -> result.put(uuid, admitIdentity(loaded)));
         }
+
         return result;
     }
 
@@ -138,13 +164,21 @@ public final class PlayerCache {
         identityNames.put(profile.name().toLowerCase(Locale.ROOT), profile.uuid());
     }
 
-    public void update(UUID uuid, UnaryOperator<PlayerProfile> transform) {
-        cache.computeIfPresent(uuid, (id, entry) -> new Entry(transform.apply(entry.profile()), deadline()));
+    public void update(UUID uuid,
+                       UnaryOperator<PlayerProfile> transform) {
+        cache.computeIfPresent(
+                uuid,
+                (id, entry) -> new Entry(transform.apply(entry.profile()), deadline())
+        );
     }
 
-    public record Change<R>(@Nullable PlayerProfile updated, @Nullable R result) {
+    public record Change<R>(
+            @Nullable PlayerProfile updated,
+            @Nullable R result
+    ) {
 
-        public static <R> Change<R> of(PlayerProfile updated, R result) {
+        public static <R> Change<R> of(PlayerProfile updated,
+                                       R result) {
             return new Change<>(updated, result);
         }
 
@@ -153,16 +187,21 @@ public final class PlayerCache {
         }
     }
 
-    public <R> Optional<R> compute(UUID uuid, Function<PlayerProfile, Change<R>> fn) {
+    public <R> Optional<R> compute(UUID uuid,
+                                   Function<PlayerProfile, Change<R>> fn) {
         AtomicReference<Change<R>> outcome = new AtomicReference<>();
 
         cache.computeIfPresent(uuid, (id, entry) -> {
             Change<R> change = fn.apply(entry.profile());
             outcome.set(change);
-            return change.updated() != null ? new Entry(change.updated(), deadline()) : entry;
+
+            return change.updated() != null
+                    ? new Entry(change.updated(), deadline())
+                    : entry;
         });
 
         Change<R> change = outcome.get();
+
         return change == null
                 ? Optional.empty()
                 : Optional.ofNullable(change.result());
@@ -181,18 +220,23 @@ public final class PlayerCache {
     public int evictExpired() {
         int evicted = 0;
         long now = System.nanoTime();
+
         for (Map.Entry<UUID, Entry> slot : cache.entrySet()) {
             Entry entry = slot.getValue();
+
             if (!entry.expired(now)) {
                 continue;
             }
+
             UUID uuid = slot.getKey();
+
             if (isOnline.test(uuid)) {
                 cache.replace(uuid, entry, new Entry(entry.profile(), now + offlineTtlNanos));
             } else if (cache.remove(uuid, entry)) {
                 evicted++;
             }
         }
+
         return evicted;
     }
 
@@ -202,9 +246,11 @@ public final class PlayerCache {
 
     public void invalidate(UUID uuid) {
         Entry removed = cache.remove(uuid);
+
         if (removed != null) {
             identityNames.remove(removed.profile().name().toLowerCase(Locale.ROOT), uuid);
         }
+
         identities.remove(uuid);
     }
 
@@ -219,11 +265,13 @@ public final class PlayerCache {
 
     private @Nullable PlayerProfile resident(UUID uuid) {
         Entry entry = cache.get(uuid);
+
         if (entry == null) {
             return null;
         }
 
         long now = System.nanoTime();
+
         if (!entry.expired(now)) {
             return entry.profile();
         }
@@ -235,25 +283,35 @@ public final class PlayerCache {
         } else if (cache.remove(uuid, entry)) {
             return null;
         }
+
         Entry latest = cache.get(uuid);
+
         return latest != null ? latest.profile() : null;
     }
 
     private PlayerProfile admit(PlayerProfile loaded) {
         Entry existing = cache.putIfAbsent(loaded.uuid(), new Entry(loaded, deadline()));
         PlayerProfile resident = existing != null ? existing.profile() : loaded;
+
         identityNames.put(resident.name().toLowerCase(Locale.ROOT), resident.uuid());
+
         return resident;
     }
 
     private PlayerRepository.Identity admitIdentity(PlayerRepository.Identity loaded) {
         identities.put(loaded.uuid(), loaded);
         identityNames.put(loaded.name().toLowerCase(Locale.ROOT), loaded.uuid());
+
         return loaded;
     }
 
     private static PlayerRepository.Identity identityOf(PlayerProfile profile) {
-        return new PlayerRepository.Identity(profile.uuid(), profile.name(), profile.nickname(), profile.skin());
+        return new PlayerRepository.Identity(
+                profile.uuid(),
+                profile.name(),
+                profile.nickname(),
+                profile.skin()
+        );
     }
 
     private long deadline() {

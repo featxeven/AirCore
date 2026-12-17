@@ -16,20 +16,25 @@ public final class EnderchestDisplayTagHandler implements DisplayTagHandler {
     }
 
     @Override
-    public void contribute(Player sender, Map<String, String> placeholders) {
+    public void contribute(Player sender,
+                           Map<String, String> placeholders) {
         // no extra placeholders needed
     }
 
     @Override
     public Optional<DisplayTagClickContext> click(Player sender) {
-        return Optional.of(new DisplayTagClickContext.EnderChestPreview(snapshot(sender.getEnderChest().getContents())));
+        ItemStack[] contents = snapshot(sender.getEnderChest().getContents());
+
+        return Optional.of(new DisplayTagClickContext.EnderChestPreview(contents));
     }
 
     private ItemStack[] snapshot(ItemStack[] contents) {
         ItemStack[] copy = new ItemStack[contents.length];
+
         for (int i = 0; i < contents.length; i++) {
             copy[i] = contents[i] != null ? contents[i].clone() : null;
         }
+
         return copy;
     }
 }

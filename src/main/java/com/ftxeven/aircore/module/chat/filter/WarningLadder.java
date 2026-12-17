@@ -2,10 +2,9 @@ package com.ftxeven.aircore.module.chat.filter;
 
 import com.ftxeven.aircore.core.command.CommandExecution;
 import com.ftxeven.aircore.module.chat.ChatConfig;
-import com.ftxeven.aircore.service.PlayerService;
 import com.ftxeven.aircore.permission.Permissions;
+import com.ftxeven.aircore.service.PlayerService;
 import com.ftxeven.aircore.util.Messenger;
-import com.ftxeven.aircore.util.Scheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
@@ -20,34 +19,44 @@ import java.util.function.Supplier;
 
 public final class WarningLadder {
 
-    private record State(int count, long lastViolationMillis, int highestStepFired) {}
+    private record State(int count,
+                         long lastViolationMillis,
+                         int highestStepFired) {}
 
     private final Supplier<ChatConfig> config;
     private final Messenger messenger;
     private final PlayerService players;
     private final ConcurrentHashMap<UUID, State> state = new ConcurrentHashMap<>();
 
-    public WarningLadder(Supplier<ChatConfig> config, Messenger messenger, PlayerService players) {
+    public WarningLadder(Supplier<ChatConfig> config,
+                         Messenger messenger,
+                         PlayerService players) {
         this.config = config;
         this.messenger = messenger;
         this.players = players;
     }
 
-    public void recordViolation(Player player, String filterName, boolean blocked) {
+    public void recordViolation(Player player,
+                                String filterName,
+                                boolean blocked) {
         ChatConfig.Warnings warnings = config.get().warnings();
+
         if (!warnings.enabled() || warnings.steps().isEmpty()) {
             return;
         }
+
         if (!blocked && !warnings.countReplacements()) {
             return;
         }
+
         if (player.hasPermission(Permissions.Bypass.WARNINGS)) {
             return;
         }
 
         int weight = warnings.weightFor(filterName);
+
         if (weight <= 0) {
-            return; // filter excluded from the ladder via weights: <filter>: 0
+            return; // Filter excluded from the ladder via weights: <filter>: 0
         }
 
         UUID uuid = player.getUniqueId();
@@ -57,12 +66,15 @@ public final class WarningLadder {
         State current = state.compute(uuid, (ignored, previous) -> {
             boolean expired = previous != null && resetAfterMillis > 0
                     && now - previous.lastViolationMillis() > resetAfterMillis;
+
             int base = (previous == null || expired) ? 0 : previous.count();
             int highestFired = (previous == null || expired) ? 0 : previous.highestStepFired();
             int next = base + weight;
+
             if (warnings.maxCount() >= 0) {
                 next = Math.min(next, warnings.maxCount());
             }
+
             return new State(next, now, highestFired);
         });
 
@@ -70,11 +82,14 @@ public final class WarningLadder {
                 .ifPresent(step -> fire(player, step, current, warnings));
     }
 
-    private Optional<Map.Entry<Integer, ChatConfig.WarningStep>> resolveStep(ChatConfig.Warnings warnings, int count, int highestFired) {
+    private Optional<Map.Entry<Integer, ChatConfig.WarningStep>> resolveStep(ChatConfig.Warnings warnings,
+                                                                             int count,
+                                                                             int highestFired) {
         Integer next = warnings.steps().keySet().stream()
                 .filter(threshold -> threshold > highestFired && threshold <= count)
                 .min(Integer::compareTo)
                 .orElse(null);
+
         if (next != null) {
             return Optional.of(Map.entry(next, warnings.steps().get(next)));
         }
@@ -82,17 +97,24 @@ public final class WarningLadder {
         if (warnings.repeatLastStep() <= 0) {
             return Optional.empty();
         }
+
         int highestDefined = Collections.max(warnings.steps().keySet());
+
         if (highestFired < highestDefined) {
-            return Optional.empty(); // hasn't reached the top of the ladder yet
+            return Optional.empty(); // Hasn't reached the top of the ladder yet
         }
+
         if (count > highestDefined && (count - highestDefined) % warnings.repeatLastStep() == 0) {
             return Optional.of(Map.entry(highestDefined, warnings.steps().get(highestDefined)));
         }
+
         return Optional.empty();
     }
 
-    private void fire(Player player, Map.Entry<Integer, ChatConfig.WarningStep> step, State current, ChatConfig.Warnings warnings) {
+    private void fire(Player player,
+                      Map.Entry<Integer, ChatConfig.WarningStep> step,
+                      State current,
+                      ChatConfig.Warnings warnings) {
         int count = current.count();
         ChatConfig.WarningStep definition = step.getValue();
 
@@ -112,7 +134,9 @@ public final class WarningLadder {
 
         if (!definition.command().isEmpty()) {
             for (String template : definition.command()) {
-                String command = template.replace("%player%", player.getName()).replace("%count%", String.valueOf(count));
+                String command = template.replace("%player%", player.getName())
+                        .replace("%count%", String.valueOf(count));
+
                 CommandExecution.asConsole(command);
             }
         }
@@ -126,6 +150,7 @@ public final class WarningLadder {
         }
 
         UUID uuid = player.getUniqueId();
+
         state.put(uuid, definition.resetOnTrigger()
                 ? new State(0, System.currentTimeMillis(), 0)
                 : new State(current.count(), current.lastViolationMillis(), step.getKey()));

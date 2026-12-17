@@ -24,20 +24,29 @@ public final class SellCommand extends BaseCommand {
     private final Supplier<EconomyModule> economyModule;
     private final PluginGuiManager guis;
 
-    public SellCommand(Context ctx, Supplier<EconomyModule> economyModule, PluginGuiManager guis) {
+    public SellCommand(Context ctx,
+                       Supplier<EconomyModule> economyModule,
+                       PluginGuiManager guis) {
         super(ctx, KEY);
         this.economyModule = economyModule;
         this.guis = guis;
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public boolean playerOnly() { return true; }
+    public boolean playerOnly() {
+        return true;
+    }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Player player = (Player) sender;
 
         Optional<String> menuGui = resolveGui("menu", args);
@@ -50,23 +59,28 @@ public final class SellCommand extends BaseCommand {
         applySale(player, args);
     }
 
-    private Optional<String> resolveGui(String key, String[] args) {
+    private Optional<String> resolveGui(String key,
+                                        String[] args) {
         return config().gui(key, args).filter(guiId -> ActionSupport.guiEnabled(guis.guis(), guiId));
     }
 
     // Applying
 
-    private void applySale(Player player, String[] args) {
+    private void applySale(Player player,
+                           String[] args) {
         respond(player, economyModule.get().sell().sellHand(player), args);
     }
 
-    private void respond(Player player, SellHandler.Verdict verdict, String[] args) {
+    private void respond(Player player,
+                         SellHandler.Verdict verdict,
+                         String[] args) {
         switch (verdict) {
             case SellHandler.Verdict.Sold sold -> {
                 completeCooldown(player, args);
                 Map<String, String> placeholders = new LinkedHashMap<>();
                 economyModule.get().formatter().formatInto(placeholders, "amount", sold.amount());
-                economyModule.get().formatter().formatOptionalInto(placeholders, "tax", sold.tax(), "placeholders.empty.tax");
+                economyModule.get().formatter().formatOptionalInto(placeholders, "tax", sold.tax(),
+                        "placeholders.empty.tax");
                 messenger().send(player, configs().lang().get("economy.sell.success"), placeholders);
             }
             case SellHandler.Verdict.Nothing ignored ->

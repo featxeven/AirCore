@@ -8,7 +8,9 @@ import org.jetbrains.annotations.Nullable;
 public final class ItemsAdderHook implements ItemHook {
 
     @Override
-    public String prefix() { return "itemsadder"; }
+    public String prefix() {
+        return "itemsadder";
+    }
 
     @Override
     public @Nullable String rawId(ItemStack item) {

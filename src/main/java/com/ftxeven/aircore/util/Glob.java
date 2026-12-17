@@ -22,6 +22,7 @@ public final class Glob {
 
         String prefix = parts[0];
         String suffix = parts[parts.length - 1];
+
         if (subject.length() < prefix.length() + suffix.length()
                 || !subject.startsWith(prefix)
                 || !subject.endsWith(suffix)) {
@@ -30,13 +31,16 @@ public final class Glob {
 
         int from = prefix.length();
         int end = subject.length() - suffix.length();
+
         for (int i = 1; i < parts.length - 1; i++) {
             int found = subject.indexOf(parts[i], from);
             if (found < 0 || found + parts[i].length() > end) {
                 return false;
             }
+
             from = found + parts[i].length();
         }
+
         return true;
     }
 }

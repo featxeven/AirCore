@@ -15,7 +15,11 @@ public final class InventoryHandle {
     private final boolean canModify;
     private volatile boolean closed;
 
-    InventoryHandle(InventoryService service, UUID viewer, UUID target, InventoryKind kind, boolean canModify) {
+    InventoryHandle(InventoryService service,
+                    UUID viewer,
+                    UUID target,
+                    InventoryKind kind,
+                    boolean canModify) {
         this.service = service;
         this.viewer = viewer;
         this.target = target;
@@ -23,10 +27,21 @@ public final class InventoryHandle {
         this.canModify = canModify;
     }
 
-    public UUID viewer() { return viewer; }
-    public UUID target() { return target; }
-    public InventoryKind kind() { return kind; }
-    public boolean canModify() { return canModify; }
+    public UUID viewer() {
+        return viewer;
+    }
+
+    public UUID target() {
+        return target;
+    }
+
+    public InventoryKind kind() {
+        return kind;
+    }
+
+    public boolean canModify() {
+        return canModify;
+    }
 
     public CompletableFuture<Boolean> isTargetOnline() {
         return service.isLive(target, kind);
@@ -44,10 +59,12 @@ public final class InventoryHandle {
         return service.get(target, kind, slot);
     }
 
-    public CompletableFuture<Boolean> set(int slot, @Nullable ItemStack item) {
+    public CompletableFuture<Boolean> set(int slot,
+                                          @Nullable ItemStack item) {
         if (!canModify) {
             return CompletableFuture.completedFuture(false);
         }
+
         return service.set(target, kind, slot, item, viewer);
     }
 
@@ -59,7 +76,10 @@ public final class InventoryHandle {
         service.release(target, kind, viewer);
     }
 
-    public record SlotChange(int slot, @Nullable ItemStack item, @Nullable UUID changedBy) {}
+    public record SlotChange(int slot,
+                             @Nullable ItemStack item,
+                             @Nullable UUID changedBy) {}
 
-    public record Opened(InventoryHandle handle, ItemStack[] initialContents) {}
+    public record Opened(InventoryHandle handle,
+                         ItemStack[] initialContents) {}
 }

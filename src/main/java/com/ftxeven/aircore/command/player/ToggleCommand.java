@@ -25,7 +25,9 @@ public final class ToggleCommand extends BaseCommand {
     }
 
     @Override
-    public String permission() { return toggle.permission(); }
+    public String permission() {
+        return toggle.permission();
+    }
 
     @Override
     public int minArgs(CommandSender sender) {
@@ -34,7 +36,8 @@ public final class ToggleCommand extends BaseCommand {
 
     @Override
     public int maxArgs(CommandSender sender) {
-        return CommandDispatch.maxArgs(0, Availability.ofPermission(sender, toggle.othersPermission())) + ForcedState.extraArgs(sender);
+        return CommandDispatch.maxArgs(0, Availability.ofPermission(sender, toggle.othersPermission()))
+                + ForcedState.extraArgs(sender);
     }
 
     @Override
@@ -48,7 +51,10 @@ public final class ToggleCommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Optional<ForcedState> forced = ForcedState.parse(sender, args, 1);
         if (forced.isEmpty()) {
             sendUsageError(sender, label, subLabel);
@@ -63,7 +69,10 @@ public final class ToggleCommand extends BaseCommand {
         });
     }
 
-    private void apply(CommandSender sender, Scope.Single target, ForcedState forced, String[] args) {
+    private void apply(CommandSender sender,
+                       Scope.Single target,
+                       ForcedState forced,
+                       String[] args) {
         PlayerProfile.Toggles current = target.profile().toggles();
         boolean wasEnabled = toggle.get(current);
         boolean enabled = forced.resolve(wasEnabled);
@@ -72,7 +81,7 @@ public final class ToggleCommand extends BaseCommand {
 
         String suffix = enabled ? "enabled" : "disabled";
         announce(sender, target.uuid(), target.self(), enabled != wasEnabled,
-                toggle.langBase() + "." + suffix, toggle.langBase() + "." + suffix + "-for", toggle.langBase() + "." + suffix + "-by",
-                Map.of());
+                toggle.langBase() + "." + suffix, toggle.langBase() + "." + suffix + "-for",
+                toggle.langBase() + "." + suffix + "-by", Map.of());
     }
 }

@@ -25,6 +25,7 @@ public interface DestinationSource {
                 callback.accept(Optional.empty());
                 return;
             }
+
             Scheduler.runEntity(player, () -> callback.accept(Optional.of(player.getLocation().clone())));
         };
     }

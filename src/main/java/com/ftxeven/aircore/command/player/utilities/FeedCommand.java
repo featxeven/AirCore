@@ -7,8 +7,13 @@ import java.util.Optional;
 public final class FeedCommand extends LiveActionCommand {
 
     public FeedCommand(Context ctx) {
-        super(ctx, "feed", new Keys("utilities.feed.self", "utilities.feed.other", "utilities.feed.by",
-                "utilities.feed.all", "utilities.feed.errors."));
+        super(ctx, "feed", new Keys(
+                "utilities.feed.self",
+                "utilities.feed.other",
+                "utilities.feed.by",
+                "utilities.feed.all",
+                "utilities.feed.errors."
+        ));
     }
 
     @Override

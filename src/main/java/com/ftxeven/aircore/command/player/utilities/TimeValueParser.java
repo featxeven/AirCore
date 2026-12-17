@@ -19,7 +19,10 @@ final class TimeValueParser {
     private TimeValueParser() {
     }
 
-    static OptionalLong resolve(String raw, boolean isDelta, DurationUnits durationUnits, String filter) {
+    static OptionalLong resolve(String raw,
+                                boolean isDelta,
+                                DurationUnits durationUnits,
+                                String filter) {
         if (!isDelta) {
             Long keyword = KEYWORDS.get(raw.toLowerCase(Locale.ROOT));
             if (keyword != null) {

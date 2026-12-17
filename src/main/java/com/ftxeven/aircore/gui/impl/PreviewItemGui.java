@@ -23,14 +23,17 @@ public final class PreviewItemGui implements GuiRenderer.DynamicRenderer {
     private final LayoutGuiRegistry layouts;
     private final Supplier<LangConfig> lang;
 
-    public PreviewItemGui(PlayerService players, LayoutGuiRegistry layouts, Supplier<LangConfig> lang) {
+    public PreviewItemGui(PlayerService players,
+                          LayoutGuiRegistry layouts,
+                          Supplier<LangConfig> lang) {
         this.players = players;
         this.layouts = layouts;
         this.lang = lang;
     }
 
     @Override
-    public void prepare(Player viewer, GuiSession session) {
+    public void prepare(Player viewer,
+                        GuiSession session) {
         GuiPlaceholders.write(session, players);
         ItemStack item = session.attribute(ATTR_ITEM, ItemStack.class);
         if (item != null) {
@@ -40,7 +43,8 @@ public final class PreviewItemGui implements GuiRenderer.DynamicRenderer {
     }
 
     @Override
-    public void render(Player viewer, GuiSession session) {
+    public void render(Player viewer,
+                       GuiSession session) {
         ItemStack item = session.attribute(ATTR_ITEM, ItemStack.class);
         Set<Integer> slots = layouts.layout(session.definition()).itemSlots();
         if (item != null) {

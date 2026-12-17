@@ -25,6 +25,7 @@ public final class AnnouncementsConfig extends BaseFolderConfig {
     @Override
     protected void read(List<Source> sources) {
         Merged<Announcement> merged = mergeTracked(sources, "announcements", this::readAnnouncement);
+
         snapshot = new Snapshot(merged.values(), merged.disabledByFile());
     }
 
@@ -37,9 +38,11 @@ public final class AnnouncementsConfig extends BaseFolderConfig {
     }
 
     public Set<String> keySet() {
-        Snapshot s = snapshot;
-        Set<String> keys = new LinkedHashSet<>(s.announcements().keySet());
-        keys.addAll(s.disabledByFile());
+        Snapshot current = snapshot;
+        Set<String> keys = new LinkedHashSet<>(current.announcements().keySet());
+
+        keys.addAll(current.disabledByFile());
+
         return keys;
     }
 
@@ -49,28 +52,40 @@ public final class AnnouncementsConfig extends BaseFolderConfig {
 
     public boolean hasActivePersistentBossbar(String key) {
         Announcement announcement = announcementOf(snapshot, key);
+
         if (announcement == null) {
             return false;
         }
+
         for (AnnouncementEntry entry : announcement.entries()) {
             MessageComponents.Bundle message = entry.message();
-            if (message != null && message.bossbar() instanceof MessageComponents.BossbarAction.Show show && show.persist()) {
+
+            if (message != null
+                    && message.bossbar() instanceof MessageComponents.BossbarAction.Show show
+                    && show.persist()) {
                 return true;
             }
         }
+
         return false;
     }
 
     // returns the announcement only if it exists AND is enabled, from a single snapshot read
-    private Announcement announcementOf(Snapshot s, String key) {
-        Announcement announcement = s.announcements().get(key);
-        return (announcement != null && announcement.enabled()) ? announcement : null;
+    private Announcement announcementOf(Snapshot source,
+                                        String key) {
+        Announcement announcement = source.announcements().get(key);
+
+        return announcement != null && announcement.enabled()
+                ? announcement
+                : null;
     }
 
     // Section readers
 
-    private Announcement readAnnouncement(ConfigurationSection sec, String key) {
+    private Announcement readAnnouncement(ConfigurationSection sec,
+                                          String key) {
         sec = orEmpty(sec);
+
         return new Announcement(
                 bool(sec, "enabled", true),
                 bool(sec, "force", false),
@@ -83,6 +98,7 @@ public final class AnnouncementsConfig extends BaseFolderConfig {
 
     private Schedule readSchedule(ConfigurationSection sec) {
         sec = orEmpty(sec);
+
         return new Schedule(
                 enumOr(sec, "type", ScheduleType.class, ScheduleType.MANUAL),
                 integer(sec, "interval", 0),
@@ -96,10 +112,13 @@ public final class AnnouncementsConfig extends BaseFolderConfig {
         if (raw == null) {
             return List.of();
         }
+
         List<AnnouncementEntry> entries = new ArrayList<>();
+
         for (Object item : raw) {
             entries.add(readEntry(YamlMaps.toSection(item)));
         }
+
         return List.copyOf(entries);
     }
 
@@ -114,13 +133,34 @@ public final class AnnouncementsConfig extends BaseFolderConfig {
 
     // Section types
 
-    public enum ScheduleType { INTERVAL, CRON, STARTUP, MANUAL }
+    public enum ScheduleType {
+        INTERVAL,
+        CRON,
+        STARTUP,
+        MANUAL
+    }
 
-    public enum Sequence { ORDERED, RANDOM, CHAIN }
+    public enum Sequence {
+        ORDERED,
+        RANDOM,
+        CHAIN
+    }
 
-    public record Schedule(ScheduleType type, int interval, int delay, List<String> times, List<String> dates) {}
+    public record Schedule(ScheduleType type,
+                           int interval,
+                           int delay,
+                           List<String> times,
+                           List<String> dates) {}
 
-    public record AnnouncementEntry(int weight, int offset, MessageComponents.Bundle message, List<MessageComponents.CommandRun> command) {}
+    public record AnnouncementEntry(int weight,
+                                    int offset,
+                                    MessageComponents.Bundle message,
+                                    List<MessageComponents.CommandRun> command) {}
 
-    public record Announcement(boolean enabled, boolean force, Schedule schedule, List<String> conditions, Sequence sequence, List<AnnouncementEntry> entries) {}
+    public record Announcement(boolean enabled,
+                               boolean force,
+                               Schedule schedule,
+                               List<String> conditions,
+                               Sequence sequence,
+                               List<AnnouncementEntry> entries) {}
 }

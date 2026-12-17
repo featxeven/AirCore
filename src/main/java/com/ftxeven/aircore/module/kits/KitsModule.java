@@ -27,11 +27,17 @@ public final class KitsModule {
 
     private final AtomicBoolean warnedMissingFirstJoinKit = new AtomicBoolean(false);
 
-    public KitsModule(JavaPlugin plugin, ConfigManager configs, CacheManager cache, ServiceManager services) {
+    public KitsModule(JavaPlugin plugin,
+                      ConfigManager configs,
+                      CacheManager cache,
+                      ServiceManager services) {
         this.plugin = plugin;
         this.configs = configs;
         this.cache = cache;
-        this.claims = new KitClaimHandler(configs, cache.cooldowns(), services.players());
+        this.claims = new KitClaimHandler(
+                configs,
+                cache.cooldowns(),
+                services.players());
     }
 
     // Lookup / listing
@@ -46,16 +52,21 @@ public final class KitsModule {
 
     public List<String> accessibleKitNames(Permissible sender) {
         List<String> names = new ArrayList<>();
+
         for (Kit kit : cache.kits().findAll()) {
             if (canAccess(sender, kit)) {
                 names.add(kit.name());
             }
         }
+
         return names;
     }
 
     public List<String> allKitNames() {
-        return findAll().stream().map(Kit::name).toList();
+        return findAll()
+                .stream()
+                .map(Kit::name)
+                .toList();
     }
 
     public Optional<Kit> firstJoinKit() {
@@ -71,40 +82,51 @@ public final class KitsModule {
         return kit;
     }
 
-    public boolean isAvailable(Player player, Kit kit) {
+    public boolean isAvailable(Player player,
+                               Kit kit) {
         return claims.isAvailable(player, kit);
     }
 
-    public boolean canAccess(Permissible sender, Kit kit) {
+    public boolean canAccess(Permissible sender,
+                             Kit kit) {
         return !kit.requiresPermission() || Permissions.Access.hasKit(sender, kit.name());
     }
 
-    public boolean canClaim(Player player, Kit kit) {
+    public boolean canClaim(Player player,
+                            Kit kit) {
         return canAccess(player, kit) && isAvailable(player, kit);
     }
 
-    public boolean hasInventorySpace(Player player, Kit kit) {
+    public boolean hasInventorySpace(Player player,
+                                     Kit kit) {
         return claims.hasInventorySpace(player, kit);
     }
 
-    public boolean isOnCooldown(Player player, Kit kit) {
+    public boolean isOnCooldown(Player player,
+                                Kit kit) {
         return claims.isOnCooldown(player, kit);
     }
 
-    public Optional<KitClaimHandler.Verdict> preview(Player player, Kit kit) {
+    public Optional<KitClaimHandler.Verdict> preview(Player player,
+                                                     Kit kit) {
         return claims.preview(player, kit);
     }
 
     public sealed interface SelfClaimAttempt {
         record Eligible() implements SelfClaimAttempt {}
+
         record Denied(Eligibility.Denied denial) implements SelfClaimAttempt {}
+
         record NeedsConfirmation() implements SelfClaimAttempt {}
     }
 
-    public SelfClaimAttempt checkSelfClaim(Player player, Kit kit, boolean confirmationAvailable) {
+    public SelfClaimAttempt checkSelfClaim(Player player,
+                                           Kit kit,
+                                           boolean confirmationAvailable) {
         if (!canAccess(player, kit)) {
             return new SelfClaimAttempt.Denied(KitClaimMessages.noPermission(kit));
         }
+
         if (!confirmationAvailable) {
             return new SelfClaimAttempt.Eligible();
         }
@@ -113,6 +135,7 @@ public final class KitsModule {
         if (blocked.isPresent()) {
             return new SelfClaimAttempt.Denied((Eligibility.Denied) KitClaimMessages.self(player, kit, blocked.get(), configs));
         }
+
         return new SelfClaimAttempt.NeedsConfirmation();
     }
 
@@ -134,22 +157,66 @@ public final class KitsModule {
         return items;
     }
 
-    public Kit build(String name, ItemStack[] items, KitParams params, @Nullable UUID createdBy) {
+    public Kit build(String name,
+                     ItemStack[] items,
+                     KitParams params,
+                     @Nullable UUID createdBy) {
         KitsConfig.Defaults defaults = configs.kits().defaults();
-        boolean oneTime = params.oneTime() != null ? params.oneTime() : defaults.oneTime();
-        boolean dropOnFullInventory = params.dropOnFullInventory() != null ? params.dropOnFullInventory() : defaults.dropOnFullInventory();
-        boolean exactSlots = params.exactSlots() != null ? params.exactSlots() : defaults.exactSlots();
-        boolean requiresPermission = params.requiresPermission() != null ? params.requiresPermission() : defaults.requiresPermission();
-        return new Kit(name, items, oneTime, params.cooldownSeconds(), dropOnFullInventory, exactSlots, requiresPermission, Instant.now(), createdBy);
+
+        boolean oneTime = params.oneTime() != null
+                ? params.oneTime()
+                : defaults.oneTime();
+        boolean dropOnFullInventory = params.dropOnFullInventory() != null
+                ? params.dropOnFullInventory()
+                : defaults.dropOnFullInventory();
+        boolean exactSlots = params.exactSlots() != null
+                ? params.exactSlots()
+                : defaults.exactSlots();
+        boolean requiresPermission = params.requiresPermission() != null
+                ? params.requiresPermission()
+                : defaults.requiresPermission();
+
+        return new Kit(
+                name,
+                items,
+                oneTime,
+                params.cooldownSeconds(),
+                dropOnFullInventory,
+                exactSlots,
+                requiresPermission,
+                Instant.now(),
+                createdBy);
     }
 
-    public Kit applyEdits(Kit existing, KitParams params, ItemStack[] items) {
-        boolean oneTime = params.oneTime() != null ? params.oneTime() : existing.oneTime();
-        Integer cooldownSeconds = params.cooldownSeconds() != null ? params.cooldownSeconds() : existing.cooldownSeconds();
-        boolean dropOnFullInventory = params.dropOnFullInventory() != null ? params.dropOnFullInventory() : existing.dropOnFullInventory();
-        boolean exactSlots = params.exactSlots() != null ? params.exactSlots() : existing.exactSlots();
-        boolean requiresPermission = params.requiresPermission() != null ? params.requiresPermission() : existing.requiresPermission();
-        return new Kit(existing.name(), items, oneTime, cooldownSeconds, dropOnFullInventory, exactSlots, requiresPermission, existing.createdAt(), existing.createdBy());
+    public Kit applyEdits(Kit existing,
+                          KitParams params,
+                          ItemStack[] items) {
+        boolean oneTime = params.oneTime() != null
+                ? params.oneTime()
+                : existing.oneTime();
+        Integer cooldownSeconds = params.cooldownSeconds() != null
+                ? params.cooldownSeconds()
+                : existing.cooldownSeconds();
+        boolean dropOnFullInventory = params.dropOnFullInventory() != null
+                ? params.dropOnFullInventory()
+                : existing.dropOnFullInventory();
+        boolean exactSlots = params.exactSlots() != null
+                ? params.exactSlots()
+                : existing.exactSlots();
+        boolean requiresPermission = params.requiresPermission() != null
+                ? params.requiresPermission()
+                : existing.requiresPermission();
+
+        return new Kit(
+                existing.name(),
+                items,
+                oneTime,
+                cooldownSeconds,
+                dropOnFullInventory,
+                exactSlots,
+                requiresPermission,
+                existing.createdAt(),
+                existing.createdBy());
     }
 
     public void save(Kit kit) {
@@ -161,17 +228,21 @@ public final class KitsModule {
         if (kit.isEmpty() || !cache.kits().delete(name)) {
             return false;
         }
+
         cache.cooldowns().clearAllForKey(CooldownScope.KIT, kit.get().name());
+
         return true;
     }
 
     // Claiming
 
-    public KitClaimHandler.Verdict claim(Player recipient, Kit kit) {
+    public KitClaimHandler.Verdict claim(Player recipient,
+                                         Kit kit) {
         return claims.claim(recipient, kit);
     }
 
-    public KitClaimHandler.Verdict give(Player recipient, Kit kit) {
+    public KitClaimHandler.Verdict give(Player recipient,
+                                        Kit kit) {
         return claims.give(recipient, kit);
     }
 
@@ -181,10 +252,13 @@ public final class KitsModule {
 
     // Lifecycle
 
-    public void handleJoin(Player player, boolean firstJoin) {
+    public void handleJoin(Player player,
+                           boolean firstJoin) {
         if (!firstJoin) {
             return;
+
         }
+
         firstJoinKit().ifPresent(kit -> claims.give(player, kit));
     }
 
@@ -196,12 +270,17 @@ public final class KitsModule {
         resetClaims(uuid, configs.kits().cooldowns().resetOnDeath(), configs.kits().oneTime().resetOnDeath());
     }
 
-    private void resetClaims(UUID uuid, boolean resetCooldownKits, boolean resetOneTimeKits) {
+    private void resetClaims(UUID uuid,
+                             boolean resetCooldownKits,
+                             boolean resetOneTimeKits) {
         if (!resetCooldownKits && !resetOneTimeKits) {
             return;
         }
+
         for (Kit kit : cache.kits().findAll()) {
-            boolean applies = kit.oneTime() ? resetOneTimeKits : resetCooldownKits;
+            boolean applies = kit.oneTime()
+                    ? resetOneTimeKits
+                    : resetCooldownKits;
             if (applies) {
                 cache.cooldowns().clear(CooldownScope.KIT, uuid, kit.name(), "");
             }

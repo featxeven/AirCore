@@ -2,7 +2,8 @@ package com.ftxeven.aircore.core.message;
 
 public final class ChatWidth {
 
-    private ChatWidth() {}
+    private ChatWidth() {
+    }
 
     public static final int DEFAULT_CHAT_WIDTH = 308;
 
@@ -11,9 +12,11 @@ public final class ChatWidth {
 
     public static int measure(String plainText) {
         int width = 0;
+
         for (int i = 0; i < plainText.length(); i++) {
             width += glyphWidth(plainText.charAt(i)) + CHAR_SPACING;
         }
+
         return width;
     }
 
@@ -32,6 +35,7 @@ public final class ChatWidth {
                 if ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) {
                     yield 5;
                 }
+
                 yield FALLBACK_WIDTH;
             }
         };

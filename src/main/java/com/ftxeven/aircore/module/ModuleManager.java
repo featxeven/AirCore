@@ -38,6 +38,7 @@ public final class ModuleManager {
 
     public boolean load() {
         groups = GroupResolver.create();
+
         if (groups instanceof VaultGroups vault) {
             Scheduler.runGlobalLater(() -> {
                 if (!vault.isHooked()) {
@@ -47,21 +48,78 @@ public final class ModuleManager {
             }, 100L);
         }
 
-        return loadModule("placeholders", () -> placeholders = new PlaceholdersModule(plugin, plugin.configs().placeholders()))
-                && loadModule("events", () -> events = new EventsModule(plugin.configs(), plugin.messenger(), groups, plugin.services()))
-                && loadModule("afk", () -> afk = new AfkModule(plugin, plugin.configs(), plugin.messenger(), plugin.services()))
-                && loadModule("kits", () -> kits = new KitsModule(plugin, plugin.configs(), plugin.cache(), plugin.services()))
-                && loadModule("chat", () -> chat = new ChatModule(plugin, plugin.configs(), plugin.messenger(), groups, plugin.services(), afk, plugin.guis()))
-                && loadModule("homes", () -> homes = new HomesModule(plugin.configs(), plugin.cache().homes(), () -> chat))
-                && loadModule("economy", () -> economy = new EconomyModule(plugin, plugin.configs(), plugin.messenger(), plugin.services(), afk, plugin.hooks(), plugin.vaultEconomy()))
-                && loadModule("teleport", () -> teleport = new TeleportModule(plugin.configs(), plugin.cache().locations(), plugin.services(), afk, groups, plugin.messenger()))
+        return loadModule("placeholders", () -> placeholders = new PlaceholdersModule(
+                    plugin,
+                    plugin.configs().placeholders()))
+
+                && loadModule("events", () -> events = new EventsModule(
+                    plugin.configs(),
+                    plugin.messenger(),
+                    groups,
+                    plugin.services()))
+
+                && loadModule("afk", () -> afk = new AfkModule(
+                    plugin,
+                    plugin.configs(),
+                    plugin.messenger(),
+                    plugin.services()))
+
+                && loadModule("kits", () -> kits = new KitsModule(
+                    plugin,
+                    plugin.configs(),
+                    plugin.cache(),
+                    plugin.services()))
+
+                && loadModule("chat", () -> chat = new ChatModule(
+                    plugin,
+                    plugin.configs(),
+                    plugin.messenger(),
+                    groups,
+                    plugin.services(),
+                    afk,
+                    plugin.guis()))
+
+                && loadModule("homes", () -> homes = new HomesModule(
+                    plugin.configs(),
+                    plugin.cache().homes(),
+                    () -> chat))
+
+                && loadModule("economy", () -> economy = new EconomyModule(
+                    plugin,
+                    plugin.configs(),
+                    plugin.messenger(),
+                    plugin.services(),
+                    afk,
+                    plugin.hooks(),
+                    plugin.vaultEconomy()))
+
+                && loadModule("teleport", () -> teleport = new TeleportModule(
+                    plugin.configs(),
+                    plugin.cache().locations(),
+                    plugin.services(),
+                    afk,
+                    groups,
+                    plugin.messenger()))
+
                 && loadModule("announcements", () -> {
-            announcements = new AnnouncementsModule(plugin, plugin.configs(), plugin.messenger(), plugin.database().persistentBossbar(), plugin.services());
-            announcements.start();
+                    announcements = new AnnouncementsModule(
+                            plugin,
+                            plugin.configs(),
+                            plugin.messenger(),
+                            plugin.database().persistentBossbar(),
+                            plugin.services());
+
+                    announcements.start();
         })
                 && loadModule("variables", () -> {
-            variables = new VariablesModule(plugin, plugin.configs(), plugin.messenger(), plugin.cache().variables(), announcements);
-            variables.start();
+                    variables = new VariablesModule(
+                            plugin,
+                            plugin.configs(),
+                            plugin.messenger(),
+                            plugin.cache().variables(),
+                            announcements);
+
+                    variables.start();
         });
     }
 
@@ -70,41 +128,81 @@ public final class ModuleManager {
         void load() throws Exception;
     }
 
-    private boolean loadModule(String moduleName, ModuleLoader loader) {
+    private boolean loadModule(String moduleName,
+                               ModuleLoader loader) {
         try {
             loader.load();
+
             return true;
         } catch (Exception | LinkageError e) {
             plugin.getLogger().log(Level.SEVERE, "Failed to load the " + moduleName + " module, aborting startup", e);
+
             return false;
         }
     }
 
-    public GroupResolver groups() { return groups; }
-    public PlaceholdersModule placeholders() { return placeholders; }
-    public EventsModule events() { return events; }
-    public AfkModule afk() { return afk; }
-    public ChatModule chat() { return chat; }
-    public AnnouncementsModule announcements() { return announcements; }
-    public VariablesModule variables() { return variables; }
-    public KitsModule kits() { return kits; }
-    public HomesModule homes() { return homes; }
-    public EconomyModule economy() { return economy; }
-    public TeleportModule teleport() { return teleport; }
+    public GroupResolver groups() {
+        return groups;
+    }
+
+    public PlaceholdersModule placeholders() {
+        return placeholders;
+    }
+
+    public EventsModule events() {
+        return events;
+    }
+
+    public AfkModule afk() {
+        return afk;
+    }
+
+    public ChatModule chat() {
+        return chat;
+    }
+
+    public AnnouncementsModule announcements() {
+        return announcements;
+    }
+
+    public VariablesModule variables() {
+        return variables;
+    }
+
+    public KitsModule kits() {
+        return kits;
+    }
+
+    public HomesModule homes() {
+        return homes;
+    }
+
+    public EconomyModule economy() {
+        return economy;
+    }
+
+    public TeleportModule teleport() {
+        return teleport;
+    }
+
 
     public void reload() {
         if (placeholders != null) {
             placeholders.invalidateCache();
         }
+
         if (chat != null) {
             chat.reload();
         }
+
         if (announcements != null) {
             announcements.reload();
         }
+
         if (variables != null) {
             variables.reload();
         }
+
         if (economy != null) {
             economy.reload();
         }
@@ -114,9 +212,11 @@ public final class ModuleManager {
         if (announcements != null) {
             announcements.stop();
         }
+
         if (variables != null) {
             variables.stop();
         }
+
         if (economy != null) {
             economy.stop();
         }

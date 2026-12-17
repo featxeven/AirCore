@@ -50,7 +50,8 @@ public final class InputRegistry {
     private volatile DialogInputConfig dialog = DialogInputConfig.EMPTY;
     private volatile SignInputConfig sign = SignInputConfig.EMPTY;
 
-    public InputRegistry(JavaPlugin plugin, Messenger messenger) {
+    public InputRegistry(JavaPlugin plugin,
+                         Messenger messenger) {
         this.plugin = plugin;
         this.logger = plugin.getLogger();
         this.folder = plugin.getDataFolder().toPath().resolve("guis").resolve(INPUT_FOLDER);
@@ -72,10 +73,12 @@ public final class InputRegistry {
 
     public boolean load(AliasExpander expander) {
         extractBundledDefaults();
+
         boolean ok = loadFromDisk(expander);
         if (!ok) {
             logger.warning("Failed to fully load input configuration (see errors above)");
         }
+
         return ok;
     }
 
@@ -102,7 +105,9 @@ public final class InputRegistry {
 
     // Dispatch
 
-    public void request(GuiActionContext context, String inputKey, Consumer<String> onSubmit) {
+    public void request(GuiActionContext context,
+                        String inputKey,
+                        Consumer<String> onSubmit) {
         InputType type = context.session().definition().settings().inputType();
         Player viewer = context.viewer();
 
@@ -124,6 +129,7 @@ public final class InputRegistry {
                     + inputKey + "' from item '" + context.itemKey() + "' in GUI '" + context.guiId() + "'");
             return;
         }
+
         handler.request(context, inputKey, onSubmit);
     }
 
@@ -192,11 +198,16 @@ public final class InputRegistry {
     private YamlConfiguration loadYaml(String file) throws IOException, InvalidConfigurationException {
         YamlConfiguration yaml = new YamlConfiguration();
         yaml.load(folder.resolve(file).toFile());
+
         return yaml;
     }
 
     public interface Handler {
-        void request(GuiActionContext context, String inputKey, Consumer<String> onSubmit);
+
+        void request(GuiActionContext context,
+                     String inputKey,
+                     Consumer<String> onSubmit);
+
         void disconnect(UUID uuid);
     }
 }

@@ -38,17 +38,15 @@ public final class ChatPipeline {
 
     private static final String MESSAGE_TAG = "message";
 
-    private record Rendered(
-            UUID senderUuid,
-            Component line,
-            Position origin,
-            int radius, // -1 = global
-            @Nullable String channelKey,
-            boolean membersOnly,
-            boolean mentionsEveryone,
-            boolean senderBypassesBlocks,
-            List<MentionMatch> mentions
-    ) {}
+    private record Rendered(UUID senderUuid,
+                            Component line,
+                            Position origin,
+                            int radius, // -1 = global
+                            @Nullable String channelKey,
+                            boolean membersOnly,
+                            boolean mentionsEveryone,
+                            boolean senderBypassesBlocks,
+                            List<MentionMatch> mentions) {}
 
     private final ConfigManager configs;
     private final Messenger messenger;
@@ -64,11 +62,19 @@ public final class ChatPipeline {
     private final UrlFormatter urlFormatter;
     private final DisplayTagRenderer displayTags;
 
-    public ChatPipeline(ConfigManager configs, Messenger messenger, ServiceManager services,
-                        ChannelMembership membership, ChannelResolver channels, ChatFilterPipeline filters,
-                        WarningLadder infractions, GroupFormatResolver groupFormats,
-                        ChatLineTemplateResolver lineTemplates, MentionResolver mentionResolver,
-                        MentionApplier mentionApplier, UrlFormatter urlFormatter, DisplayTagRenderer displayTags) {
+    public ChatPipeline(ConfigManager configs,
+                        Messenger messenger,
+                        ServiceManager services,
+                        ChannelMembership membership,
+                        ChannelResolver channels,
+                        ChatFilterPipeline filters,
+                        WarningLadder infractions,
+                        GroupFormatResolver groupFormats,
+                        ChatLineTemplateResolver lineTemplates,
+                        MentionResolver mentionResolver,
+                        MentionApplier mentionApplier,
+                        UrlFormatter urlFormatter,
+                        DisplayTagRenderer displayTags) {
         this.configs = configs;
         this.messenger = messenger;
         this.services = services;
@@ -86,36 +92,46 @@ public final class ChatPipeline {
 
     // Phase 1 - event thread
 
-    public void accept(Player sender, Component message, Runnable onAccepted) {
-        // only what the player typed goes through the string stages below; anything another plugin put in the
-        // message waits in 'foreign' untouched and is put back once rendering is done
+    public void accept(Player sender,
+                       Component message,
+                       Runnable onAccepted) {
+        // Only what the player typed goes through the string stages below; anything another plugin put in the
+        // message waits in 'foreign' untouched and is put back once rendering is done.
         List<Component> foreign = new ArrayList<>();
         String text = PlayerTextRenderer.detach(message, foreign);
 
         ChannelResolver.Resolution channel = channels.resolve(sender, text).orElse(null);
-        String body = channel != null ? channel.body() : text;
+        String body = channel != null
+                ? channel.body()
+                : text;
 
         FilterOutcome outcome = filters.apply(sender, body);
+
         if (outcome.verdict() instanceof FilterVerdict.Block(String langKey)) {
             messenger.send(sender, configs.lang().get(langKey));
             recordViolations(sender, outcome, true);
             return;
         }
+
         String filtered = ((FilterVerdict.Allow) outcome.verdict()).body();
 
-        // everything from here needs the sender's own thread
+        // Everything from here needs the sender's own thread
         Scheduler.runEntity(sender, () -> {
             Rendered rendered = render(sender, filtered, foreign, channel);
+
             if (rendered == null) {
                 return;
             }
+
             onAccepted.run();
             recordViolations(sender, outcome, false);
             deliver(sender, rendered);
         });
     }
 
-    private void recordViolations(Player sender, FilterOutcome outcome, boolean blocked) {
+    private void recordViolations(Player sender,
+                                  FilterOutcome outcome,
+                                  boolean blocked) {
         for (String filter : outcome.triggeredFilters()) {
             infractions.recordViolation(sender, filter, blocked);
         }
@@ -123,7 +139,10 @@ public final class ChatPipeline {
 
     // Phase 2 - sender's region thread
 
-    private @Nullable Rendered render(Player sender, String body, List<Component> foreign, @Nullable ChannelResolver.Resolution channel) {
+    private @Nullable Rendered render(Player sender,
+                                      String body,
+                                      List<Component> foreign,
+                                      @Nullable ChannelResolver.Resolution channel) {
         if (!sender.isOnline()) {
             return null;
         }
@@ -131,28 +150,41 @@ public final class ChatPipeline {
         List<MentionMatch> mentions = mentionResolver.resolve(sender, body);
 
         GroupFormatResolver.Resolved groupFormat = groupFormats.resolve(sender);
+
         String template = lineTemplates.resolve(
-                channel != null ? channel.channelKey() : null,
-                channel != null ? channel.definition().format() : null,
+                channel != null
+                        ? channel.channelKey()
+                        : null,
+                channel != null
+                        ? channel.definition().format()
+                        : null,
                 groupFormat.key(),
                 groupFormat.template());
 
         Map<String, String> placeholders = new HashMap<>();
+
         services.players().peek(sender.getUniqueId()).ifPresentOrElse(
                 profile -> services.players().formatDisplayName(placeholders, profile),
                 () -> placeholders.put("player", sender.getName()));
 
-        String resolved = LegacyCodeTranslator.toMiniMessage(Placeholders.apply(sender, template, placeholders));
+        String resolved = LegacyCodeTranslator.toMiniMessage(
+                Placeholders.apply(sender, template, placeholders));
 
-        Component message = PlayerTextRenderer.render(body, configs.main().formatting().messageFormat(), sender);
+        Component message = PlayerTextRenderer.render(
+                body,
+                configs.main().formatting().messageFormat(),
+                sender);
+
         message = mentionApplier.highlight(message, mentions, sender);
         message = urlFormatter.format(body, message, sender);
-        message = displayTags.apply(message, body, sender);   // reads the sender's inventory - correct thread
-        message = PlayerTextRenderer.attach(message, foreign); // last, so nothing above touches other plugins' components
+        message = displayTags.apply(message, body, sender); // Reads the sender's inventory - correct thread
+        message = PlayerTextRenderer.attach(message, foreign); // Last, so nothing above touches other plugins' components
 
         Component line = messenger.parseWithInsertion(resolved, MESSAGE_TAG, message);
 
-        int radius = channel != null ? channel.definition().radius() : configs.chat().general().radius();
+        int radius = channel != null
+                ? channel.definition().radius()
+                : configs.chat().general().radius();
 
         boolean senderBypassesBlocks = sender.hasPermission(Permissions.Bypass.BLOCK);
 
@@ -170,7 +202,8 @@ public final class ChatPipeline {
 
     // Phase 3 - each recipient's region thread
 
-    private void deliver(Player sender, Rendered rendered) {
+    private void deliver(Player sender,
+                         Rendered rendered) {
         messenger.sendComponent(Bukkit.getConsoleSender(), rendered.line());
         messenger.sendComponent(sender, rendered.line());
 
@@ -181,10 +214,12 @@ public final class ChatPipeline {
             if (candidate.getUniqueId().equals(rendered.senderUuid())) {
                 continue;
             }
+
             Scheduler.runEntity(candidate, () -> {
                 if (!candidate.isOnline() || !inRange(candidate, rendered)) {
                     return;
                 }
+
                 reached.add(candidate);
                 messenger.sendComponent(candidate, rendered.line());
             });
@@ -193,62 +228,85 @@ public final class ChatPipeline {
         Scheduler.runEntityLater(sender, () -> {
             List<Player> recipients = new ArrayList<>(reached);
             recipients.add(sender);
+
             mentionApplier.notify(rendered.mentions(), sender, recipients);
         }, 2L);
     }
 
-    /** only touches the online list, caches, and config. */
+    /** Only touches the online list, caches, and config. */
     private List<Player> candidates(Rendered rendered) {
         BlockService blocks = services.blocks();
         List<Player> pool = new ArrayList<>();
+
         for (Player online : Bukkit.getOnlinePlayers()) {
             if (online.getUniqueId().equals(rendered.senderUuid())) {
                 continue;
             }
-            if (blocks.blocksInteraction(MainConfig.BlockAction.CHAT, online.getUniqueId(), rendered.senderUuid(), rendered.senderBypassesBlocks())) {
+
+            if (blocks.blocksInteraction(
+                    MainConfig.BlockAction.CHAT,
+                    online.getUniqueId(),
+                    rendered.senderUuid(),
+                    rendered.senderBypassesBlocks())) {
                 continue;
             }
+
             if (!allowsChat(online.getUniqueId())) {
                 continue;
             }
+
             String theirChannel = membership.current(online.getUniqueId());
+
             if (rendered.mentionsEveryone()) {
                 pool.add(online);
                 continue;
             }
+
             if (rendered.membersOnly()) {
                 if (theirChannel.equals(rendered.channelKey())) {
                     pool.add(online);
                 }
+
                 continue;
             }
+
             if (!theirChannel.equals(rendered.channelKey()) && isolates(theirChannel)) {
                 continue;
             }
+
             pool.add(online);
         }
+
         return pool;
     }
 
-    /** runs on the recipient's own thread, so reading their location is legal */
-    private boolean inRange(Player recipient, Rendered rendered) {
+    /** Runs on the recipient's own thread, so reading their location is legal. */
+    private boolean inRange(Player recipient,
+                            Rendered rendered) {
         if (rendered.mentionsEveryone() || rendered.membersOnly() || rendered.radius() < 0) {
             return true;
         }
+
         Position origin = rendered.origin();
+
         if (!recipient.getWorld().getName().equals(origin.world())) {
             return false;
         }
+
         double radiusSquared = (double) rendered.radius() * rendered.radius();
+
         return Positions.distanceSquared(origin, Positions.of(recipient.getLocation())) <= radiusSquared;
     }
 
     private boolean isolates(String channelKey) {
         ChatConfig.ChannelDefinition definition = configs.chat().channels().definitions().get(channelKey);
+
         return definition != null && definition.isolatesMembers();
     }
 
     private boolean allowsChat(UUID target) {
-        return services.players().peek(target).map(profile -> profile.toggles().chat()).orElse(true);
+        return services.players().peek(target)
+                .map(profile -> profile.toggles().chat())
+                .orElse(true);
     }
 }

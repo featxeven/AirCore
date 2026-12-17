@@ -26,16 +26,29 @@ public final class AdminCommand implements BasicCommand {
                 .register(new SubOpen(plugin))
                 .register(new SubMigrate(plugin))
                 .register(new SubTransfer(plugin));
-        this.dispatcher = new CommandDispatcher(plugin.messenger(), plugin.configs(), plugin.services());
+
+        this.dispatcher = new CommandDispatcher(
+                plugin.messenger(),
+                plugin.configs(),
+                plugin.services()
+        );
     }
 
     @Override
-    public void execute(CommandSourceStack commandSourceStack, String[] args) {
-        dispatcher.dispatch(registry, commandSourceStack.getSender(), "aircore", args, () -> sendUsage(commandSourceStack.getSender()));
+    public void execute(CommandSourceStack commandSourceStack,
+                        String[] args) {
+        dispatcher.dispatch(
+                registry,
+                commandSourceStack.getSender(),
+                "aircore",
+                args,
+                () -> sendUsage(commandSourceStack.getSender())
+        );
     }
 
     @Override
-    public List<String> suggest(CommandSourceStack commandSourceStack, String[] args) {
+    public List<String> suggest(CommandSourceStack commandSourceStack,
+                                String[] args) {
         return dispatcher.tabComplete(registry, commandSourceStack.getSender(), args);
     }
 

@@ -11,16 +11,20 @@ public final class PlaceholdersModule {
     private final PlaceholdersConfig config;
     private final PlaceholderEngine engine;
 
-    public PlaceholdersModule(JavaPlugin plugin, PlaceholdersConfig config) {
+    public PlaceholdersModule(JavaPlugin plugin,
+                              PlaceholdersConfig config) {
         this.config = config;
         this.engine = new PlaceholderEngine(plugin, config);
     }
 
-    public String resolve(CommandSender viewer, String rawParams) {
+    public String resolve(CommandSender viewer,
+                          String rawParams) {
         return engine.resolve(viewer, rawParams);
     }
 
-    public String parse(CommandSender viewer, String key, List<String> args) {
+    public String parse(CommandSender viewer,
+                        String key,
+                        List<String> args) {
         return engine.resolveExact(viewer, key, args);
     }
 

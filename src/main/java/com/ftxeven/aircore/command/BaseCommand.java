@@ -41,11 +41,13 @@ public abstract class BaseCommand implements CommandHandler {
     ) {}
 
     /**
-     * The optional enable/disable argument of toggle commands, which forces a state instead of flipping it
+     * The optional enable/disable argument of toggle commands, which forces a state instead of flipping it.
      */
     public enum ForcedState {
 
-        TOGGLE, ENABLE, DISABLE;
+        TOGGLE,
+        ENABLE,
+        DISABLE;
 
         private static final String ENABLE_WORD = "enable";
         private static final String DISABLE_WORD = "disable";
@@ -63,31 +65,40 @@ public abstract class BaseCommand implements CommandHandler {
             return !(sender instanceof Player);
         }
 
-        // how many arguments this adds to the command's maximum for the sender
+        // How many arguments this adds to the command's maximum for the sender.
         public static int extraArgs(CommandSender sender) {
             return available(sender) ? 1 : 0;
         }
 
-        /** what the sender asked for at {@code index}; empty when the console typed something that isn't enable/disable */
-        public static Optional<ForcedState> parse(CommandSender sender, String[] args, int index) {
+        /** What the sender asked for at {@code index}; empty when the console typed something that isn't enable/disable. */
+        public static Optional<ForcedState> parse(CommandSender sender,
+                                                  String[] args,
+                                                  int index) {
             if (!available(sender) || args.length <= index) {
                 return Optional.of(TOGGLE);
             }
+
             String typed = args[index];
+
             if (typed.equalsIgnoreCase(ENABLE_WORD)) {
                 return Optional.of(ENABLE);
             }
+
             if (typed.equalsIgnoreCase(DISABLE_WORD)) {
                 return Optional.of(DISABLE);
             }
+
             return Optional.empty();
         }
 
-        /** suggestions while the argument at {@code index} is being typed; empty when it doesn't exist for the sender */
-        public static Optional<List<String>> suggest(CommandSender sender, String[] args, int index) {
+        /** Suggestions while the argument at {@code index} is being typed; empty when it doesn't exist for the sender. */
+        public static Optional<List<String>> suggest(CommandSender sender,
+                                                     String[] args,
+                                                     int index) {
             if (!available(sender) || args.length != index + 1) {
                 return Optional.empty();
             }
+
             return Optional.of(CommandDispatcher.filterPrefix(WORDS, args[index]));
         }
     }
@@ -103,16 +114,24 @@ public abstract class BaseCommand implements CommandHandler {
     // Config-driven
 
     @Override
-    public String name() { return config().name(); }
+    public String name() {
+        return config().name();
+    }
 
     @Override
-    public List<String> aliases() { return config().aliases(); }
+    public List<String> aliases() {
+        return config().aliases();
+    }
 
     @Override
-    public boolean enabled() { return config().enabled(); }
+    public boolean enabled() {
+        return config().enabled();
+    }
 
     @Override
-    public String usage() { return config().usage(); }
+    public String usage() {
+        return config().usage();
+    }
 
     @Override
     public List<String> tabComplete(CommandSender sender, String[] args) {
@@ -129,24 +148,52 @@ public abstract class BaseCommand implements CommandHandler {
                 return Optional.of(entry.getKey());
             }
         }
+
         return Optional.empty();
     }
 
     // Shared dependencies
 
-    protected final ConfigManager configs() { return ctx.configs(); }
-    protected final Messenger messenger() { return ctx.messenger(); }
-    protected final ServiceManager services() { return ctx.services(); }
-    protected final ModuleManager modules() { return ctx.modules(); }
-    protected final PlayerTargetResolver resolver() { return ctx.resolver(); }
-    protected final TabCompleteEngine tabCompleteEngine() { return ctx.tabCompleteEngine(); }
-    protected final Selectors selectors() { return ctx.selectors(); }
-    protected final Feedback feedback() { return ctx.feedback(); }
-    protected final Scopes scopes() { return ctx.scopes(); }
+    protected final ConfigManager configs() {
+        return ctx.configs();
+    }
+
+    protected final Messenger messenger() {
+        return ctx.messenger();
+    }
+
+    protected final ServiceManager services() {
+        return ctx.services();
+    }
+
+    protected final ModuleManager modules() {
+        return ctx.modules();
+    }
+
+    protected final PlayerTargetResolver resolver() {
+        return ctx.resolver();
+    }
+
+    protected final TabCompleteEngine tabCompleteEngine() {
+        return ctx.tabCompleteEngine();
+    }
+
+    protected final Selectors selectors() {
+        return ctx.selectors();
+    }
+
+    protected final Feedback feedback() {
+        return ctx.feedback();
+    }
+
+    protected final Scopes scopes() {
+        return ctx.scopes();
+    }
 
     // Guards
 
-    protected final boolean checkPermission(CommandSender sender, String permission) {
+    protected final boolean checkPermission(CommandSender sender,
+                                            String permission) {
         return feedback().requirePermission(sender, permission);
     }
 
@@ -154,7 +201,9 @@ public abstract class BaseCommand implements CommandHandler {
         return feedback().requirePlayer(sender);
     }
 
-    protected final <T> Optional<T> requireFound(Optional<T> resolved, CommandSender sender, String typed) {
+    protected final <T> Optional<T> requireFound(Optional<T> resolved,
+                                                 CommandSender sender,
+                                                 String typed) {
         return feedback().requireFound(resolved, sender, typed);
     }
 
@@ -162,22 +211,33 @@ public abstract class BaseCommand implements CommandHandler {
         return scopes().onlineExcept(excludedUuid);
     }
 
-    protected final Optional<List<Player>> requireOtherPlayersOnline(CommandSender sender, @Nullable UUID excludedUuid) {
+    protected final Optional<List<Player>> requireOtherPlayersOnline(CommandSender sender,
+                                                                     @Nullable UUID excludedUuid) {
         return scopes().requireOtherPlayersOnline(sender, excludedUuid);
     }
 
-    protected final boolean isSelf(CommandSender sender, UUID targetUuid) {
+    protected final boolean isSelf(CommandSender sender,
+                                   UUID targetUuid) {
         return sender instanceof Player player && player.getUniqueId().equals(targetUuid);
     }
 
     // Target feedback
 
-    protected final void announce(CommandSender sender, UUID targetUuid, boolean self, boolean changed,
-                                  String selfKey, String forKey, String byKey, Map<String, String> placeholders) {
+    protected final void announce(CommandSender sender,
+                                  UUID targetUuid,
+                                  boolean self,
+                                  boolean changed,
+                                  String selfKey,
+                                  String forKey,
+                                  String byKey,
+                                  Map<String, String> placeholders) {
         feedback().announce(sender, targetUuid, self, changed, selfKey, forKey, byKey, placeholders);
     }
 
-    protected final void notifyTarget(CommandSender sender, UUID targetUuid, List<String> template, Map<String, String> placeholders) {
+    protected final void notifyTarget(CommandSender sender,
+                                      UUID targetUuid,
+                                      List<String> template,
+                                      Map<String, String> placeholders) {
         feedback().notifyTarget(sender, targetUuid, template, placeholders);
     }
 
@@ -189,40 +249,66 @@ public abstract class BaseCommand implements CommandHandler {
         return feedback().targetPlaceholders(target);
     }
 
-    protected final void sendUsageError(CommandSender sender, String label, String subLabel) {
+    protected final void sendUsageError(CommandSender sender,
+                                        String label,
+                                        String subLabel) {
         String usage = CommandDispatch.format(usage(sender), label, subLabel);
-        messenger().send(sender, configs().lang().get("errors.access.incorrect-usage"), Map.of("usage", usage));
+
+        messenger().send(
+                sender,
+                configs().lang().get("errors.access.incorrect-usage"),
+                Map.of("usage", usage)
+        );
     }
 
     // Command cooldowns
 
-    protected final void completeCooldown(CommandSender sender, String[] args) {
+    protected final void completeCooldown(CommandSender sender,
+                                          String[] args) {
         services().commandCooldowns().complete(name(), sender, args);
     }
 
     // World restrictions
 
-    protected final boolean isWorldRestrictedFor(CommandSender sender, Player target, MainConfig.RestrictedFeature feature) {
+    protected final boolean isWorldRestrictedFor(CommandSender sender,
+                                                 Player target,
+                                                 MainConfig.RestrictedFeature feature) {
         if (!services().players().isFeatureRestricted(target.getWorld().getName(), feature)) {
             return false;
         }
+
         String bypass = services().players().bypassPermission(feature);
         return !sender.hasPermission(bypass) && !target.hasPermission(bypass);
     }
 
-    protected final boolean blockedByWorldRestriction(CommandSender sender, @Nullable Player target, boolean self, MainConfig.RestrictedFeature feature) {
+    protected final boolean blockedByWorldRestriction(CommandSender sender,
+                                                      @Nullable Player target,
+                                                      boolean self,
+                                                      MainConfig.RestrictedFeature feature) {
         if (target == null || !isWorldRestrictedFor(sender, target, feature)) {
             return false;
         }
+
         String world = target.getWorld().getName();
+
         if (self) {
-            messenger().send(sender, configs().lang().get("errors.general.world-restricted"), Map.of("world", world));
+            messenger().send(
+                    sender,
+                    configs().lang().get("errors.general.world-restricted"),
+                    Map.of("world", world)
+            );
         } else {
             Map<String, String> placeholders = new LinkedHashMap<>();
             placeholders.put("world", world);
             services().players().formatDisplayName(placeholders, "target", target.getUniqueId());
-            messenger().send(sender, configs().lang().get("errors.general.world-restricted-for"), placeholders);
+
+            messenger().send(
+                    sender,
+                    configs().lang().get("errors.general.world-restricted-for"),
+                    placeholders
+            );
         }
+
         return true;
     }
 
@@ -234,15 +320,23 @@ public abstract class BaseCommand implements CommandHandler {
 
     // Targets and scopes
 
-    protected final void resolveTarget(CommandSender sender, String typed, Consumer<PlayerTargetResolver.Target> onFound) {
+    protected final void resolveTarget(CommandSender sender,
+                                       String typed,
+                                       Consumer<PlayerTargetResolver.Target> onFound) {
         scopes().resolveTarget(sender, typed, onFound);
     }
 
-    protected final void resolveScope(CommandSender sender, @Nullable String typed, ScopeAccess access, Consumer<Scope> onResolved) {
+    protected final void resolveScope(CommandSender sender,
+                                      @Nullable String typed,
+                                      ScopeAccess access,
+                                      Consumer<Scope> onResolved) {
         scopes().resolve(sender, typed, access, onResolved);
     }
 
-    protected final void resolveLiveScope(CommandSender sender, @Nullable String typed, ScopeAccess access, Consumer<LiveScope> onResolved) {
+    protected final void resolveLiveScope(CommandSender sender,
+                                          @Nullable String typed,
+                                          ScopeAccess access,
+                                          Consumer<LiveScope> onResolved) {
         scopes().resolveLive(sender, typed, access, onResolved);
     }
 
@@ -250,12 +344,18 @@ public abstract class BaseCommand implements CommandHandler {
         scopes().runOnOwner(target, action);
     }
 
-    protected final void forEachServerMember(BiConsumer<UUID, Optional<Player>> action, Runnable onComplete) {
+    protected final void forEachServerMember(BiConsumer<UUID,
+                                                     Optional<Player>> action,
+                                             Runnable onComplete) {
         scopes().forEachServerMember(action, onComplete);
     }
 
-    protected final void runScope(CommandSender sender, Scope scope, Runnable onDone,
-                                  Consumer<Scope.Single> onSingle, Consumer<Player> onLive, Consumer<UUID> onOffline,
+    protected final void runScope(CommandSender sender,
+                                  Scope scope,
+                                  Runnable onDone,
+                                  Consumer<Scope.Single> onSingle,
+                                  Consumer<Player> onLive,
+                                  Consumer<UUID> onOffline,
                                   Scopes.BulkSummary summary) {
         scopes().run(sender, scope, onDone, onSingle, onLive, onOffline, summary);
     }

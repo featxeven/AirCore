@@ -14,14 +14,27 @@ public final class MongoSequence {
     private MongoSequence() {
     }
 
-    public static int next(MongoCollection<Document> counters, String key) {
-        Document result = counters.findOneAndUpdate(eq("_id", key), Updates.inc("value", 1),
-                new FindOneAndUpdateOptions().upsert(true).returnDocument(ReturnDocument.AFTER));
+    public static int next(MongoCollection<Document> counters,
+                           String key) {
+        Document result = counters.findOneAndUpdate(
+                eq("_id", key),
+                Updates.inc("value", 1),
+                new FindOneAndUpdateOptions()
+                        .upsert(true)
+                        .returnDocument(ReturnDocument.AFTER)
+        );
+
         return result.getInteger("value");
     }
 
     // never lowers the sequence, only makes sure it is at least floor
-    public static void raiseTo(MongoCollection<Document> counters, String key, int floor) {
-        counters.updateOne(eq("_id", key), Updates.max("value", floor), new UpdateOptions().upsert(true));
+    public static void raiseTo(MongoCollection<Document> counters,
+                               String key,
+                               int floor) {
+        counters.updateOne(
+                eq("_id", key),
+                Updates.max("value", floor),
+                new UpdateOptions().upsert(true)
+        );
     }
 }

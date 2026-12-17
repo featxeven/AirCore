@@ -33,6 +33,7 @@ public final class FilterConfig extends BaseConfig {
 
     public FilterConfig(JavaPlugin plugin) {
         super(plugin, "data/filter.yml");
+
         this.itemReader = new ItemConfigReader(plugin.getLogger());
         this.expander = new AliasExpander(Map.of(), plugin.getLogger());
     }
@@ -44,7 +45,9 @@ public final class FilterConfig extends BaseConfig {
 
         Map<String, HomeIconFilter> filters = new LinkedHashMap<>();
         Map<String, HomeIcon> icons = new LinkedHashMap<>();
+
         readHomeIcons(homesSec.getConfigurationSection("icons"), filters, icons);
+
         homeIconFilters = Collections.unmodifiableMap(filters);
         homeIcons = Collections.unmodifiableMap(icons);
 
@@ -80,25 +83,37 @@ public final class FilterConfig extends BaseConfig {
         if (iconId == null) {
             return allIconLabel();
         }
-        return homeIcon(iconId).map(HomeIcon::label).orElseGet(this::allIconLabel);
+
+        return homeIcon(iconId)
+                .map(HomeIcon::label)
+                .orElseGet(this::allIconLabel);
     }
 
     private String allIconLabel() {
         HomeIconFilter all = homeIconFilters.get(ALL_ID);
-        return all != null ? all.label() : ALL_ID;
+
+        return all != null
+                ? all.label()
+                : ALL_ID;
     }
 
     public String bundleLabel(String bundleId) {
         HomeIconFilter filter = homeIconFilters.get(bundleId);
-        return filter != null ? filter.label() : bundleId;
+
+        return filter != null
+                ? filter.label()
+                : bundleId;
     }
 
     // Section readers
 
-    private void readHomeIcons(@Nullable ConfigurationSection sec, Map<String, HomeIconFilter> filters, Map<String, HomeIcon> icons) {
+    private void readHomeIcons(@Nullable ConfigurationSection sec,
+                               Map<String, HomeIconFilter> filters,
+                               Map<String, HomeIcon> icons) {
         if (sec == null) {
             return;
         }
+
         for (String key : sec.getKeys(false)) {
             ConfigurationSection entry = orEmpty(sec.getConfigurationSection(key));
 
@@ -110,64 +125,102 @@ public final class FilterConfig extends BaseConfig {
             ConfigurationSection bundleSec = entry.getConfigurationSection("bundle");
             if (bundleSec != null) {
                 List<HomeIcon> members = new ArrayList<>();
+
                 for (String iconKey : bundleSec.getKeys(false)) {
-                    if (isReserved(iconKey, "bundle '" + key + "'") || isDuplicate(iconKey, icons, "bundle '" + key + "'")) {
+                    if (isReserved(iconKey, "bundle '" + key + "'")
+                            || isDuplicate(iconKey, icons, "bundle '" + key + "'")) {
                         continue;
                     }
-                    HomeIcon icon = readHomeIcon(orEmpty(bundleSec.getConfigurationSection(iconKey)), iconKey, key);
+
+                    HomeIcon icon = readHomeIcon(
+                            orEmpty(bundleSec.getConfigurationSection(iconKey)),
+                            iconKey,
+                            key
+                    );
+
                     icons.put(iconKey, icon);
                     members.add(icon);
                 }
-                filters.put(key, new HomeIconFilter.Bundle(key, entry.getString("label", key), List.copyOf(members)));
+
+                filters.put(
+                        key,
+                        new HomeIconFilter.Bundle(key, entry.getString("label", key), List.copyOf(members))
+                );
                 continue;
             }
 
             if (isDuplicate(key, icons, null)) {
                 continue;
             }
+
             HomeIcon icon = readHomeIcon(entry, key, null);
             icons.put(key, icon);
             filters.put(key, new HomeIconFilter.Standalone(key, icon.label(), icon));
         }
     }
 
-    private boolean isReserved(String iconKey, String where) {
+    private boolean isReserved(String iconKey,
+                               String where) {
         if (!iconKey.equals(ALL_ID)) {
             return false;
         }
-        plugin.getLogger().warning("Home icon '" + iconKey + "' in data/filter.yml (" + where + ") uses the reserved "
-                + "id '" + ALL_ID + "', which isn't assignable - skipping it");
+
+        plugin.getLogger().warning(
+                "Home icon '" + iconKey + "' in data/filter.yml (" + where
+                        + ") uses the reserved id '" + ALL_ID + "', which isn't assignable - skipping it"
+        );
+
         return true;
     }
 
-    private boolean isDuplicate(String iconKey, Map<String, HomeIcon> icons, @Nullable String where) {
+    private boolean isDuplicate(String iconKey,
+                                Map<String, HomeIcon> icons,
+                                @Nullable String where) {
         if (!icons.containsKey(iconKey)) {
             return false;
         }
-        plugin.getLogger().warning("Home icon '" + iconKey + "' in data/filter.yml"
-                + (where != null ? " (" + where + ")" : "") + " was already defined earlier - keeping the first definition");
+
+        plugin.getLogger().warning(
+                "Home icon '" + iconKey + "' in data/filter.yml"
+                        + (where != null ? " (" + where + ")" : "")
+                        + " was already defined earlier - keeping the first definition"
+        );
+
         return true;
     }
 
-    private HomeIcon readHomeIcon(ConfigurationSection sec, String id, @Nullable String bundleId) {
+    private HomeIcon readHomeIcon(ConfigurationSection sec,
+                                  String id,
+                                  @Nullable String bundleId) {
         return new HomeIcon(
                 id,
                 sec.getString("label", id),
                 bundleId,
-                readItemFields(sec.getConfigurationSection("home"), "home icon '" + id + "' home"),
-                readItemFields(sec.getConfigurationSection("icon"), "home icon '" + id + "' icon")
+                readItemFields(
+                        sec.getConfigurationSection("home"),
+                        "home icon '" + id + "' home"
+                ),
+                readItemFields(
+                        sec.getConfigurationSection("icon"),
+                        "home icon '" + id + "' icon"
+                )
         );
     }
 
-    private @Nullable ItemConfig.Fields readItemFields(@Nullable ConfigurationSection sec, String context) {
-        return sec != null ? itemReader.readFields(sec, expander, context) : null;
+    private @Nullable ItemConfig.Fields readItemFields(@Nullable ConfigurationSection sec,
+                                                       String context) {
+        return sec != null
+                ? itemReader.readFields(sec, expander, context)
+                : null;
     }
 
     private Map<String, WorthCategory> readWorthCategories(@Nullable ConfigurationSection sec) {
         if (sec == null) {
             return Map.of();
         }
+
         Map<String, WorthCategory> categories = new LinkedHashMap<>();
+
         for (String key : sec.getKeys(false)) {
             ConfigurationSection entry = orEmpty(sec.getConfigurationSection(key));
             String label = entry.getString("label", key);
@@ -176,13 +229,23 @@ public final class FilterConfig extends BaseConfig {
                 categories.put(key, new WorthCategory.All(label));
                 continue;
             }
-            categories.put(key, new WorthCategory.Group(key, label,
-                    readGlobs(entry, "materials"), readGlobs(entry, "exclude")));
+
+            categories.put(
+                    key,
+                    new WorthCategory.Group(
+                            key,
+                            label,
+                            readGlobs(entry, "materials"),
+                            readGlobs(entry, "exclude")
+                    )
+            );
         }
+
         return Collections.unmodifiableMap(categories);
     }
 
-    private List<Glob> readGlobs(ConfigurationSection sec, String path) {
+    private List<Glob> readGlobs(ConfigurationSection sec,
+                                 String path) {
         return readStringOrList(sec, path).stream()
                 .filter(raw -> !raw.isBlank())
                 .map(Glob::compile)
@@ -192,28 +255,56 @@ public final class FilterConfig extends BaseConfig {
     // Section types
 
     public sealed interface HomeIconFilter {
+
         String id();
+
         String label();
+
         Set<String> matchIds();
 
         record All(String label) implements HomeIconFilter {
-            @Override public String id() { return ALL_ID; }
-            @Override public Set<String> matchIds() { return Set.of(); }
+
+            @Override
+            public String id() {
+                return ALL_ID;
+            }
+
+            @Override
+            public Set<String> matchIds() {
+                return Set.of();
+            }
         }
 
-        record Standalone(String id, String label, HomeIcon icon) implements HomeIconFilter {
-            @Override public Set<String> matchIds() { return Set.of(id); }
+        record Standalone(String id,
+                          String label,
+                          HomeIcon icon) implements HomeIconFilter {
+
+            @Override
+            public Set<String> matchIds() {
+                return Set.of(id);
+            }
         }
 
-        record Bundle(String id, String label, List<HomeIcon> icons) implements HomeIconFilter {
-            @Override public Set<String> matchIds() {
-                return icons.stream().map(HomeIcon::id).collect(Collectors.toUnmodifiableSet());
+        record Bundle(String id,
+                      String label,
+                      List<HomeIcon> icons) implements HomeIconFilter {
+
+            @Override
+            public Set<String> matchIds() {
+                return icons.stream()
+                        .map(HomeIcon::id)
+                        .collect(Collectors.toUnmodifiableSet());
             }
         }
     }
 
-    public record HomeIcon(String id, String label, @Nullable String bundleId,
-                           @Nullable ItemConfig.Fields home, @Nullable ItemConfig.Fields icon) {
+    public record HomeIcon(String id,
+                           String label,
+                           @Nullable String bundleId,
+                           @Nullable ItemConfig.Fields home,
+                           @Nullable ItemConfig.Fields icon
+    ) {
+
         public boolean hasBundle() {
             return bundleId != null;
         }
@@ -222,28 +313,45 @@ public final class FilterConfig extends BaseConfig {
             if (Permissions.Access.hasHomeIcon(sender, id)) {
                 return true;
             }
+
             return bundleId != null && Permissions.Access.hasHomeBundle(sender, bundleId);
         }
     }
 
     public sealed interface WorthCategory {
+
         String id();
+
         String label();
 
         boolean matches(String key);
 
         record All(String label) implements WorthCategory {
-            @Override public String id() { return ALL_ID; }
-            @Override public boolean matches(String key) { return true; }
+
+            @Override
+            public String id() {
+                return ALL_ID;
+            }
+
+            @Override
+            public boolean matches(String key) {
+                return true;
+            }
         }
 
-        record Group(String id, String label, List<Glob> include, List<Glob> exclude) implements WorthCategory {
+        record Group(String id,
+                     String label,
+                     List<Glob> include,
+                     List<Glob> exclude
+        ) implements WorthCategory {
+
             public Group {
                 include = List.copyOf(include);
                 exclude = List.copyOf(exclude);
             }
 
-            @Override public boolean matches(String key) {
+            @Override
+            public boolean matches(String key) {
                 return anyMatch(include, key) && !anyMatch(exclude, key);
             }
 
@@ -253,6 +361,7 @@ public final class FilterConfig extends BaseConfig {
                         return true;
                     }
                 }
+
                 return false;
             }
         }

@@ -22,32 +22,57 @@ public final class AnimationsConfig extends BaseConfig {
         animations = readAnimations(orEmpty(yaml.getConfigurationSection("animations")));
     }
 
-    public Map<String, Animation> animations() { return animations; }
+    public Map<String, Animation> animations() {
+        return animations;
+    }
 
-    public boolean has(String key) { return animations.containsKey(key); }
+    public boolean has(String key) {
+        return animations.containsKey(key);
+    }
 
     private Map<String, Animation> readAnimations(ConfigurationSection sec) {
-        if (sec == null) return Map.of();
+        if (sec == null) {
+            return Map.of();
+        }
+
         Map<String, Animation> map = new LinkedHashMap<>();
+
         for (String key : sec.getKeys(false)) {
             Animation animation = readAnimation(sec.getConfigurationSection(key), key);
-            if (animation != null) map.put(key, animation);
+
+            if (animation != null) {
+                map.put(key, animation);
+            }
         }
+
         return Collections.unmodifiableMap(map);
     }
 
-    private Animation readAnimation(ConfigurationSection sec, String key) {
+    private Animation readAnimation(ConfigurationSection sec,
+                                    String key) {
         sec = orEmpty(sec);
+
         List<String> frames = sec.getStringList("frames");
         if (frames.isEmpty()) {
-            plugin.getLogger().warning("Animation '" + key + "' in " + fileName() + " has no frames, skipping");
+            plugin.getLogger().warning(
+                    "Animation '" + key + "' in " + fileName() + " has no frames, skipping"
+            );
             return null;
         }
+
         int interval = getInt(sec, "interval", 10);
         if (interval < 1) {
-            plugin.getLogger().warning("interval must be at least 1 for animation '" + key + "' in " + fileName() + ", using 1");
+            plugin.getLogger().warning(
+                    "interval must be at least 1 for animation '" + key
+                            + "' in " + fileName() + ", using 1"
+            );
             interval = 1;
         }
-        return new Animation(frames, interval, enumOr(sec, "mode", Animation.Mode.class, Animation.Mode.LOOP));
+
+        return new Animation(
+                frames,
+                interval,
+                enumOr(sec, "mode", Animation.Mode.class, Animation.Mode.LOOP)
+        );
     }
 }

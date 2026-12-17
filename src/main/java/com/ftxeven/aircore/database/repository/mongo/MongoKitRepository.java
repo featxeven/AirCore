@@ -23,7 +23,8 @@ public final class MongoKitRepository implements KitRepository {
 
     private final MongoCollection<Document> kits;
 
-    public MongoKitRepository(MongoDatabase database, String tablePrefix) {
+    public MongoKitRepository(MongoDatabase database,
+                              String tablePrefix) {
         this.kits = database.getCollection(tablePrefix + "kits");
     }
 
@@ -36,15 +37,19 @@ public final class MongoKitRepository implements KitRepository {
     @Override
     public List<Kit> findAll() {
         List<Kit> result = new ArrayList<>();
+
         for (Document doc : kits.find().sort(Sorts.ascending("_id"))) {
             result.add(mapKit(doc));
         }
+
         return result;
     }
 
     @Override
     public void save(Kit kit) {
-        kits.updateOne(eq("_id", kit.name()), Updates.combine(
+        kits.updateOne(
+                eq("_id", kit.name()),
+                Updates.combine(
                         Updates.set("items", new Binary(ItemSerializer.serializeAll(kit.items()))),
                         Updates.set("oneTime", kit.oneTime()),
                         Updates.set("cooldownSeconds", kit.cooldownSeconds()),
@@ -52,8 +57,13 @@ public final class MongoKitRepository implements KitRepository {
                         Updates.set("exactSlots", kit.exactSlots()),
                         Updates.set("requiresPermission", kit.requiresPermission()),
                         Updates.setOnInsert("createdAt", Date.from(kit.createdAt())),
-                        Updates.setOnInsert("createdBy", kit.createdBy() != null ? kit.createdBy().toString() : null)),
-                new UpdateOptions().upsert(true));
+                        Updates.setOnInsert(
+                                "createdBy",
+                                kit.createdBy() != null ? kit.createdBy().toString() : null
+                        )
+                ),
+                new UpdateOptions().upsert(true)
+        );
     }
 
     @Override
@@ -66,6 +76,7 @@ public final class MongoKitRepository implements KitRepository {
         Boolean dropOnFullInventory = doc.getBoolean("dropOnFullInventory");
         Boolean exactSlots = doc.getBoolean("exactSlots");
         Boolean requiresPermission = doc.getBoolean("requiresPermission");
+
         return new Kit(
                 doc.getString("_id"),
                 ItemSerializer.deserializeAll(doc.get("items", Binary.class).getData()),
@@ -75,6 +86,7 @@ public final class MongoKitRepository implements KitRepository {
                 exactSlots != null && exactSlots,
                 requiresPermission == null || requiresPermission,
                 doc.getDate("createdAt").toInstant(),
-                createdBy != null ? UUID.fromString(createdBy) : null);
+                createdBy != null ? UUID.fromString(createdBy) : null
+        );
     }
 }

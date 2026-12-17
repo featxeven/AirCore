@@ -33,7 +33,9 @@ public final class HomesModule {
     private final HomeCache homes;
     private final HomeNameValidator naming;
 
-    public HomesModule(ConfigManager configs, HomeCache homes, Supplier<ChatModule> chatModule) {
+    public HomesModule(ConfigManager configs,
+                       HomeCache homes,
+                       Supplier<ChatModule> chatModule) {
         this.configs = configs;
         this.homes = homes;
         this.naming = new HomeNameValidator(configs, chatModule);
@@ -45,16 +47,22 @@ public final class HomesModule {
 
     // Lookup
 
-    public Optional<Home> find(UUID owner, String name) {
+    public Optional<Home> find(UUID owner,
+                               String name) {
         return homes.find(owner, name);
     }
 
-    public Optional<Home> resolve(UUID owner, String identifier) {
+    public Optional<Home> resolve(UUID owner,
+                                  String identifier) {
         Optional<Home> byName = find(owner, identifier);
-        return byName.isPresent() ? byName : findByIndex(owner, identifier);
+
+        return byName.isPresent()
+                ? byName
+                : findByIndex(owner, identifier);
     }
 
-    public Optional<Home> findByIndex(UUID owner, String indexToken) {
+    public Optional<Home> findByIndex(UUID owner,
+                                      String indexToken) {
         try {
             return findByIndex(owner, Integer.parseInt(indexToken));
         } catch (NumberFormatException e) {
@@ -62,12 +70,17 @@ public final class HomesModule {
         }
     }
 
-    public Optional<Home> findByIndex(UUID owner, int index) {
+    public Optional<Home> findByIndex(UUID owner,
+                                      int index) {
         if (index < 1) {
             return Optional.empty();
         }
+
         List<Home> ordered = findAll(owner);
-        return index <= ordered.size() ? Optional.of(ordered.get(index - 1)) : Optional.empty();
+
+        return index <= ordered.size()
+                ? Optional.of(ordered.get(index - 1))
+                : Optional.empty();
     }
 
     public List<Home> findAll(UUID owner) {
@@ -103,6 +116,7 @@ public final class HomesModule {
     }
 
     // Resolves a home by name for a given owner
+
     public Function<String, Optional<Home>> homeResolver(UUID owner) {
         return name -> find(owner, name);
     }
@@ -111,13 +125,19 @@ public final class HomesModule {
 
     public int limitFor(Permissible sender) {
         int configured = configs.homes().general().maxHomes();
-        return (int) PermissionTiers.resolveTier(sender, Permissions.Bypass.LIMIT, configured);
+
+        return (int) PermissionTiers.resolveTier(
+                sender,
+                Permissions.Bypass.LIMIT,
+                configured);
     }
 
-    public boolean blocksWorld(Permissible sender, String world) {
+    public boolean blocksWorld(Permissible sender,
+                               String world) {
         if (sender.hasPermission(Permissions.Bypass.HOME_DISABLED_WORLDS)) {
             return false;
         }
+
         return configs.homes().general().disabledWorlds().contains(world);
     }
 
@@ -132,7 +152,8 @@ public final class HomesModule {
         record InvalidName(NameValidator.Reason reason) implements SetVerdict {}
     }
 
-    public SetVerdict set(Player player, @Nullable String requestedName) {
+    public SetVerdict set(Player player,
+                          @Nullable String requestedName) {
         if (blocksWorld(player, player.getWorld().getName())) {
             return new SetVerdict.BlockedWorld();
         }
@@ -141,10 +162,14 @@ public final class HomesModule {
         String resolvedName;
 
         if (configs.homes().naming().enabled()) {
-            NameValidator.Verdict verdict = naming.validate(player, requestedName == null ? "" : requestedName);
+            NameValidator.Verdict verdict = naming.validate(
+                    player,
+                    requestedName == null ? "" : requestedName);
+
             if (verdict instanceof NameValidator.Verdict.Reject(NameValidator.Reason reason)) {
                 return new SetVerdict.InvalidName(reason);
             }
+
             resolvedName = ((NameValidator.Verdict.Allow) verdict).name();
         } else {
             resolvedName = nextNumberedName(uuid);
@@ -155,15 +180,18 @@ public final class HomesModule {
 
         if (existing.isPresent()) {
             Home current = existing.get();
+
             if (!configs.homes().behaviour().overwriteOnSet()) {
                 return new SetVerdict.AlreadyExists(current.name());
             }
+
             homes.save(current.withPosition(position));
             return new SetVerdict.Overwritten(current.name());
         }
 
         int limit = limitFor(player);
         int current = homes.count(uuid);
+
         if (limit >= 0 && current >= limit) {
             return new SetVerdict.LimitReached(current, limit);
         }
@@ -172,29 +200,40 @@ public final class HomesModule {
         return new SetVerdict.Created(resolvedName);
     }
 
-    // numbers homes 1, 2, 3... when naming.enabled is false
+    // Numbers homes 1, 2, 3... when naming.enabled is false
+
     private String nextNumberedName(UUID owner) {
-        Set<String> taken = homes.findAll(owner).stream().map(Home::name).collect(Collectors.toSet());
+        Set<String> taken = homes.findAll(owner).stream()
+                .map(Home::name)
+                .collect(Collectors.toSet());
+
         int candidate = 1;
+
         while (taken.contains(String.valueOf(candidate))) {
             candidate++;
         }
+
         return String.valueOf(candidate);
     }
 
     // Customizing
 
-    public boolean setFavorite(UUID owner, String name, boolean favorite) {
+    public boolean setFavorite(UUID owner,
+                               String name,
+                               boolean favorite) {
         return homes.setFavorite(owner, name, favorite);
     }
 
-    public boolean setIcon(UUID owner, String name, @Nullable String icon) {
+    public boolean setIcon(UUID owner,
+                           String name,
+                           @Nullable String icon) {
         return homes.setIcon(owner, name, icon);
     }
 
     // Deleting
 
-    public boolean delete(UUID owner, String name) {
+    public boolean delete(UUID owner,
+                          String name) {
         return homes.delete(owner, name);
     }
 
@@ -206,7 +245,11 @@ public final class HomesModule {
         if (!configs.homes().behaviour().teleportToBed()) {
             return Optional.empty();
         }
+
         Location bed = player.getBedSpawnLocation();
-        return bed != null ? Optional.of(Positions.of(bed)) : Optional.empty();
+
+        return bed != null
+                ? Optional.of(Positions.of(bed))
+                : Optional.empty();
     }
 }

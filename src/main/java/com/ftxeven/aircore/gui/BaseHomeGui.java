@@ -52,7 +52,10 @@ public abstract class BaseHomeGui implements GuiRenderer.DynamicRenderer {
     protected final Supplier<HomesModule> homes;
     protected final PluginGuiManager guis;
 
-    protected BaseHomeGui(ConfigManager configs, ServiceManager services, Supplier<HomesModule> homes, PluginGuiManager guis) {
+    protected BaseHomeGui(ConfigManager configs,
+                          ServiceManager services,
+                          Supplier<HomesModule> homes,
+                          PluginGuiManager guis) {
         this.configs = configs;
         this.services = services;
         this.homes = homes;
@@ -67,7 +70,9 @@ public abstract class BaseHomeGui implements GuiRenderer.DynamicRenderer {
         return GuiPlaceholders.resolveOwner(session.target(), viewer);
     }
 
-    protected void installFlags(Player viewer, GuiSession session, @Nullable Home home) {
+    protected void installFlags(Player viewer,
+                                GuiSession session,
+                                @Nullable Home home) {
         UUID owner = owner(viewer, session);
         session.flagResolver(GuiFlags.forHome(viewer, configs.filter(), owner, home, homes.get().homeResolver(owner)));
     }
@@ -86,13 +91,15 @@ public abstract class BaseHomeGui implements GuiRenderer.DynamicRenderer {
     }
 
     // Draws the home resolved by resolveTargetHome() into this screen's home-slots
-    protected void drawTargetHome(Player viewer, GuiSession session) {
+    protected void drawTargetHome(Player viewer,
+                                  GuiSession session) {
         LayoutConfig layout = layout(session);
         ItemConfig.Template homeTemplate = layout.home();
         Home home = session.attribute(ATTR_TARGET_HOME, Home.class);
         if (homeTemplate == null || home == null) {
             return;
         }
+
         UUID owner = owner(viewer, session);
         ItemConfig.Fields override = home.icon() != null
                 ? configs.filter().homeIcon(home.icon()).map(FilterConfig.HomeIcon::home).orElse(null)
@@ -100,43 +107,54 @@ public abstract class BaseHomeGui implements GuiRenderer.DynamicRenderer {
         Map<String, String> placeholders = entryPlaceholders(session, Map.of());
         RenderEntry entry = new RenderEntry(overlayIcon(homeTemplate, override), null, placeholders,
                 GuiFlags.forHome(viewer, configs.filter(), owner, home, homes.get().homeResolver(owner)));
+
         drawEntries(viewer, session, List.of(entry), layout.homeSlots());
     }
 
     // Filter selection -> query value
 
-    protected Optional<String> resolveWorldFilter(GuiSession session, LayoutConfig.Cycler filters) {
+    protected Optional<String> resolveWorldFilter(GuiSession session,
+                                                  LayoutConfig.Cycler filters) {
         if (filters.isExcluded(GuiCyclers.HOME_WORLD.id())) {
             return Optional.empty();
         }
+
         String world = GuiCyclers.selected(session, configs, GuiCyclers.HOME_WORLD);
         return world.equals(FilterConfig.ALL_ID) ? Optional.empty() : Optional.of(world);
     }
 
-    protected Optional<Set<String>> resolveIconFilter(GuiSession session, LayoutConfig.Cycler filters) {
+    protected Optional<Set<String>> resolveIconFilter(GuiSession session,
+                                                      LayoutConfig.Cycler filters) {
         if (filters.isExcluded(GuiCyclers.HOME_ICON.id())) {
             return Optional.empty();
         }
+
         String selectedId = GuiCyclers.selected(session, configs, GuiCyclers.HOME_ICON);
         if (selectedId.equals(FilterConfig.ALL_ID)) {
             return Optional.empty();
         }
+
         return Optional.ofNullable(configs.filter().homeIconFilters().get(selectedId))
                 .map(FilterConfig.HomeIconFilter::matchIds);
     }
 
     // Sorting
 
-    protected HomeSort currentSort(GuiSession session, LayoutConfig.Cycler sorts) {
+    protected HomeSort currentSort(GuiSession session,
+                                   LayoutConfig.Cycler sorts) {
         if (sorts.isExcluded(GuiCyclers.HOME_SORT.id())) {
             return HomeSort.ALPHABETICAL;
         }
+
         return GuiCyclers.homeSort(GuiCyclers.selected(session, configs, GuiCyclers.HOME_SORT));
     }
 
     // Query building
 
-    protected HomeQuery.Builder homeQueryBuilder(GuiSession session, UUID owner, int pageSize, int page) {
+    protected HomeQuery.Builder homeQueryBuilder(GuiSession session,
+                                                 UUID owner,
+                                                 int pageSize,
+                                                 int page) {
         LayoutConfig.Cycler filters = layout(session).filters();
         HomeQuery.Builder builder = HomeQuery.builder(owner, pageSize)
                 .page(page)
@@ -149,7 +167,9 @@ public abstract class BaseHomeGui implements GuiRenderer.DynamicRenderer {
 
     // Pagination + info placeholders
 
-    protected void writePageResult(GuiSession session, PageResult<Home> page, int totalOwned) {
+    protected void writePageResult(GuiSession session,
+                                   PageResult<Home> page,
+                                   int totalOwned) {
         Map<String, String> placeholders = session.placeholders();
         placeholders.put("current", String.valueOf(page.totalResults()));
         placeholders.put("total", String.valueOf(totalOwned));
@@ -158,7 +178,9 @@ public abstract class BaseHomeGui implements GuiRenderer.DynamicRenderer {
 
     // Cycler placeholders
 
-    protected void writeFilterCyclers(GuiSession session, LayoutConfig.Cycler filters, Supplier<HomeFacetCounts> facets) {
+    protected void writeFilterCyclers(GuiSession session,
+                                      LayoutConfig.Cycler filters,
+                                      Supplier<HomeFacetCounts> facets) {
         HomeFacetCounts counts = facets.get();
         GuiCyclers.write(session, configs, filters, GuiCyclers.HOME_WORLD, worldFilterCounts(counts.byWorld()));
         GuiCyclers.write(session, configs, filters, GuiCyclers.HOME_ICON, iconFilterCounts(counts.byIcon()));
@@ -169,13 +191,16 @@ public abstract class BaseHomeGui implements GuiRenderer.DynamicRenderer {
     private Map<String, Long> worldFilterCounts(Map<String, Long> byWorld) {
         Map<String, Long> counts = new LinkedHashMap<>();
         long all = 0;
+
         for (Map.Entry<String, Long> entry : byWorld.entrySet()) {
             if (entry.getKey().equals(FilterConfig.ALL_ID)) {
                 all = entry.getValue();
                 continue;
             }
+
             counts.merge(GuiCyclers.worldFilterKey(configs.filter(), entry.getKey()), entry.getValue(), Long::sum);
         }
+
         counts.put(FilterConfig.ALL_ID, all);
         return counts;
     }
@@ -185,24 +210,29 @@ public abstract class BaseHomeGui implements GuiRenderer.DynamicRenderer {
     private Map<String, Long> iconFilterCounts(Map<String, Long> byIcon) {
         Map<String, Long> counts = new LinkedHashMap<>();
         long all = 0;
+
         for (Map.Entry<String, Long> entry : byIcon.entrySet()) {
             if (entry.getKey().equals(FilterConfig.ALL_ID)) {
                 all = entry.getValue();
                 continue;
             }
+
             counts.merge(GuiCyclers.iconFilterKey(configs.filter(), entry.getKey()), entry.getValue(), Long::sum);
         }
+
         counts.put(FilterConfig.ALL_ID, all);
         return counts;
     }
 
-    protected void writeSortCycler(GuiSession session, LayoutConfig.Cycler sorts) {
+    protected void writeSortCycler(GuiSession session,
+                                   LayoutConfig.Cycler sorts) {
         GuiCyclers.write(session, configs, sorts, GuiCyclers.HOME_SORT, null);
     }
 
     // Query clamping
 
-    protected ClampedPage queryClamped(int requestedPage, IntFunction<PageResult<Home>> query) {
+    protected ClampedPage queryClamped(int requestedPage,
+                                       IntFunction<PageResult<Home>> query) {
         int page = Math.max(1, requestedPage);
         PageResult<Home> result = query.apply(page);
 
@@ -211,24 +241,34 @@ public abstract class BaseHomeGui implements GuiRenderer.DynamicRenderer {
             page = totalPages;
             result = query.apply(page);
         }
+
         return new ClampedPage(result, page);
     }
 
-    protected record ClampedPage(PageResult<Home> result, int page) {}
+    protected record ClampedPage(PageResult<Home> result,
+                                 int page) {
+    }
 
     // Entry drawing
 
-    protected Iterator<Integer> drawEntries(Player viewer, GuiSession session, List<RenderEntry> entries, Iterator<Integer> slots) {
+    protected Iterator<Integer> drawEntries(Player viewer,
+                                            GuiSession session,
+                                            List<RenderEntry> entries,
+                                            Iterator<Integer> slots) {
         return guis.guis().renderer().drawEntries(viewer, session, entries, slots);
     }
 
-    protected void drawEntries(Player viewer, GuiSession session, List<RenderEntry> entries, Set<Integer> slots) {
+    protected void drawEntries(Player viewer,
+                               GuiSession session,
+                               List<RenderEntry> entries,
+                               Set<Integer> slots) {
         guis.guis().renderer().drawEntries(viewer, session, entries, slots);
     }
 
     // Placeholders
 
-    protected Map<String, String> entryPlaceholders(GuiSession session, Map<String, String> specific) {
+    protected Map<String, String> entryPlaceholders(GuiSession session,
+                                                    Map<String, String> specific) {
         return GuiPlaceholders.combine(session, specific);
     }
 
@@ -236,11 +276,15 @@ public abstract class BaseHomeGui implements GuiRenderer.DynamicRenderer {
         return GuiPlaceholders.homeWithIcon(configs, home);
     }
 
-    protected List<RenderEntry> homeEntries(Player viewer, GuiSession session, UUID owner, List<Home> pageItems) {
+    protected List<RenderEntry> homeEntries(Player viewer,
+                                            GuiSession session,
+                                            UUID owner,
+                                            List<Home> pageItems) {
         ItemConfig.Template base = layout(session).home();
         if (base == null) {
             return List.of();
         }
+
         List<RenderEntry> entries = new ArrayList<>(pageItems.size());
         for (Home home : pageItems) {
             ItemConfig.Fields override = home.icon() != null
@@ -251,17 +295,24 @@ public abstract class BaseHomeGui implements GuiRenderer.DynamicRenderer {
                     GuiFlags.forHome(viewer, configs.filter(), owner, home, homes.get().homeResolver(owner)),
                     home.name(), home.favorite() ? SLOT_FAVORITE : SLOT_USED));
         }
+
         return entries;
     }
 
-    protected void drawAvailableSlots(Player viewer, GuiSession session, UUID owner, int currentCount, Iterator<Integer> remainingSlots) {
+    protected void drawAvailableSlots(Player viewer,
+                                      GuiSession session,
+                                      UUID owner,
+                                      int currentCount,
+                                      Iterator<Integer> remainingSlots) {
         LayoutConfig.AvailableSlots available = layout(session).availableSlots();
         if (!available.enabled() || !remainingSlots.hasNext()) {
             return;
         }
 
         int limit = limitForOwner(owner);
-        int remaining = limit < 0 ? Integer.MAX_VALUE : Math.max(0, limit - currentCount);
+        int remaining = limit < 0
+                ? Integer.MAX_VALUE
+                : Math.max(0, limit - currentCount);
         if (remaining == 0) {
             return;
         }
@@ -273,12 +324,15 @@ public abstract class BaseHomeGui implements GuiRenderer.DynamicRenderer {
 
     private int limitForOwner(UUID owner) {
         Player online = org.bukkit.Bukkit.getPlayer(owner);
-        return online != null ? homes.get().limitFor(online) : configs.homes().general().maxHomes();
+        return online != null
+                ? homes.get().limitFor(online)
+                : configs.homes().general().maxHomes();
     }
 
     // Icon overlay
 
-    protected static ItemConfig.Template overlayIcon(ItemConfig.Template base, @Nullable ItemConfig.Fields override) {
+    protected static ItemConfig.Template overlayIcon(ItemConfig.Template base,
+                                                     @Nullable ItemConfig.Fields override) {
         return override != null ? new ItemConfig.Template(base.fields().overlay(override), base.priority()) : base;
     }
 }

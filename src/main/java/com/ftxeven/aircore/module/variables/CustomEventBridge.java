@@ -22,7 +22,8 @@ final class CustomEventBridge implements Listener {
     private final Logger logger;
     private final VariablesModule module;
 
-    CustomEventBridge(JavaPlugin plugin, VariablesModule module) {
+    CustomEventBridge(JavaPlugin plugin,
+                      VariablesModule module) {
         this.plugin = plugin;
         this.logger = plugin.getLogger();
         this.module = module;
@@ -37,16 +38,21 @@ final class CustomEventBridge implements Listener {
     }
 
     @SuppressWarnings("unchecked")
-    private void register(String key, CustomEvent customEvent) {
+    private void register(String key,
+                          CustomEvent customEvent) {
         Class<?> eventClass;
+
         try {
             eventClass = Class.forName(customEvent.eventClass());
         } catch (ClassNotFoundException e) {
             logger.warning("Custom event '" + key + "' references unknown class '" + customEvent.eventClass() + "', skipping");
+
             return;
         }
+
         if (!Event.class.isAssignableFrom(eventClass)) {
             logger.warning("Custom event '" + key + "' class '" + customEvent.eventClass() + "' does not extend org.bukkit.event.Event, skipping");
+
             return;
         }
 
@@ -64,13 +70,18 @@ final class CustomEventBridge implements Listener {
         }
     }
 
-    private void handle(String key, CustomEvent customEvent, Event event) {
+    private void handle(String key,
+                        CustomEvent customEvent,
+                        Event event) {
         try {
-            Player player = customEvent.playerMethod().isBlank() ? null : asPlayer(invokeChain(event, customEvent.playerMethod()));
-
+            Player player = customEvent.playerMethod().isBlank()
+                    ? null
+                    : asPlayer(invokeChain(event, customEvent.playerMethod()));
             Map<String, String> captured = new LinkedHashMap<>();
+
             for (CaptureField field : customEvent.capture()) {
                 Object value = invokeChain(event, field.method());
+
                 captured.put(field.name(), value != null ? String.valueOf(value) : "");
             }
 
@@ -81,18 +92,24 @@ final class CustomEventBridge implements Listener {
     }
 
     private @Nullable Player asPlayer(@Nullable Object value) {
-        return value instanceof Player player ? player : null;
+        return value instanceof Player player
+                ? player
+                : null;
     }
 
     // resolves a dotted chain of zero-arg getters
-    private @Nullable Object invokeChain(Object target, String chain) throws ReflectiveOperationException {
+    private @Nullable Object invokeChain(Object target,
+                                         String chain) throws ReflectiveOperationException {
         Object current = target;
+
         for (String methodName : chain.split("\\(\\)\\.?")) {
             if (current == null || methodName.isBlank()) {
                 return null;
             }
+
             current = current.getClass().getMethod(methodName).invoke(current);
         }
+
         return current;
     }
 }

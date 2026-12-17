@@ -38,7 +38,9 @@ public final class WarpCommand extends BaseCommand {
     private final PluginGuiManager guis;
     private final ConfirmationFlow confirmations;
 
-    public WarpCommand(Context ctx, Supplier<TeleportModule> teleport, PluginGuiManager guis) {
+    public WarpCommand(Context ctx,
+                       Supplier<TeleportModule> teleport,
+                       PluginGuiManager guis) {
         super(ctx, KEY);
         this.teleport = teleport;
         this.guis = guis;
@@ -46,7 +48,9 @@ public final class WarpCommand extends BaseCommand {
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
     public int maxArgs(CommandSender sender) {
@@ -63,7 +67,10 @@ public final class WarpCommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         if (args.length == 0) {
             openMainOrList(sender, args);
             return;
@@ -72,7 +79,8 @@ public final class WarpCommand extends BaseCommand {
         String name = args[0];
         Optional<NamedLocation> resolved = teleport.get().findWarp(name);
         if (resolved.isEmpty()) {
-            messenger().send(sender, configs().lang().get("teleport.warps.errors.not-found"), Map.of("name", escapeUserInput(name)));
+            messenger().send(sender, configs().lang().get("teleport.warps.errors.not-found"),
+                    Map.of("name", escapeUserInput(name)));
             return;
         }
         NamedLocation warp = resolved.get();
@@ -111,7 +119,8 @@ public final class WarpCommand extends BaseCommand {
         teleportOne(sender, mover.get(), warp, args);
     }
 
-    private boolean checkWarpAccess(Player player, NamedLocation warp) {
+    private boolean checkWarpAccess(Player player,
+                                    NamedLocation warp) {
         if (Permissions.Access.hasWarp(player, warp.key())) {
             return true;
         }
@@ -121,11 +130,15 @@ public final class WarpCommand extends BaseCommand {
 
     // Listing / main menu
 
-    private void openMainOrList(CommandSender sender, String[] args) {
+    private void openMainOrList(CommandSender sender,
+                                String[] args) {
         Optional<String> menuGui = config().gui("menu", args);
-        if (sender instanceof Player player && menuGui.isPresent() && ActionSupport.guiEnabled(guis.guis(), menuGui.get())) {
+        if (sender instanceof Player player
+                && menuGui.isPresent()
+                && ActionSupport.guiEnabled(guis.guis(), menuGui.get())) {
             Function<String, String> flags = GuiFlags.forWarp(player, teleport.get(), null);
-            guis.guis().open(player, menuGui.get(), new LinkedHashMap<>(), new OpenOptions(flags, Map.of(), OpenOptions.Kind.ENTRY, List.of()));
+            guis.guis().open(player, menuGui.get(), new LinkedHashMap<>(),
+                    new OpenOptions(flags, Map.of(), OpenOptions.Kind.ENTRY, List.of()));
             return;
         }
         listWarps(sender);
@@ -159,7 +172,9 @@ public final class WarpCommand extends BaseCommand {
 
     // Self warping
 
-    private void warpSelf(Player player, NamedLocation warp, String[] args) {
+    private void warpSelf(Player player,
+                          NamedLocation warp,
+                          String[] args) {
         confirmations.guiOnly(player, config().gui("confirm", args),
                 Map.of("id", warp.key()), TeleportMessages.warpPlaceholders(warp),
                 GuiFlags.forWarp(player, teleport.get(), warp),
@@ -168,11 +183,15 @@ public final class WarpCommand extends BaseCommand {
 
     // Single-target path (self or others)
 
-    private void teleportOne(CommandSender sender, Player mover, NamedLocation warp, String[] args) {
+    private void teleportOne(CommandSender sender,
+                             Player mover,
+                             NamedLocation warp,
+                             String[] args) {
         Location destination = switch (StoredLocations.resolve(warp.position())) {
             case StoredLocations.Resolution.Ready(Location location) -> location;
             case StoredLocations.Resolution.WorldMissing(String world) -> {
-                messenger().send(sender, configs().lang().get("errors.general.world-not-found"), Map.of("world", world));
+                messenger().send(sender, configs().lang().get("errors.general.world-not-found"),
+                        Map.of("world", world));
                 yield null;
             }
         };
@@ -182,8 +201,10 @@ public final class WarpCommand extends BaseCommand {
         String safeName = escapeUserInput(warp.key());
         Map<String, String> cancelledPlaceholders = Map.of("name", safeName);
 
-        Scheduler.runEntity(mover, () -> teleport.get().teleportWithCountdown(mover, sender, DestinationSource.fixed(destination), TeleportType.WARP,
-                TeleportMessages.session(messenger(), configs(), services(), mover, sender, destination.getWorld(), null,
+        Scheduler.runEntity(mover, () -> teleport.get().teleportWithCountdown(mover, sender,
+                DestinationSource.fixed(destination), TeleportType.WARP,
+                TeleportMessages.session(messenger(), configs(), services(), mover, sender,
+                        destination.getWorld(), null,
                         "teleport.warps.cancelled", cancelledPlaceholders,
                         () -> {
                             completeCooldown(sender, args);
@@ -191,25 +212,33 @@ public final class WarpCommand extends BaseCommand {
                         })));
     }
 
-    private void handleSuccess(CommandSender sender, Player mover, boolean moverIsSender, String safeName) {
+    private void handleSuccess(CommandSender sender,
+                               Player mover,
+                               boolean moverIsSender,
+                               String safeName) {
         if (moverIsSender) {
-            messenger().send(sender, configs().lang().get("teleport.warps.teleported.self"), Map.of("name", safeName));
+            messenger().send(sender, configs().lang().get("teleport.warps.teleported.self"),
+                    Map.of("name", safeName));
             return;
         }
         Map<String, String> placeholders = new LinkedHashMap<>();
         services().players().formatDisplayName(placeholders, "target", mover.getUniqueId());
         placeholders.put("name", safeName);
         messenger().send(sender, configs().lang().get("teleport.warps.teleported.other"), placeholders);
-        notifyTarget(sender, mover.getUniqueId(), configs().lang().get("teleport.warps.teleported.by"), Map.of("name", safeName));
+        notifyTarget(sender, mover.getUniqueId(), configs().lang().get("teleport.warps.teleported.by"),
+                Map.of("name", safeName));
     }
 
     // Everyone-online path
 
-    private void teleportAll(CommandSender sender, NamedLocation warp, String[] args) {
+    private void teleportAll(CommandSender sender,
+                             NamedLocation warp,
+                             String[] args) {
         Location destination = switch (StoredLocations.resolve(warp.position())) {
             case StoredLocations.Resolution.Ready(Location location) -> location;
             case StoredLocations.Resolution.WorldMissing(String world) -> {
-                messenger().send(sender, configs().lang().get("errors.general.world-not-found"), Map.of("world", world));
+                messenger().send(sender, configs().lang().get("errors.general.world-not-found"),
+                        Map.of("world", world));
                 yield null;
             }
         };
@@ -220,17 +249,23 @@ public final class WarpCommand extends BaseCommand {
         Map<String, String> cancelledPlaceholders = Map.of("name", safeName);
 
         for (Player mover : List.copyOf(Bukkit.getOnlinePlayers())) {
-            Scheduler.runEntity(mover, () -> teleport.get().teleportWithCountdown(mover, sender, DestinationSource.fixed(destination.clone()), TeleportType.WARP,
-                    TeleportMessages.session(messenger(), configs(), services(), mover, mover, destination.getWorld(), null,
+            Scheduler.runEntity(mover, () -> teleport.get().teleportWithCountdown(mover, sender,
+                    DestinationSource.fixed(destination.clone()), TeleportType.WARP,
+                    TeleportMessages.session(messenger(), configs(), services(), mover, mover,
+                            destination.getWorld(), null,
                             "teleport.warps.cancelled", cancelledPlaceholders,
                             () -> handleAllSuccess(sender, mover, safeName))));
         }
-        messenger().send(sender, configs().lang().get("teleport.warps.teleported.all"), Map.of("name", safeName));
+        messenger().send(sender, configs().lang().get("teleport.warps.teleported.all"),
+                Map.of("name", safeName));
     }
 
-    private void handleAllSuccess(CommandSender sender, Player mover, String safeName) {
+    private void handleAllSuccess(CommandSender sender,
+                                  Player mover,
+                                  String safeName) {
         if (!isSelf(sender, mover.getUniqueId())) {
-            notifyTarget(sender, mover.getUniqueId(), configs().lang().get("teleport.warps.teleported.by"), Map.of("name", safeName));
+            notifyTarget(sender, mover.getUniqueId(), configs().lang().get("teleport.warps.teleported.by"),
+                    Map.of("name", safeName));
         }
     }
 }

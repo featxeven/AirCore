@@ -34,7 +34,11 @@ public abstract class BaseLeaderboardGui implements GuiRenderer.DynamicRenderer 
     protected final PluginGuiManager guis;
     protected final Logger logger;
 
-    protected BaseLeaderboardGui(ConfigManager configs, ServiceManager services, Supplier<EconomyModule> economy, PluginGuiManager guis, Logger logger) {
+    protected BaseLeaderboardGui(ConfigManager configs,
+                                 ServiceManager services,
+                                 Supplier<EconomyModule> economy,
+                                 PluginGuiManager guis,
+                                 Logger logger) {
         this.configs = configs;
         this.services = services;
         this.economy = economy;
@@ -58,25 +62,32 @@ public abstract class BaseLeaderboardGui implements GuiRenderer.DynamicRenderer 
                     + "opened from a leaderboard screen, it will render empty");
             return null;
         }
+
         if (configs.leaderboards().leaderboard(id).isEmpty()) {
             logger.warning("GUI '" + session.definition().id() + "' shows leaderboard '" + id
                     + "', which isn't a configured leaderboard - it will render empty");
             return null;
         }
+
         return id;
     }
 
     // Header / pagination
 
     // %total% %interval% %viewer_rank% %viewer_value% for this board, from the viewer's own perspective
-    protected Snapshot writeBoardPlaceholders(Player viewer, GuiSession session, String id) {
+    protected Snapshot writeBoardPlaceholders(Player viewer,
+                                              GuiSession session,
+                                              String id) {
         Snapshot snapshot = services.leaderboards().snapshot(id);
         GuiPlaceholders.formatBoard(session.placeholders(), configs, snapshot, id, viewer.getUniqueId(), economy.get());
         return snapshot;
     }
 
-    protected PageResult<Entry> writePage(GuiSession session, List<Entry> entries, int pageSize) {
+    protected PageResult<Entry> writePage(GuiSession session,
+                                          List<Entry> entries,
+                                          int pageSize) {
         PageResult<Entry> page = PageResult.of(entries, session.page(), Math.max(1, pageSize));
+
         session.page(page.page());
         session.totalPages(page.totalPages());
         session.placeholders().put("current", String.valueOf(page.totalResults()));
@@ -85,11 +96,14 @@ public abstract class BaseLeaderboardGui implements GuiRenderer.DynamicRenderer 
 
     // Entry drawing
 
-    protected List<RenderEntry> entries(Player viewer, GuiSession session, List<Entry> pageItems) {
+    protected List<RenderEntry> entries(Player viewer,
+                                        GuiSession session,
+                                        List<Entry> pageItems) {
         ItemConfig.Template base = layout(session).entry();
         if (base == null) {
             return List.of();
         }
+
         List<RenderEntry> rendered = new ArrayList<>(pageItems.size());
         for (Entry entry : pageItems) {
             Map<String, String> specific = new LinkedHashMap<>();
@@ -98,14 +112,18 @@ public abstract class BaseLeaderboardGui implements GuiRenderer.DynamicRenderer 
                     GuiFlags.builder(viewer).self(entry.holder().uuid()).build(),
                     entry.holder().uuid().toString(), null));
         }
+
         return rendered;
     }
 
-    protected Map<String, String> entryPlaceholders(GuiSession session, Map<String, String> specific) {
+    protected Map<String, String> entryPlaceholders(GuiSession session,
+                                                    Map<String, String> specific) {
         return GuiPlaceholders.combine(session, specific);
     }
 
-    protected void drawEntries(Player viewer, GuiSession session, List<RenderEntry> entries) {
+    protected void drawEntries(Player viewer,
+                               GuiSession session,
+                               List<RenderEntry> entries) {
         guis.guis().renderer().drawEntries(viewer, session, entries, layout(session).entrySlots());
     }
 }

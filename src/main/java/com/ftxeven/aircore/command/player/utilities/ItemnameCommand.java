@@ -20,17 +20,22 @@ public final class ItemnameCommand extends ItemTextCommand {
     }
 
     @Override
-    public int minArgs(CommandSender sender, String[] args) {
+    public int minArgs(CommandSender sender,
+                       String[] args) {
         return actionOf(args).equals(ACTION_SET) ? 2 : 1;
     }
 
     @Override
-    public int maxArgs(CommandSender sender, String[] args) {
+    public int maxArgs(CommandSender sender,
+                       String[] args) {
         return actionOf(args).equals(ACTION_RESET) ? 1 : -1;
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Player player = (Player) sender;
         switch (actionOf(args)) {
             case ACTION_SET -> set(player, args);
@@ -39,7 +44,8 @@ public final class ItemnameCommand extends ItemTextCommand {
         }
     }
 
-    private void set(Player player, String[] args) {
+    private void set(Player player,
+                     String[] args) {
         Optional<ItemStack> held = requireHeldItem(player);
         if (held.isEmpty()) {
             return;
@@ -58,7 +64,8 @@ public final class ItemnameCommand extends ItemTextCommand {
         reply(player, "set", Map.of("name", name.get().tagged()));
     }
 
-    private void reset(Player player, String[] args) {
+    private void reset(Player player,
+                       String[] args) {
         Optional<ItemStack> held = requireHeldItem(player);
         if (held.isEmpty()) {
             return;

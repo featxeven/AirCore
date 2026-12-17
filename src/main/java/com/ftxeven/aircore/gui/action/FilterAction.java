@@ -20,23 +20,31 @@ public final class FilterAction extends CyclerAction {
     private final ConfigManager configs;
     private final PluginGuiManager guis;
 
-    public FilterAction(ConfigManager configs, PluginGuiManager guis) {
+    public FilterAction(ConfigManager configs,
+                        PluginGuiManager guis) {
         super(VERB);
         this.configs = configs;
         this.guis = guis;
     }
 
     @Override
-    protected @Nullable Dimensions dimensionsFor(GuiActionContext context, Map<String, String> args) {
+    protected @Nullable Dimensions dimensionsFor(GuiActionContext context,
+                                                 Map<String, String> args) {
         String type = ActionArgs.requireType(context, VERB, args);
         if (type == null) {
             return null;
         }
-        Dimensions dimensions = GuiCyclers.dimensions(GuiCyclers.Kind.FILTER, type, configs,
+
+        Dimensions dimensions = GuiCyclers.dimensions(
+                GuiCyclers.Kind.FILTER,
+                type,
+                configs,
                 session -> guis.layouts().layout(session.definition()));
+
         if (dimensions == null) {
             ActionArgs.warnUnknownType(context, VERB, type);
         }
+
         return dimensions;
     }
 }

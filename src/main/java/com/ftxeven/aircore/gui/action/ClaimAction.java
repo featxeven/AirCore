@@ -25,18 +25,22 @@ public final class ClaimAction implements ConfirmableAction {
     private final Supplier<KitsModule> kits;
     private final Logger logger;
 
-    public ClaimAction(ConfigManager configs, Supplier<KitsModule> kits, Logger logger) {
+    public ClaimAction(ConfigManager configs,
+                       Supplier<KitsModule> kits,
+                       Logger logger) {
         this.configs = configs;
         this.kits = kits;
         this.logger = logger;
     }
 
     @Override
-    public void execute(GuiActionContext context, String args) {
+    public void execute(GuiActionContext context,
+                        String args) {
         String type = ActionArgs.requireType(context, VERB, args);
         if (type == null) {
             return;
         }
+
         switch (type) {
             case "kit" -> claimKit(context, args);
             default -> ActionArgs.warnUnknownType(context, VERB, type);
@@ -44,11 +48,13 @@ public final class ClaimAction implements ConfirmableAction {
     }
 
     @Override
-    public Decision decide(GuiActionContext context, Map<String, String> args) {
+    public Decision decide(GuiActionContext context,
+                           Map<String, String> args) {
         String type = ActionArgs.requireType(context, VERB, args);
         if (type == null) {
             return Decision.immediate();
         }
+
         return switch (type) {
             case "kit" -> decideKit(context, args);
             default -> {
@@ -60,7 +66,8 @@ public final class ClaimAction implements ConfirmableAction {
 
     // kit
 
-    private void claimKit(GuiActionContext context, String args) {
+    private void claimKit(GuiActionContext context,
+                          String args) {
         String kitName = ActionSupport.resolveArgOrAttribute(context, args, "id");
         if (kitName == null) {
             logger.warning("Action '[claim] type:kit' has no 'id:' argument and this screen has no kit context "
@@ -87,7 +94,8 @@ public final class ClaimAction implements ConfirmableAction {
         KitClaimMessages.applySelfVerdict(player, kit, verdict, configs, context.messenger());
     }
 
-    private Decision decideKit(GuiActionContext context, Map<String, String> args) {
+    private Decision decideKit(GuiActionContext context,
+                               Map<String, String> args) {
         String kitName = args.get("id");
         if (kitName == null || kitName.isBlank()) {
             return Decision.immediate();
@@ -107,7 +115,8 @@ public final class ClaimAction implements ConfirmableAction {
 
         Optional<KitClaimHandler.Verdict> blocked = kits.get().preview(player, kit);
         if (blocked.isPresent()) {
-            return Decision.denied((Eligibility.Denied) KitClaimMessages.self(player, kit, blocked.get(), configs));
+            return Decision.denied(
+                    (Eligibility.Denied) KitClaimMessages.self(player, kit, blocked.get(), configs));
         }
 
         return Decision.needsConfirmation(

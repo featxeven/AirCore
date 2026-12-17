@@ -27,7 +27,11 @@ public interface ImportSource {
     Reader open(Path path) throws Exception;
 
     // identity + ordering info
-    record Candidate(UUID uuid, String name, long order, String origin) {}
+    record Candidate(UUID uuid,
+                     String name,
+                     long order,
+                     String origin
+    ) {}
 
     interface Reader extends AutoCloseable {
 

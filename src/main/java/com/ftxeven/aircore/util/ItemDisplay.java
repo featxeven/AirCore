@@ -13,27 +13,39 @@ public final class ItemDisplay {
     }
 
     // Formatted name, no tooltip
-    public static String name(ItemStack item, LangConfig lang) {
+    public static String name(ItemStack item,
+                              LangConfig lang) {
         Component displayName = customDisplayName(item);
-        return displayName != null ? MiniText.fragment(displayName) : lang.item(item.getType().getKey().getKey());
+
+        return displayName != null
+                ? MiniText.fragment(displayName)
+                : lang.item(item.getType().getKey().getKey());
     }
 
     // same formatting as name(), wrapped so the client shows the real item tooltip on hover
-    public static String nameWithTooltip(ItemStack item, LangConfig lang) {
+    public static String nameWithTooltip(ItemStack item,
+                                         LangConfig lang) {
         return withTooltip(item, name(item, lang));
     }
 
     // Writes %key% (with tooltip) and %key_no_tooltip%
-    public static void formatInto(Map<String, String> placeholders, String key, ItemStack item, LangConfig lang) {
+    public static void formatInto(Map<String, String> placeholders,
+                                  String key,
+                                  ItemStack item,
+                                  LangConfig lang) {
         String formatted = name(item, lang);
+
         placeholders.put(key, withTooltip(item, formatted));
         placeholders.put(key + "_no_tooltip", formatted);
     }
 
-    private static String withTooltip(ItemStack item, String formatted) {
+    private static String withTooltip(ItemStack item,
+                                      String formatted) {
         try {
-            Component styled = MiniText.mini().deserialize(formatted)
+            Component styled = MiniText.mini()
+                    .deserialize(formatted)
                     .hoverEvent(item.asHoverEvent());
+
             return MiniText.fragment(styled);
         } catch (IllegalArgumentException e) {
             return formatted;
@@ -42,6 +54,9 @@ public final class ItemDisplay {
 
     private static Component customDisplayName(ItemStack item) {
         ItemMeta meta = item.getItemMeta();
-        return meta != null && meta.hasDisplayName() ? meta.displayName() : null;
+
+        return meta != null && meta.hasDisplayName()
+                ? meta.displayName()
+                : null;
     }
 }

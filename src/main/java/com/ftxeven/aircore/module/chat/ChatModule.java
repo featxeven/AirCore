@@ -1,7 +1,10 @@
 package com.ftxeven.aircore.module.chat;
 
+import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.core.gui.input.InputRegistry;
 import com.ftxeven.aircore.gui.PluginGuiManager;
+import com.ftxeven.aircore.module.GroupResolver;
+import com.ftxeven.aircore.module.afk.AfkModule;
 import com.ftxeven.aircore.module.chat.channel.ChannelMembership;
 import com.ftxeven.aircore.module.chat.channel.ChannelResolver;
 import com.ftxeven.aircore.module.chat.displaytag.DisplayTagClickHandler;
@@ -14,9 +17,6 @@ import com.ftxeven.aircore.module.chat.displaytag.handler.ItemDisplayTagHandler;
 import com.ftxeven.aircore.module.chat.displaytag.handler.ShulkerDisplayTagHandler;
 import com.ftxeven.aircore.module.chat.filter.ChatFilterPipeline;
 import com.ftxeven.aircore.module.chat.filter.WarningLadder;
-import com.ftxeven.aircore.config.ConfigManager;
-import com.ftxeven.aircore.module.GroupResolver;
-import com.ftxeven.aircore.module.afk.AfkModule;
 import com.ftxeven.aircore.module.chat.format.ChatLineTemplateResolver;
 import com.ftxeven.aircore.module.chat.format.GroupFormatResolver;
 import com.ftxeven.aircore.module.chat.input.PlayerInputFormatter;
@@ -26,8 +26,8 @@ import com.ftxeven.aircore.module.chat.nickname.NicknameHandler;
 import com.ftxeven.aircore.module.chat.pm.PrivateMessageHandler;
 import com.ftxeven.aircore.module.chat.pm.ReplyTracker;
 import com.ftxeven.aircore.module.chat.url.UrlFormatter;
-import com.ftxeven.aircore.service.ServiceManager;
 import com.ftxeven.aircore.permission.Permissions;
+import com.ftxeven.aircore.service.ServiceManager;
 import com.ftxeven.aircore.util.Cooldowns;
 import com.ftxeven.aircore.util.Messenger;
 import com.ftxeven.aircore.util.TimeFormatter;
@@ -45,7 +45,8 @@ import org.bukkit.event.player.PlayerEditBookEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.time.Duration;
-import java.util.*;
+import java.util.Map;
+import java.util.UUID;
 
 public final class ChatModule implements Listener {
 
@@ -69,12 +70,18 @@ public final class ChatModule implements Listener {
     private final ChatPipeline pipeline;
     private final Cooldowns<UUID> cooldowns = new Cooldowns<>();
 
-    public ChatModule(JavaPlugin plugin, ConfigManager configs, Messenger messenger, GroupResolver groups,
-                      ServiceManager services, AfkModule afk, PluginGuiManager guiManager) {
+    public ChatModule(JavaPlugin plugin,
+                      ConfigManager configs,
+                      Messenger messenger,
+                      GroupResolver groups,
+                      ServiceManager services,
+                      AfkModule afk,
+                      PluginGuiManager guiManager) {
         this.plugin = plugin;
         this.configs = configs;
         this.messenger = messenger;
         this.guiInput = guiManager.guis().input();
+
         this.groupFormats = new GroupFormatResolver(configs::chat, groups, plugin);
         this.channelMembership = new ChannelMembership(configs, messenger, services.players());
         this.channels = new ChannelResolver(configs::chat, channelMembership);
@@ -89,20 +96,61 @@ public final class ChatModule implements Listener {
                 "item", new ItemDisplayTagHandler(configs::lang),
                 "inventory", new InventoryDisplayTagHandler(),
                 "enderchest", new EnderchestDisplayTagHandler(),
-                "shulker", new ShulkerDisplayTagHandler(configs::lang)
-        );
+                "shulker", new ShulkerDisplayTagHandler(configs::lang));
+
         DisplayTagClickRegistry displayTagClicks = new DisplayTagClickRegistry();
-        this.displayTagRenderer = new DisplayTagRenderer(configs::chat, displayTagHandlers, displayTagClicks, services.players(), guiManager.guis(), plugin.getLogger());
-        this.displayTagClickHandler = new DisplayTagClickHandler(displayTagClicks, configs, messenger, guiManager);
+
+        this.displayTagRenderer = new DisplayTagRenderer(
+                configs::chat,
+                displayTagHandlers,
+                displayTagClicks,
+                services.players(),
+                guiManager.guis(),
+                plugin.getLogger());
+
+        this.displayTagClickHandler = new DisplayTagClickHandler(
+                displayTagClicks,
+                configs,
+                messenger,
+                guiManager);
 
         this.privateMessages = new PrivateMessageHandler(
-                configs, messenger, services.players(), services.blocks(), afk, filters, infractions,
-                this::checkCooldown, this::recordCooldown, new ReplyTracker(), displayTagRenderer, urlFormatter);
+                configs,
+                messenger,
+                services.players(),
+                services.blocks(),
+                afk,
+                filters,
+                infractions,
+                this::checkCooldown,
+                this::recordCooldown,
+                new ReplyTracker(),
+                displayTagRenderer,
+                urlFormatter);
 
         MentionResolver mentionResolver = new MentionResolver(configs::chat, services.players());
-        MentionApplier mentionApplier = new MentionApplier(configs::chat, messenger, services.players(), services.blocks(), afk);
-        this.pipeline = new ChatPipeline(configs, messenger, services, channelMembership, channels,
-                filters, infractions, groupFormats, lineTemplates, mentionResolver, mentionApplier, urlFormatter, displayTagRenderer);
+
+        MentionApplier mentionApplier = new MentionApplier(
+                configs::chat,
+                messenger,
+                services.players(),
+                services.blocks(),
+                afk);
+
+        this.pipeline = new ChatPipeline(
+                configs,
+                messenger,
+                services,
+                channelMembership,
+                channels,
+                filters,
+                infractions,
+                groupFormats,
+                lineTemplates,
+                mentionResolver,
+                mentionApplier,
+                urlFormatter,
+                displayTagRenderer);
 
         registerChatListener();
     }
@@ -123,7 +171,9 @@ public final class ChatModule implements Listener {
         return privateMessages;
     }
 
-    public NicknameHandler nicknames() { return nicknames; }
+    public NicknameHandler nicknames() {
+        return nicknames;
+    }
 
     public ChannelResolver channelResolver() {
         return channels;
@@ -146,14 +196,14 @@ public final class ChatModule implements Listener {
 
     private void registerChatListener() {
         EventPriority priority = configs.chat().general().eventPriority();
+
         Bukkit.getPluginManager().registerEvent(
                 AsyncChatEvent.class,
                 this,
                 priority,
                 (listener, event) -> onChatEvent((AsyncChatEvent) event),
                 plugin,
-                true
-        );
+                true);
     }
 
     private void unregisterChatListener() {
@@ -164,17 +214,21 @@ public final class ChatModule implements Listener {
         if (!enabled()) {
             return;
         }
+
         if (guiInput.awaitingChat(event.getPlayer().getUniqueId())) {
             return;
         }
+
         event.setCancelled(true);
         handleChat(event.getPlayer(), event.message());
     }
 
-    public void handleChat(Player player, Component message) {
+    public void handleChat(Player player,
+                           Component message) {
         if (!checkCooldown(player)) {
             return;
         }
+
         pipeline.accept(player, message, () -> recordCooldown(player));
     }
 
@@ -207,11 +261,14 @@ public final class ChatModule implements Listener {
         if (player.hasPermission(Permissions.Bypass.CHAT_COOLDOWN)) {
             return true;
         }
+
         double remainingSeconds = cooldownRemaining(player);
+
         if (remainingSeconds > 0) {
             sendTimingMessage(player, "chat.errors.cooldown", remainingSeconds);
             return false;
         }
+
         return true;
     }
 
@@ -219,17 +276,26 @@ public final class ChatModule implements Listener {
         if (player.hasPermission(Permissions.Bypass.CHAT_COOLDOWN)) {
             return;
         }
+
         cooldowns.hit(player.getUniqueId());
     }
 
     private double cooldownRemaining(Player player) {
-        return cooldowns.remainingSeconds(player.getUniqueId(), configs.chat().general().cooldown());
+        return cooldowns.remainingSeconds(
+                player.getUniqueId(),
+                configs.chat().general().cooldown());
     }
 
-    private void sendTimingMessage(Player player, String langKey, double remainingSeconds) {
+    private void sendTimingMessage(Player player,
+                                   String langKey,
+                                   double remainingSeconds) {
         Duration remaining = Duration.ofNanos(Math.round(remainingSeconds * 1_000_000_000L));
-        messenger.send(player, configs.lang().get(langKey), Map.of(
-                "timeout", TimeFormatter.duration(remaining, configs.main().formatting(), configs.lang())
-        ));
+
+        messenger.send(
+                player,
+                configs.lang().get(langKey),
+                Map.of(
+                        "timeout",
+                        TimeFormatter.duration(remaining, configs.main().formatting(), configs.lang())));
     }
 }

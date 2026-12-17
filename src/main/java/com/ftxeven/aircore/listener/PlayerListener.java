@@ -34,7 +34,10 @@ public final class PlayerListener implements Listener {
     private final ModuleManager modules;
     private final PluginGuiManager guis;
 
-    public PlayerListener(ServiceManager services, ConfigManager configs, Messenger messenger, ModuleManager modules,
+    public PlayerListener(ServiceManager services,
+                          ConfigManager configs,
+                          Messenger messenger,
+                          ModuleManager modules,
                           PluginGuiManager guis) {
         this.services = services;
         this.configs = configs;
@@ -70,7 +73,9 @@ public final class PlayerListener implements Listener {
     }
 
     private void notifyIfOutdated(Player player) {
-        if (!configs.main().general().notifyUpdates() || !Version.isOutdated() || !player.hasPermission(Permissions.ADMIN)) {
+        if (!configs.main().general().notifyUpdates()
+                || !Version.isOutdated()
+                || !player.hasPermission(Permissions.ADMIN)) {
             return;
         }
         messenger.send(player, configs.lang().get("general.commands.outdated"), Map.of(
@@ -123,6 +128,7 @@ public final class PlayerListener implements Listener {
         modules.teleport().handleDeath(event.getEntity());
 
         Player killer = event.getEntity().getKiller();
+
         if (killer != null) {
             modules.variables().handleKill(killer);
         }
@@ -148,9 +154,12 @@ public final class PlayerListener implements Listener {
 
         Player player = event.getPlayer();
         GameMode gameMode = event.getNewGameMode();
+
         Scheduler.runEntity(player, () -> {
             if (services.players().changeGameMode(player, gameMode)) {
-                messenger.send(player, configs.lang().get("utilities.gamemode.self"),
+                messenger.send(
+                        player,
+                        configs.lang().get("utilities.gamemode.self"),
                         services.players().gameModePlaceholders(gameMode));
             }
         });
@@ -159,8 +168,12 @@ public final class PlayerListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onGameModeChange(PlayerGameModeChangeEvent event) {
         Player player = event.getPlayer();
+
         services.players().updateGameMode(player.getUniqueId(), event.getNewGameMode());
-        Scheduler.runEntity(player, () -> services.players().reapplyFlightState(player));
+
+        Scheduler.runEntity(
+                player,
+                () -> services.players().reapplyFlightState(player));
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -171,6 +184,7 @@ public final class PlayerListener implements Listener {
     @EventHandler
     public void onWorldChange(PlayerChangedWorldEvent event) {
         Player player = event.getPlayer();
+
         Scheduler.runEntity(player, () -> {
             services.players().reapplyWorldRestrictions(player);
             modules.afk().handleWorldChange(player);

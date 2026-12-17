@@ -24,22 +24,31 @@ public final class TpacceptCommand extends BaseCommand {
 
     private final Supplier<TeleportModule> teleport;
 
-    public TpacceptCommand(Context ctx, Supplier<TeleportModule> teleport) {
+    public TpacceptCommand(Context ctx,
+                           Supplier<TeleportModule> teleport) {
         super(ctx, KEY);
         this.teleport = teleport;
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public boolean playerOnly() { return true; }
+    public boolean playerOnly() {
+        return true;
+    }
 
     @Override
-    public int minArgs(CommandSender sender) { return 0; }
+    public int minArgs(CommandSender sender) {
+        return 0;
+    }
 
     @Override
-    public int maxArgs(CommandSender sender) { return 1; }
+    public int maxArgs(CommandSender sender) {
+        return 1;
+    }
 
     @Override
     public String usage(CommandSender sender) {
@@ -47,7 +56,10 @@ public final class TpacceptCommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Player player = (Player) sender;
 
         if (args.length > 0 && selectors().isAll(args[0])) {
@@ -80,12 +92,16 @@ public final class TpacceptCommand extends BaseCommand {
         }
     }
 
-    private boolean acceptOne(Player player, UUID senderUuid) {
+    private boolean acceptOne(Player player,
+                              UUID senderUuid) {
         return acceptOne(player, senderUuid, true);
     }
 
-    private boolean acceptOne(Player player, UUID senderUuid, boolean announceToAcceptor) {
-        Optional<TeleportRequestHandler.PendingRequest> pending = teleport.get().requests().get(player.getUniqueId(), senderUuid);
+    private boolean acceptOne(Player player,
+                              UUID senderUuid,
+                              boolean announceToAcceptor) {
+        Optional<TeleportRequestHandler.PendingRequest> pending =
+                teleport.get().requests().get(player.getUniqueId(), senderUuid);
         if (pending.isEmpty()) {
             sendNoRequestFrom(player, senderUuid);
             return false;
@@ -113,13 +129,16 @@ public final class TpacceptCommand extends BaseCommand {
         };
     }
 
-    private void sendNoRequestFrom(Player player, UUID senderUuid) {
+    private void sendNoRequestFrom(Player player,
+                                   UUID senderUuid) {
         Map<String, String> placeholders = new LinkedHashMap<>();
         services().players().formatDisplayName(placeholders, "player", senderUuid);
         messenger().send(player, configs().lang().get("teleport.tpa.errors.no-request-from"), placeholders);
     }
 
-    private void announceAccepted(Player acceptor, UUID senderUuid, boolean announceToAcceptor) {
+    private void announceAccepted(Player acceptor,
+                                  UUID senderUuid,
+                                  boolean announceToAcceptor) {
         if (announceToAcceptor) {
             Map<String, String> placeholders = new LinkedHashMap<>();
             services().players().formatDisplayName(placeholders, "player", senderUuid);
@@ -128,8 +147,10 @@ public final class TpacceptCommand extends BaseCommand {
         notifyTarget(acceptor, senderUuid, configs().lang().get("teleport.tpa.accepted.by-them"), Map.of());
     }
 
-    private void acceptAll(Player player, String[] args) {
-        List<TeleportRequestHandler.PendingRequest> pending = teleport.get().requests().incomingFor(player.getUniqueId());
+    private void acceptAll(Player player,
+                           String[] args) {
+        List<TeleportRequestHandler.PendingRequest> pending =
+                teleport.get().requests().incomingFor(player.getUniqueId());
         if (pending.isEmpty()) {
             messenger().send(player, configs().lang().get("teleport.tpa.errors.no-requests"));
             return;
@@ -144,7 +165,8 @@ public final class TpacceptCommand extends BaseCommand {
 
     // Countdown
 
-    private TeleportModule.TeleportSession session(UUID travellerUuid, UUID anchorUuid) {
+    private TeleportModule.TeleportSession session(UUID travellerUuid,
+                                                   UUID anchorUuid) {
         return TeleportMessages.acceptSession(messenger(), configs(), services(), travellerUuid, anchorUuid);
     }
 }

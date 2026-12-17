@@ -23,33 +23,57 @@ public final class ConfirmationFlow {
         this.guis = guis;
     }
 
-    public void openGui(Player viewer, String guiId, Map<String, Object> attributes,
-                        Map<String, String> placeholders, Function<String, String> flags) {
-        guis.guis().open(viewer, guiId, new LinkedHashMap<>(placeholders),
-                new OpenOptions(flags, attributes, OpenOptions.Kind.ENTRY, List.of()));
+    public void openGui(Player viewer,
+                        String guiId,
+                        Map<String, Object> attributes,
+                        Map<String, String> placeholders,
+                        Function<String, String> flags) {
+        guis.guis().open(
+                viewer,
+                guiId,
+                new LinkedHashMap<>(placeholders),
+                new OpenOptions(flags, attributes, OpenOptions.Kind.ENTRY, List.of())
+        );
     }
 
-    private boolean tryOpenGui(Player viewer, Optional<String> guiId, Map<String, Object> attributes,
-                               Map<String, String> placeholders, Function<String, String> flags) {
+    private boolean tryOpenGui(Player viewer,
+                               Optional<String> guiId,
+                               Map<String, Object> attributes,
+                               Map<String, String> placeholders,
+                               Function<String, String> flags) {
         if (guiId.isEmpty() || !ActionSupport.guiEnabled(guis.guis(), guiId.get())) {
             return false;
         }
+
         openGui(viewer, guiId.get(), attributes, placeholders, flags);
         return true;
     }
 
-    public void guiOnly(Player viewer, Optional<String> guiId, Map<String, Object> attributes,
-                        Map<String, String> placeholders, Function<String, String> flags, Runnable proceed) {
+    public void guiOnly(Player viewer,
+                        Optional<String> guiId,
+                        Map<String, Object> attributes,
+                        Map<String, String> placeholders,
+                        Function<String, String> flags,
+                        Runnable proceed) {
         if (!tryOpenGui(viewer, guiId, attributes, placeholders, flags)) {
             proceed.run();
         }
     }
 
-    public <K> void gated(Context ctx, Player sender, String confirmationType, K matchKey, boolean required,
+    public <K> void gated(Context ctx,
+                          Player sender,
+                          String confirmationType,
+                          K matchKey,
+                          boolean required,
                           Supplier<Optional<Runnable>> onPreviewBlocked,
-                          Optional<String> guiId, Map<String, Object> attributes, Map<String, String> placeholders,
-                          Function<String, String> flags, int timeoutSeconds,
-                          String requestLangKey, String expiredLangKey, Runnable proceed) {
+                          Optional<String> guiId,
+                          Map<String, Object> attributes,
+                          Map<String, String> placeholders,
+                          Function<String, String> flags,
+                          int timeoutSeconds,
+                          String requestLangKey,
+                          String expiredLangKey,
+                          Runnable proceed) {
         if (!required) {
             proceed.run();
             return;
@@ -71,11 +95,24 @@ public final class ConfirmationFlow {
             return;
         }
 
-        ctx.services().confirmations().request(sender, confirmationType, timeoutSeconds, matchKey,
-                () -> ctx.messenger().send(sender, ctx.configs().lang().get(expiredLangKey), placeholders));
+        ctx.services().confirmations().request(
+                sender,
+                confirmationType,
+                timeoutSeconds,
+                matchKey,
+                () -> ctx.messenger().send(sender, ctx.configs().lang().get(expiredLangKey), placeholders)
+        );
 
         Map<String, String> withTimeout = new LinkedHashMap<>(placeholders);
-        withTimeout.put("timeout", TimeFormatter.duration(Duration.ofSeconds(timeoutSeconds), ctx.configs().main().formatting(), ctx.configs().lang()));
+        withTimeout.put(
+                "timeout",
+                TimeFormatter.duration(
+                        Duration.ofSeconds(timeoutSeconds),
+                        ctx.configs().main().formatting(),
+                        ctx.configs().lang()
+                )
+        );
+
         ctx.messenger().send(sender, ctx.configs().lang().get(requestLangKey), withTimeout);
     }
 }

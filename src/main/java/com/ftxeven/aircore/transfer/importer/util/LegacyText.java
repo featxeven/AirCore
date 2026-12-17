@@ -6,7 +6,9 @@ import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 
 public final class LegacyText {
 
-    public record Converted(String tagged, String plain) {}
+    public record Converted(String tagged,
+                            String plain
+    ) {}
 
     private LegacyText() {
     }

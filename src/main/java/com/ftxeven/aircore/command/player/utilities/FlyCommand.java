@@ -25,7 +25,9 @@ public final class FlyCommand extends BaseCommand {
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
     public int minArgs(CommandSender sender) {
@@ -34,7 +36,8 @@ public final class FlyCommand extends BaseCommand {
 
     @Override
     public int maxArgs(CommandSender sender) {
-        return CommandDispatch.maxArgs(0, Availability.ofPermission(sender, ACCESS.others())) + ForcedState.extraArgs(sender);
+        return CommandDispatch.maxArgs(0, Availability.ofPermission(sender, ACCESS.others()))
+                + ForcedState.extraArgs(sender);
     }
 
     @Override
@@ -43,12 +46,16 @@ public final class FlyCommand extends BaseCommand {
     }
 
     @Override
-    public List<String> tabComplete(CommandSender sender, String[] args) {
+    public List<String> tabComplete(CommandSender sender,
+                                    String[] args) {
         return ForcedState.suggest(sender, args, 1).orElseGet(() -> super.tabComplete(sender, args));
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Optional<ForcedState> forced = ForcedState.parse(sender, args, 1);
         if (forced.isEmpty()) {
             sendUsageError(sender, label, subLabel);
@@ -63,7 +70,10 @@ public final class FlyCommand extends BaseCommand {
         });
     }
 
-    private void apply(CommandSender sender, Scope.Single target, ForcedState forced, String[] args) {
+    private void apply(CommandSender sender,
+                       Scope.Single target,
+                       ForcedState forced,
+                       String[] args) {
         boolean enabled = forced.resolve(target.profile().flight().allowed());
         boolean changed = enabled != target.profile().flight().allowed();
         runOnOwner(target, online -> {
@@ -80,7 +90,8 @@ public final class FlyCommand extends BaseCommand {
 
             String suffix = enabled ? "enabled" : "disabled";
             announce(sender, target.uuid(), target.self(), changed,
-                    "utilities.fly." + suffix, "utilities.fly." + suffix + "-for", "utilities.fly." + suffix + "-by", Map.of());
+                    "utilities.fly." + suffix, "utilities.fly." + suffix + "-for",
+                    "utilities.fly." + suffix + "-by", Map.of());
         });
     }
 }

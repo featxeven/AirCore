@@ -75,8 +75,12 @@ public enum ToggleKey {
     private final Predicate<Toggles> getter;
     private final BiFunction<Toggles, Boolean, Toggles> wither;
 
-    ToggleKey(String commandKey, String langBase, String permission, String othersPermission,
-              Predicate<Toggles> getter, BiFunction<Toggles, Boolean, Toggles> wither) {
+    ToggleKey(String commandKey,
+              String langBase,
+              String permission,
+              String othersPermission,
+              Predicate<Toggles> getter,
+              BiFunction<Toggles, Boolean, Toggles> wither) {
         this.commandKey = commandKey;
         this.langBase = langBase;
         this.permission = permission;
@@ -85,11 +89,27 @@ public enum ToggleKey {
         this.wither = wither;
     }
 
-    public String commandKey() { return commandKey; }
-    public String langBase() { return langBase; }
-    public String permission() { return permission; }
-    public String othersPermission() { return othersPermission; }
+    public String commandKey() {
+        return commandKey;
+    }
 
-    public boolean get(Toggles toggles) { return getter.test(toggles); }
-    public Toggles with(Toggles toggles, boolean value) { return wither.apply(toggles, value); }
+    public String langBase() {
+        return langBase;
+    }
+
+    public String permission() {
+        return permission;
+    }
+
+    public String othersPermission() {
+        return othersPermission;
+    }
+
+    public boolean get(Toggles toggles) {
+        return getter.test(toggles);
+    }
+
+    public Toggles with(Toggles toggles, boolean value) {
+        return wither.apply(toggles, value);
+    }
 }

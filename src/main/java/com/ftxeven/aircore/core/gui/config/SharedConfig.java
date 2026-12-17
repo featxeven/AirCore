@@ -7,6 +7,7 @@ public record SharedConfig(
         Map<String, String> aliases,
         Map<String, ItemConfig.Template> templates
 ) {
+
     public SharedConfig {
         aliases = Map.copyOf(aliases);
         templates = Map.copyOf(templates);

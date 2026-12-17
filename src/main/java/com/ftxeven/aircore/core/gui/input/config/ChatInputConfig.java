@@ -10,6 +10,7 @@ public record ChatInputConfig(
         CancelBehavior onCancel,
         Map<String, Context> contexts
 ) {
+
     public static final ChatInputConfig EMPTY = new ChatInputConfig("cancel", CancelBehavior.BACK, Map.of());
 
     public ChatInputConfig {
@@ -20,5 +21,8 @@ public record ChatInputConfig(
         return Optional.ofNullable(contexts.get(key));
     }
 
-    public record Context(String cancelKey, CancelBehavior onCancel, String prompt) {}
+    public record Context(String cancelKey,
+                          CancelBehavior onCancel,
+                          String prompt) {
+    }
 }

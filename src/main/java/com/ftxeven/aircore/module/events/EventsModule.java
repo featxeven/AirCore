@@ -32,7 +32,10 @@ public final class EventsModule {
 
     private final DeathMessageResolver deathResolver;
 
-    public EventsModule(ConfigManager configs, Messenger messenger, GroupResolver groups, ServiceManager services) {
+    public EventsModule(ConfigManager configs,
+                        Messenger messenger,
+                        GroupResolver groups,
+                        ServiceManager services) {
         this.config = configs.events();
         this.configs = configs;
         this.messenger = messenger;
@@ -50,7 +53,9 @@ public final class EventsModule {
         }
     }
 
-    public void announceJoin(Player player, PlayerProfile profile, boolean firstJoin) {
+    public void announceJoin(Player player,
+                             PlayerProfile profile,
+                             boolean firstJoin) {
         if (!joinEnabled()) {
             return;
         }
@@ -68,23 +73,30 @@ public final class EventsModule {
         sendBroadcast(player, actions.broadcast(), placeholders);
     }
 
-    private void sendMotd(Player player, EventsConfig.Reaction motd, Map<String, String> placeholders) {
+    private void sendMotd(Player player,
+                          EventsConfig.Reaction motd,
+                          Map<String, String> placeholders) {
         if (motd == null) {
             return;
         }
+
         messenger.send(player, motd.components(), placeholders, MOTD_BOSSBAR_KEY);
         runCommands(player, player, motd.commands(), placeholders);
     }
 
-    private void sendBroadcast(Player player, EventsConfig.Reaction broadcast, Map<String, String> placeholders) {
+    private void sendBroadcast(Player player,
+                               EventsConfig.Reaction broadcast,
+                               Map<String, String> placeholders) {
         if (broadcast == null) {
             return;
         }
+
         messenger.broadcast(player, broadcast.components(), placeholders, BROADCAST_BOSSBAR_KEY);
 
         if (broadcast.commands().isEmpty()) {
             return;
         }
+
         for (Player recipient : Bukkit.getOnlinePlayers()) {
             Map<String, String> forRecipient = new HashMap<>(placeholders);
             players.formatDisplayName(forRecipient, "recipient", recipient);
@@ -98,6 +110,7 @@ public final class EventsModule {
         if (!leaveEnabled()) {
             return;
         }
+
         event.quitMessage(null);
         broadcastLeave(event.getPlayer());
     }
@@ -106,6 +119,7 @@ public final class EventsModule {
 
     public void handleDeath(PlayerDeathEvent event) {
         Player player = event.getEntity();
+
         if (!deathEnabled() || config.death().disabledWorlds().contains(player.getWorld().getName())) {
             return;
         }
@@ -133,13 +147,17 @@ public final class EventsModule {
         return config.enabled() && config.death().enabled();
     }
 
-    private void runCommands(Player subject, Player runner, List<MessageComponents.CommandRun> commands, Map<String, String> placeholders) {
+    private void runCommands(Player subject,
+                             Player runner,
+                             List<MessageComponents.CommandRun> commands,
+                             Map<String, String> placeholders) {
         if (commands == null || commands.isEmpty()) {
             return;
         }
 
         for (MessageComponents.CommandRun run : commands) {
             String command = Placeholders.apply(subject, run.command(), placeholders);
+
             switch (run.runAs()) {
                 case CONSOLE -> CommandExecution.asConsole(command);
                 case PLAYER -> CommandExecution.asPlayer(runner, command);
@@ -149,11 +167,14 @@ public final class EventsModule {
 
     private void broadcastLeave(Player player) {
         String template = GroupResolver.resolve(config.leave().broadcast(), groups.primaryGroup(player));
+
         if (template == null || template.isEmpty()) {
             return;
         }
+
         Map<String, String> placeholders = new HashMap<>();
         players.formatDisplayName(placeholders, "player", player);
+
         messenger.broadcast(player, List.of(template), placeholders);
     }
 }

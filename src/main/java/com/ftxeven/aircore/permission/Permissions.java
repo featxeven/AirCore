@@ -9,14 +9,15 @@ public final class Permissions {
     private Permissions() {
     }
 
-    private static boolean hasNamedPermission(Permissible sender, String base, String name) {
+    private static boolean hasNamedPermission(Permissible sender,
+                                              String base,
+                                              String name) {
         return sender.hasPermission(base + "." + name) || sender.hasPermission(base + ".*");
     }
 
-    /**
-     * aircore.command.<command>[.others|.all|.server|.modify|.teleport|.delete]
-     */
+    // aircore.command.<command>[.others|.all|.server|.modify|.teleport|.delete]
     public static final class Command {
+
         private static final String BASE = "aircore.command";
 
         private Command() {
@@ -51,10 +52,9 @@ public final class Permissions {
         }
     }
 
-    /**
-     * aircore.bypass.<bypass...>
-     */
+    // aircore.bypass.<bypass...>
     public static final class Bypass {
+
         private static final String BASE = "aircore.bypass";
 
         // Chat
@@ -114,16 +114,15 @@ public final class Permissions {
             return BASE + ".restriction." + key;
         }
 
-        /** Bypasses the per-command cooldown for the given command key */
+        // bypasses the per-command cooldown for the given command key
         public static String command(String key) {
             return BASE + ".command." + key;
         }
     }
 
-    /**
-     * aircore.access.<access...>
-     */
+    // aircore.access.<access...>
     public static final class Access {
+
         private static final String BASE = "aircore.access";
 
         public static final String MENTION = BASE + ".chat.mention";
@@ -135,11 +134,13 @@ public final class Permissions {
         private Access() {
         }
 
-        public static boolean hasChannel(Permissible sender, String channelKey) {
+        public static boolean hasChannel(Permissible sender,
+                                         String channelKey) {
             return hasNamedPermission(sender, BASE + ".chat.channel", channelKey);
         }
 
-        public static boolean hasDisplayTag(Permissible sender, String tagKey) {
+        public static boolean hasDisplayTag(Permissible sender,
+                                            String tagKey) {
             return hasNamedPermission(sender, BASE + ".chat.display-tag", tagKey);
         }
 
@@ -159,19 +160,23 @@ public final class Permissions {
             return format("click." + (safe ? "safe" : "unsafe"));
         }
 
-        public static boolean hasWarp(Permissible sender, String warpName) {
+        public static boolean hasWarp(Permissible sender,
+                                      String warpName) {
             return hasNamedPermission(sender, BASE + ".warp", warpName);
         }
 
-        public static boolean hasKit(Permissible sender, String kitName) {
+        public static boolean hasKit(Permissible sender,
+                                     String kitName) {
             return hasNamedPermission(sender, BASE + ".kit", kitName);
         }
 
-        public static boolean hasHomeIcon(Permissible sender, String iconId) {
+        public static boolean hasHomeIcon(Permissible sender,
+                                          String iconId) {
             return hasNamedPermission(sender, BASE + ".home.icon", iconId);
         }
 
-        public static boolean hasHomeBundle(Permissible sender, String bundleId) {
+        public static boolean hasHomeBundle(Permissible sender,
+                                            String bundleId) {
             return hasNamedPermission(sender, BASE + ".home.bundle", bundleId);
         }
     }

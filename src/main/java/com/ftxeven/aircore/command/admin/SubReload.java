@@ -22,16 +22,25 @@ public final class SubReload implements CommandHandler {
     }
 
     @Override
-    public String name() { return "reload"; }
+    public String name() {
+        return "reload";
+    }
 
     @Override
-    public String permission() { return Permissions.ADMIN; }
+    public String permission() {
+        return Permissions.ADMIN;
+    }
 
     @Override
-    public String usage() { return "/aircore reload"; }
+    public String usage() {
+        return "/aircore reload";
+    }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         long start = System.currentTimeMillis();
 
         if (!configs.reload()) {
@@ -48,6 +57,11 @@ public final class SubReload implements CommandHandler {
         }
 
         long elapsed = System.currentTimeMillis() - start;
-        messenger.send(sender, configs.lang().get("general.commands.reload"), Map.of("time", String.valueOf(elapsed)));
+
+        messenger.send(
+                sender,
+                configs.lang().get("general.commands.reload"),
+                Map.of("time", String.valueOf(elapsed))
+        );
     }
 }

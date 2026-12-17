@@ -6,6 +6,7 @@ import java.util.Optional;
 public record SignInputConfig(
         Map<String, Context> contexts
 ) {
+
     public static final SignInputConfig EMPTY = new SignInputConfig(Map.of());
 
     public SignInputConfig {
@@ -17,7 +18,9 @@ public record SignInputConfig(
     }
 
     // line 0 is always reserved for the player's own input
+
     public record Context(Map<Integer, String> lines) {
+
         public Context {
             lines = Map.copyOf(lines);
         }

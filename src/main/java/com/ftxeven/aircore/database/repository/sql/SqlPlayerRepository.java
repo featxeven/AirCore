@@ -19,16 +19,40 @@ import java.util.stream.Collectors;
 
 public final class SqlPlayerRepository implements PlayerRepository {
 
-    private static final int IDENTITY_CHUNK = 1_000;
-
     private static final List<String> PROFILE_COLUMNS = List.of(
-            "name", "nickname", "nickname_normalized", "skin_value", "skin_signature", "join_number",
-            "first_join_at", "last_seen_at", "playtime", "last_world", "last_x", "last_y", "last_z", "last_yaw", "last_pitch",
-            "chat_channel", "game_mode", "god_mode", "allow_flight", "flying", "walk_speed", "fly_speed",
-            "player_time", "player_weather", "toggles", "pending_payment", "balance");
+            "name",
+            "nickname",
+            "nickname_normalized",
+            "skin_value",
+            "skin_signature",
+            "join_number",
+            "first_join_at",
+            "last_seen_at",
+            "playtime",
+            "last_world",
+            "last_x",
+            "last_y",
+            "last_z",
+            "last_yaw",
+            "last_pitch",
+            "chat_channel",
+            "game_mode",
+            "god_mode",
+            "allow_flight",
+            "flying",
+            "walk_speed",
+            "fly_speed",
+            "player_time",
+            "player_weather",
+            "toggles",
+            "pending_payment",
+            "balance"
+    );
+
     private static final String PROFILE_ASSIGNMENTS = PROFILE_COLUMNS.stream()
             .map(column -> column + " = ?")
             .collect(Collectors.joining(", "));
+
     private static final String PROFILE_INSERT_COLUMNS = "uuid, " + String.join(", ", PROFILE_COLUMNS);
     private static final String PROFILE_INSERT_VALUES = "?" + ", ?".repeat(PROFILE_COLUMNS.size());
 
@@ -36,7 +60,8 @@ public final class SqlPlayerRepository implements PlayerRepository {
     private final String table;
     private final String sequences;
 
-    public SqlPlayerRepository(DataSource dataSource, String tablePrefix) {
+    public SqlPlayerRepository(DataSource dataSource,
+                               String tablePrefix) {
         this.dataSource = dataSource;
         this.table = tablePrefix + "players";
         this.sequences = tablePrefix + "id_sequences";
@@ -50,9 +75,11 @@ public final class SqlPlayerRepository implements PlayerRepository {
     @Override
     public Optional<PlayerProfile> findByName(String name) {
         String sql = "SELECT * FROM " + table + " WHERE LOWER(name) = LOWER(?)";
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, name);
+
             try (ResultSet result = statement.executeQuery()) {
                 return result.next() ? Optional.of(mapProfile(result)) : Optional.empty();
             }
@@ -64,22 +91,29 @@ public final class SqlPlayerRepository implements PlayerRepository {
     @Override
     public Optional<UUID> findByNickname(String nickname) {
         String sql = "SELECT uuid FROM " + table + " WHERE nickname_normalized = LOWER(?)";
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, nickname);
+
             try (ResultSet result = statement.executeQuery()) {
-                return result.next() ? Optional.of(UUID.fromString(result.getString("uuid"))) : Optional.empty();
+                return result.next()
+                        ? Optional.of(UUID.fromString(result.getString("uuid")))
+                        : Optional.empty();
             }
         } catch (SQLException e) {
             throw new IllegalStateException("Could not look up player by nickname " + nickname, e);
         }
     }
 
-    private Optional<PlayerProfile> findBy(String column, String value) {
+    private Optional<PlayerProfile> findBy(String column,
+                                           String value) {
         String sql = "SELECT * FROM " + table + " WHERE " + column + " = ?";
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, value);
+
             try (ResultSet result = statement.executeQuery()) {
                 return result.next() ? Optional.of(mapProfile(result)) : Optional.empty();
             }
@@ -93,16 +127,20 @@ public final class SqlPlayerRepository implements PlayerRepository {
         if (uuids.isEmpty()) {
             return Map.of();
         }
+
         List<String> ids = uuids.stream().map(UUID::toString).toList();
         String placeholders = ids.stream().map(u -> "?").collect(Collectors.joining(", "));
 
         Map<UUID, PlayerProfile> result = new LinkedHashMap<>();
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(
-                     "SELECT * FROM " + table + " WHERE uuid IN (" + placeholders + ")")) {
+                     "SELECT * FROM " + table + " WHERE uuid IN (" + placeholders + ")"
+             )) {
             for (int i = 0; i < ids.size(); i++) {
                 statement.setString(i + 1, ids.get(i));
             }
+
             try (ResultSet rs = statement.executeQuery()) {
                 while (rs.next()) {
                     PlayerProfile profile = mapProfile(rs);
@@ -112,6 +150,7 @@ public final class SqlPlayerRepository implements PlayerRepository {
         } catch (SQLException e) {
             throw new IllegalStateException("Could not batch-load players", e);
         }
+
         return result;
     }
 
@@ -120,17 +159,21 @@ public final class SqlPlayerRepository implements PlayerRepository {
         if (uuids.isEmpty()) {
             return Map.of();
         }
+
         String placeholders = String.join(",", Collections.nCopies(uuids.size(), "?"));
-        String sql = "SELECT uuid, name, nickname, skin_value, skin_signature " +
-                "FROM " + table + " WHERE uuid IN (" + placeholders + ")";
+        String sql = "SELECT uuid, name, nickname, skin_value, skin_signature "
+                + "FROM " + table + " WHERE uuid IN (" + placeholders + ")";
 
         Map<UUID, Identity> result = new LinkedHashMap<>(uuids.size());
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             int index = 1;
+
             for (UUID uuid : uuids) {
                 statement.setString(index++, uuid.toString());
             }
+
             try (ResultSet rs = statement.executeQuery()) {
                 while (rs.next()) {
                     Identity identity = mapIdentity(rs);
@@ -140,12 +183,14 @@ public final class SqlPlayerRepository implements PlayerRepository {
         } catch (SQLException e) {
             throw new RuntimeException("Could not load player identities", e);
         }
+
         return result;
     }
 
     @Override
     public Set<UUID> findAllUuids() {
         Set<UUID> uuids = new LinkedHashSet<>();
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement("SELECT uuid FROM " + table);
              ResultSet result = statement.executeQuery()) {
@@ -155,19 +200,28 @@ public final class SqlPlayerRepository implements PlayerRepository {
         } catch (SQLException e) {
             throw new IllegalStateException("Could not load all player UUIDs", e);
         }
+
         return uuids;
     }
 
     @Override
-    public JoinResult upsert(UUID uuid, String name, PlayerProfile.Skin skin, PlayerProfile.Toggles defaultToggles, double defaultBalance) {
+    public JoinResult upsert(UUID uuid,
+                             String name,
+                             PlayerProfile.Skin skin,
+                             PlayerProfile.Toggles defaultToggles,
+                             double defaultBalance) {
         try (Connection connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);
+
             try {
                 Optional<PlayerProfile> existing = findForUpdate(connection, uuid);
+
                 PlayerProfile profile = existing.isPresent()
                         ? refreshIdentity(connection, existing.get(), name, skin)
                         : insertNew(connection, uuid, name, skin, defaultToggles, defaultBalance);
+
                 connection.commit();
+
                 return new JoinResult(profile, existing.isEmpty());
             } catch (SQLException e) {
                 connection.rollback();
@@ -180,40 +234,94 @@ public final class SqlPlayerRepository implements PlayerRepository {
         }
     }
 
-    private Optional<PlayerProfile> findForUpdate(Connection connection, UUID uuid) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement("SELECT * FROM " + table + " WHERE uuid = ?")) {
+    private Optional<PlayerProfile> findForUpdate(Connection connection,
+                                                  UUID uuid) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT * FROM " + table + " WHERE uuid = ?"
+        )) {
             statement.setString(1, uuid.toString());
+
             try (ResultSet result = statement.executeQuery()) {
                 return result.next() ? Optional.of(mapProfile(result)) : Optional.empty();
             }
         }
     }
 
-    private PlayerProfile refreshIdentity(Connection connection, PlayerProfile current, String name, PlayerProfile.Skin skin) throws SQLException {
+    private PlayerProfile refreshIdentity(Connection connection,
+                                          PlayerProfile current,
+                                          String name,
+                                          PlayerProfile.Skin skin) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
-                "UPDATE " + table + " SET name = ?, skin_value = ?, skin_signature = ? WHERE uuid = ?")) {
+                "UPDATE " + table + " SET name = ?, skin_value = ?, skin_signature = ? WHERE uuid = ?"
+        )) {
             statement.setString(1, name);
             statement.setString(2, skin.value());
             statement.setString(3, skin.signature());
             statement.setString(4, current.uuid().toString());
             statement.executeUpdate();
         }
-        return new PlayerProfile(current.uuid(), name, current.nickname(), skin, current.joinNumber(),
-                current.firstJoinAt(), current.lastSeenAt(), current.playtimeSeconds(), current.lastLocation(), current.chatChannel(),
-                current.gameMode(), current.godMode(), current.flight(), current.walkSpeed(), current.flySpeed(),
-                current.playerTime(), current.playerWeather(), current.toggles(), current.pendingPayment(), current.balance());
+
+        return new PlayerProfile(
+                current.uuid(),
+                name,
+                current.nickname(),
+                skin,
+                current.joinNumber(),
+                current.firstJoinAt(),
+                current.lastSeenAt(),
+                current.playtimeSeconds(),
+                current.lastLocation(),
+                current.chatChannel(),
+                current.gameMode(),
+                current.godMode(),
+                current.flight(),
+                current.walkSpeed(),
+                current.flySpeed(),
+                current.playerTime(),
+                current.playerWeather(),
+                current.toggles(),
+                current.pendingPayment(),
+                current.balance()
+        );
     }
 
-    private PlayerProfile insertNew(Connection connection, UUID uuid, String name, PlayerProfile.Skin skin, PlayerProfile.Toggles toggles, double defaultBalance) throws SQLException {
+    private PlayerProfile insertNew(Connection connection,
+                                    UUID uuid,
+                                    String name,
+                                    PlayerProfile.Skin skin,
+                                    PlayerProfile.Toggles toggles,
+                                    double defaultBalance) throws SQLException {
         int joinNumber = SqlSequence.next(connection, sequences, JOIN_SEQUENCE);
         Instant now = Instant.now();
-        PlayerProfile profile = new PlayerProfile(uuid, name, null, skin, joinNumber, now, now, 0L, null, null,
-                GameMode.SURVIVAL, false, PlayerProfile.Flight.GROUNDED, 0.2f, 0.1f, null, null, toggles, 0d, defaultBalance);
+
+        PlayerProfile profile = new PlayerProfile(
+                uuid,
+                name,
+                null,
+                skin,
+                joinNumber,
+                now,
+                now,
+                0L,
+                null,
+                null,
+                GameMode.SURVIVAL,
+                false,
+                PlayerProfile.Flight.GROUNDED,
+                0.2f,
+                0.1f,
+                null,
+                null,
+                toggles,
+                0d,
+                defaultBalance
+        );
 
         String sql = "INSERT INTO " + table
                 + " (uuid, name, skin_value, skin_signature, join_number, first_join_at, last_seen_at, "
                 + "game_mode, god_mode, allow_flight, flying, walk_speed, fly_speed, toggles, balance) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, uuid.toString());
             statement.setString(2, name);
@@ -232,22 +340,28 @@ public final class SqlPlayerRepository implements PlayerRepository {
             statement.setDouble(15, defaultBalance);
             statement.executeUpdate();
         }
+
         return profile;
     }
 
     @Override
-    public void updateLastSeen(UUID uuid, Instant lastSeenAt) {
+    public void updateLastSeen(UUID uuid,
+                               Instant lastSeenAt) {
         update(uuid, "last_seen_at = ?", statement -> statement.setLong(1, lastSeenAt.toEpochMilli()));
     }
 
     @Override
-    public void addPlaytime(UUID uuid, long seconds) {
+    public void addPlaytime(UUID uuid,
+                            long seconds) {
         update(uuid, "playtime = playtime + ?", statement -> statement.setLong(1, seconds));
     }
 
     @Override
-    public void updateLastLocation(UUID uuid, Position location) {
-        String sql = "UPDATE " + table + " SET last_world = ?, last_x = ?, last_y = ?, last_z = ?, last_yaw = ?, last_pitch = ? WHERE uuid = ?";
+    public void updateLastLocation(UUID uuid,
+                                   Position location) {
+        String sql = "UPDATE " + table
+                + " SET last_world = ?, last_x = ?, last_y = ?, last_z = ?, last_yaw = ?, last_pitch = ? WHERE uuid = ?";
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, location.world());
@@ -264,8 +378,11 @@ public final class SqlPlayerRepository implements PlayerRepository {
     }
 
     @Override
-    public void updateNickname(UUID uuid, @Nullable String nickname, @Nullable String normalizedNickname) {
+    public void updateNickname(UUID uuid,
+                               @Nullable String nickname,
+                               @Nullable String normalizedNickname) {
         String sql = "UPDATE " + table + " SET nickname = ?, nickname_normalized = ? WHERE uuid = ?";
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, nickname);
@@ -278,23 +395,28 @@ public final class SqlPlayerRepository implements PlayerRepository {
     }
 
     @Override
-    public void updateChatChannel(UUID uuid, @Nullable String channel) {
+    public void updateChatChannel(UUID uuid,
+                                  @Nullable String channel) {
         update(uuid, "chat_channel = ?", statement -> statement.setString(1, channel));
     }
 
     @Override
-    public void updateGameMode(UUID uuid, GameMode gameMode) {
+    public void updateGameMode(UUID uuid,
+                               GameMode gameMode) {
         update(uuid, "game_mode = ?", statement -> statement.setString(1, gameMode.name()));
     }
 
     @Override
-    public void updateGodMode(UUID uuid, boolean enabled) {
+    public void updateGodMode(UUID uuid,
+                              boolean enabled) {
         update(uuid, "god_mode = ?", statement -> statement.setBoolean(1, enabled));
     }
 
     @Override
-    public void updateFlight(UUID uuid, PlayerProfile.Flight flight) {
+    public void updateFlight(UUID uuid,
+                             PlayerProfile.Flight flight) {
         String sql = "UPDATE " + table + " SET allow_flight = ?, flying = ? WHERE uuid = ?";
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setBoolean(1, flight.allowed());
@@ -307,45 +429,60 @@ public final class SqlPlayerRepository implements PlayerRepository {
     }
 
     @Override
-    public void updateWalkSpeed(UUID uuid, float walkSpeed) {
+    public void updateWalkSpeed(UUID uuid,
+                                float walkSpeed) {
         update(uuid, "walk_speed = ?", statement -> statement.setFloat(1, walkSpeed));
     }
 
     @Override
-    public void updateFlySpeed(UUID uuid, float flySpeed) {
+    public void updateFlySpeed(UUID uuid,
+                               float flySpeed) {
         update(uuid, "fly_speed = ?", statement -> statement.setFloat(1, flySpeed));
     }
 
     @Override
-    public void updatePlayerTime(UUID uuid, @Nullable Integer ticks) {
+    public void updatePlayerTime(UUID uuid,
+                                 @Nullable Integer ticks) {
         update(uuid, "player_time = ?", statement -> {
-            if (ticks != null) statement.setInt(1, ticks);
-            else statement.setNull(1, Types.INTEGER);
+            if (ticks != null) {
+                statement.setInt(1, ticks);
+            } else {
+                statement.setNull(1, Types.INTEGER);
+            }
         });
     }
 
     @Override
-    public void updatePlayerWeather(UUID uuid, @Nullable PlayerProfile.PersonalWeather weather) {
-        update(uuid, "player_weather = ?", statement -> statement.setString(1, weather != null ? weather.name() : null));
+    public void updatePlayerWeather(UUID uuid,
+                                    @Nullable PlayerProfile.PersonalWeather weather) {
+        update(
+                uuid,
+                "player_weather = ?",
+                statement -> statement.setString(1, weather != null ? weather.name() : null)
+        );
     }
 
     @Override
-    public void updateToggles(UUID uuid, PlayerProfile.Toggles toggles) {
+    public void updateToggles(UUID uuid,
+                              PlayerProfile.Toggles toggles) {
         update(uuid, "toggles = ?", statement -> statement.setInt(1, toggles.toBits()));
     }
 
     @Override
-    public void updateBalance(UUID uuid, double balance) {
+    public void updateBalance(UUID uuid,
+                              double balance) {
         update(uuid, "balance = ?", statement -> statement.setDouble(1, balance));
     }
 
     @Override
-    public void addBalance(UUID uuid, double amount) {
+    public void addBalance(UUID uuid,
+                           double amount) {
         update(uuid, "balance = balance + ?", statement -> statement.setDouble(1, amount));
     }
 
     @Override
-    public void addPendingPayment(UUID uuid, double amount) {
+    public void addPendingPayment(UUID uuid,
+                                  double amount) {
         update(uuid, "pending_payment = pending_payment + ?", statement -> statement.setDouble(1, amount));
     }
 
@@ -357,6 +494,7 @@ public final class SqlPlayerRepository implements PlayerRepository {
     @Override
     public double totalBalance() {
         String sql = "SELECT SUM(balance) AS total FROM " + table;
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql);
              ResultSet result = statement.executeQuery()) {
@@ -367,21 +505,26 @@ public final class SqlPlayerRepository implements PlayerRepository {
     }
 
     @Override
-    public List<BalanceEntry> topBalances(boolean descending, int limit, double minValue) {
+    public List<BalanceEntry> topBalances(boolean descending,
+                                          int limit,
+                                          double minValue) {
         String direction = descending ? "DESC" : "ASC";
-        String sql = "SELECT uuid, name, nickname, skin_value, skin_signature, balance " +
-                "FROM " + table + " " +
-                "WHERE balance >= ? " +
-                "ORDER BY balance " + direction + ", uuid " + direction +
-                (limit > 0 ? " LIMIT ?" : "");
+        String sql = "SELECT uuid, name, nickname, skin_value, skin_signature, balance "
+                + "FROM " + table + " "
+                + "WHERE balance >= ? "
+                + "ORDER BY balance " + direction + ", uuid " + direction
+                + (limit > 0 ? " LIMIT ?" : "");
 
         List<BalanceEntry> ranked = new ArrayList<>();
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setDouble(1, minValue);
+
             if (limit > 0) {
                 statement.setInt(2, limit);
             }
+
             try (ResultSet rs = statement.executeQuery()) {
                 while (rs.next()) {
                     ranked.add(new BalanceEntry(mapIdentity(rs), rs.getDouble("balance")));
@@ -390,25 +533,31 @@ public final class SqlPlayerRepository implements PlayerRepository {
         } catch (SQLException e) {
             throw new RuntimeException("Could not load top balances", e);
         }
+
         return ranked;
     }
 
     @Override
-    public List<PlaytimeEntry> topPlaytimes(boolean descending, int limit, long minSeconds) {
+    public List<PlaytimeEntry> topPlaytimes(boolean descending,
+                                            int limit,
+                                            long minSeconds) {
         String direction = descending ? "DESC" : "ASC";
-        String sql = "SELECT uuid, name, nickname, skin_value, skin_signature, playtime " +
-                "FROM " + table + " " +
-                "WHERE playtime >= ? " +
-                "ORDER BY playtime " + direction + ", uuid " + direction +
-                (limit > 0 ? " LIMIT ?" : "");
+        String sql = "SELECT uuid, name, nickname, skin_value, skin_signature, playtime "
+                + "FROM " + table + " "
+                + "WHERE playtime >= ? "
+                + "ORDER BY playtime " + direction + ", uuid " + direction
+                + (limit > 0 ? " LIMIT ?" : "");
 
         List<PlaytimeEntry> ranked = new ArrayList<>();
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setLong(1, minSeconds);
+
             if (limit > 0) {
                 statement.setInt(2, limit);
             }
+
             try (ResultSet rs = statement.executeQuery()) {
                 while (rs.next()) {
                     ranked.add(new PlaytimeEntry(mapIdentity(rs), rs.getLong("playtime")));
@@ -417,6 +566,7 @@ public final class SqlPlayerRepository implements PlayerRepository {
         } catch (SQLException e) {
             throw new RuntimeException("Could not load top playtimes", e);
         }
+
         return ranked;
     }
 
@@ -425,13 +575,18 @@ public final class SqlPlayerRepository implements PlayerRepository {
         if (uuids.isEmpty()) {
             return 0;
         }
+
         List<String> ids = uuids.stream().map(UUID::toString).toList();
         String placeholders = ids.stream().map(u -> "?").collect(Collectors.joining(", "));
+
         try (Connection connection = dataSource.getConnection();
-             PreparedStatement statement = connection.prepareStatement("DELETE FROM " + table + " WHERE uuid IN (" + placeholders + ")")) {
+             PreparedStatement statement = connection.prepareStatement(
+                     "DELETE FROM " + table + " WHERE uuid IN (" + placeholders + ")"
+             )) {
             for (int i = 0; i < ids.size(); i++) {
                 statement.setString(i + 1, ids.get(i));
             }
+
             return statement.executeUpdate();
         } catch (SQLException e) {
             throw new IllegalStateException("Could not bulk-delete players", e);
@@ -441,18 +596,23 @@ public final class SqlPlayerRepository implements PlayerRepository {
     // Storage backend
 
     @Override
-    public void importProfile(PlayerProfile profile, @Nullable String normalizedNickname) {
+    public void importProfile(PlayerProfile profile,
+                              @Nullable String normalizedNickname) {
         try (Connection connection = dataSource.getConnection()) {
             try (PreparedStatement update = connection.prepareStatement(
-                    "UPDATE " + table + " SET " + PROFILE_ASSIGNMENTS + " WHERE uuid = ?")) {
+                    "UPDATE " + table + " SET " + PROFILE_ASSIGNMENTS + " WHERE uuid = ?"
+            )) {
                 bindProfile(update, 1, profile, normalizedNickname);
                 update.setString(PROFILE_COLUMNS.size() + 1, profile.uuid().toString());
+
                 if (update.executeUpdate() > 0) {
                     return;
                 }
             }
+
             try (PreparedStatement insert = connection.prepareStatement(
-                    "INSERT INTO " + table + " (" + PROFILE_INSERT_COLUMNS + ") VALUES (" + PROFILE_INSERT_VALUES + ")")) {
+                    "INSERT INTO " + table + " (" + PROFILE_INSERT_COLUMNS + ") VALUES (" + PROFILE_INSERT_VALUES + ")"
+            )) {
                 insert.setString(1, profile.uuid().toString());
                 bindProfile(insert, 2, profile, normalizedNickname);
                 insert.executeUpdate();
@@ -466,12 +626,15 @@ public final class SqlPlayerRepository implements PlayerRepository {
     public void syncJoinSequence() {
         try (Connection connection = dataSource.getConnection()) {
             int highest;
+
             try (PreparedStatement statement = connection.prepareStatement(
-                    "SELECT COALESCE(MAX(join_number), 0) FROM " + table);
+                    "SELECT COALESCE(MAX(join_number), 0) FROM " + table
+            );
                  ResultSet result = statement.executeQuery()) {
                 result.next();
                 highest = result.getInt(1);
             }
+
             SqlSequence.raiseTo(connection, sequences, JOIN_SEQUENCE, highest);
         } catch (SQLException e) {
             throw new IllegalStateException("Could not realign the join number sequence", e);
@@ -479,9 +642,12 @@ public final class SqlPlayerRepository implements PlayerRepository {
     }
 
     // binds every PROFILE_COLUMNS value, in that order, starting at offset
-    private void bindProfile(PreparedStatement statement, int offset, PlayerProfile profile,
+    private void bindProfile(PreparedStatement statement,
+                             int offset,
+                             PlayerProfile profile,
                              @Nullable String normalizedNickname) throws SQLException {
         int i = offset;
+
         statement.setString(i++, profile.name());
         statement.setString(i++, profile.nickname());
         statement.setString(i++, normalizedNickname);
@@ -493,6 +659,7 @@ public final class SqlPlayerRepository implements PlayerRepository {
         statement.setLong(i++, profile.playtimeSeconds());
 
         Position last = profile.lastLocation();
+
         if (last != null) {
             statement.setString(i++, last.world());
             statement.setDouble(i++, last.x());
@@ -516,11 +683,13 @@ public final class SqlPlayerRepository implements PlayerRepository {
         statement.setBoolean(i++, profile.flight().flying());
         statement.setFloat(i++, profile.walkSpeed());
         statement.setFloat(i++, profile.flySpeed());
+
         if (profile.playerTime() != null) {
             statement.setInt(i++, profile.playerTime());
         } else {
             statement.setNull(i++, Types.INTEGER);
         }
+
         statement.setString(i++, profile.playerWeather() != null ? profile.playerWeather().name() : null);
         statement.setInt(i++, profile.toggles().toBits());
         statement.setDouble(i++, profile.pendingPayment());
@@ -530,17 +699,23 @@ public final class SqlPlayerRepository implements PlayerRepository {
     // Bulk balance operations
 
     @Override
-    public int addBalanceToAll(double amount, double min, double max) {
+    public int addBalanceToAll(double amount,
+                               double min,
+                               double max) {
         if (amount >= 0 && max != -1) {
             return updateAllBalances(
                     "CASE WHEN balance >= ? THEN balance WHEN balance + ? > ? THEN ? ELSE balance + ? END",
-                    max, amount, max, max, amount);
+                    max, amount, max, max, amount
+            );
         }
+
         if (amount < 0 && min != -1) {
             return updateAllBalances(
                     "CASE WHEN balance <= ? THEN balance WHEN balance + ? < ? THEN ? ELSE balance + ? END",
-                    min, amount, min, min, amount);
+                    min, amount, min, min, amount
+            );
         }
+
         return updateAllBalances("balance + ?", amount);
     }
 
@@ -554,13 +729,16 @@ public final class SqlPlayerRepository implements PlayerRepository {
         return setBalanceForAll(defaultBalance);
     }
 
-    private int updateAllBalances(String expression, double... values) {
+    private int updateAllBalances(String expression,
+                                  double... values) {
         String sql = "UPDATE " + table + " SET balance = " + expression;
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             for (int i = 0; i < values.length; i++) {
                 statement.setDouble(i + 1, values[i]);
             }
+
             return statement.executeUpdate();
         } catch (SQLException e) {
             throw new IllegalStateException("Could not bulk-update balances", e);
@@ -571,11 +749,15 @@ public final class SqlPlayerRepository implements PlayerRepository {
 
     @FunctionalInterface
     private interface Binder {
+
         void bind(PreparedStatement statement) throws SQLException;
     }
 
-    private void update(UUID uuid, String assignment, Binder binder) {
+    private void update(UUID uuid,
+                        String assignment,
+                        Binder binder) {
         String sql = "UPDATE " + table + " SET " + assignment + " WHERE uuid = ?";
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             binder.bind(statement);
@@ -593,7 +775,11 @@ public final class SqlPlayerRepository implements PlayerRepository {
                 UUID.fromString(rs.getString("uuid")),
                 rs.getString("name"),
                 rs.getString("nickname"),
-                new PlayerProfile.Skin(rs.getString("skin_value"), rs.getString("skin_signature")));
+                new PlayerProfile.Skin(
+                        rs.getString("skin_value"),
+                        rs.getString("skin_signature")
+                )
+        );
     }
 
     private PlayerProfile mapProfile(ResultSet rs) throws SQLException {
@@ -601,7 +787,10 @@ public final class SqlPlayerRepository implements PlayerRepository {
                 UUID.fromString(rs.getString("uuid")),
                 rs.getString("name"),
                 rs.getString("nickname"),
-                new PlayerProfile.Skin(rs.getString("skin_value"), rs.getString("skin_signature")),
+                new PlayerProfile.Skin(
+                        rs.getString("skin_value"),
+                        rs.getString("skin_signature")
+                ),
                 rs.getInt("join_number"),
                 Instant.ofEpochMilli(rs.getLong("first_join_at")),
                 Instant.ofEpochMilli(rs.getLong("last_seen_at")),
@@ -610,7 +799,10 @@ public final class SqlPlayerRepository implements PlayerRepository {
                 rs.getString("chat_channel"),
                 GameMode.valueOf(rs.getString("game_mode")),
                 rs.getBoolean("god_mode"),
-                new PlayerProfile.Flight(rs.getBoolean("allow_flight"), rs.getBoolean("flying")),
+                new PlayerProfile.Flight(
+                        rs.getBoolean("allow_flight"),
+                        rs.getBoolean("flying")
+                ),
                 rs.getFloat("walk_speed"),
                 rs.getFloat("fly_speed"),
                 getNullableInt(rs, "player_time"),
@@ -623,18 +815,27 @@ public final class SqlPlayerRepository implements PlayerRepository {
 
     private Position mapLocation(ResultSet rs) throws SQLException {
         String world = rs.getString("last_world");
+
         if (world == null) {
             return null;
         }
-        return new Position(world, rs.getDouble("last_x"), rs.getDouble("last_y"), rs.getDouble("last_z"),
-                rs.getFloat("last_yaw"), rs.getFloat("last_pitch"));
+
+        return new Position(
+                world,
+                rs.getDouble("last_x"),
+                rs.getDouble("last_y"),
+                rs.getDouble("last_z"),
+                rs.getFloat("last_yaw"),
+                rs.getFloat("last_pitch")
+        );
     }
 
     private PlayerProfile.PersonalWeather mapWeather(String raw) {
         return raw != null ? PlayerProfile.PersonalWeather.valueOf(raw) : null;
     }
 
-    private Integer getNullableInt(ResultSet rs, String column) throws SQLException {
+    private Integer getNullableInt(ResultSet rs,
+                                   String column) throws SQLException {
         int value = rs.getInt(column);
         return rs.wasNull() ? null : value;
     }

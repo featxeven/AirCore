@@ -11,7 +11,8 @@ public interface DisplayTagHandler {
     boolean available(Player sender);
 
     /** adds this tag's placeholders */
-    void contribute(Player sender, Map<String, String> placeholders);
+    void contribute(Player sender,
+                    Map<String, String> placeholders);
 
     /** snapshot of what a click on this tag should reopen, if it supports clicking right now */
     Optional<DisplayTagClickContext> click(Player sender);

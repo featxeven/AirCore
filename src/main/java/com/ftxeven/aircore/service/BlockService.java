@@ -21,13 +21,23 @@ import java.util.function.Consumer;
 
 public final class BlockService {
 
-    public enum Result { BLOCKED, ALREADY_BLOCKED, LIMIT_REACHED, EXEMPT, UNBLOCKED, NOT_BLOCKED, SELF }
+    public enum Result {
+        BLOCKED,
+        ALREADY_BLOCKED,
+        LIMIT_REACHED,
+        EXEMPT,
+        UNBLOCKED,
+        NOT_BLOCKED,
+        SELF
+    }
 
     private final CacheManager cache;
     private final ConfigManager configs;
     private final PlayerService players;
 
-    public BlockService(CacheManager cache, ConfigManager configs, PlayerService players) {
+    public BlockService(CacheManager cache,
+                        ConfigManager configs,
+                        PlayerService players) {
         this.cache = cache;
         this.configs = configs;
         this.players = players;
@@ -43,7 +53,8 @@ public final class BlockService {
         cache.blocks().release(uuid);
     }
 
-    public boolean isBlocked(UUID owner, UUID target) {
+    public boolean isBlocked(UUID owner,
+                             UUID target) {
         return cache.blocks().isBlocked(owner, target);
     }
 
@@ -60,39 +71,62 @@ public final class BlockService {
     }
 
     public int maxBlocked(Permissible permissible) {
-        double resolved = PermissionTiers.resolveTier(permissible, Permissions.Bypass.BLOCK_LIMIT, configuredMaxBlocked());
+        double resolved = PermissionTiers.resolveTier(
+                permissible,
+                Permissions.Bypass.BLOCK_LIMIT,
+                configuredMaxBlocked());
+
         return (int) resolved;
     }
 
-    public boolean atLimit(UUID owner, Permissible permissible) {
+    public boolean atLimit(UUID owner,
+                           Permissible permissible) {
         int limit = maxBlocked(permissible);
+
         return limit >= 0 && countBlocked(owner) >= limit;
     }
 
-    public void block(UUID owner, UUID target, Player initiator, Consumer<Result> callback) {
+    public void block(UUID owner,
+                      UUID target,
+                      Player initiator,
+                      Consumer<Result> callback) {
         if (owner.equals(target)) {
             callback.accept(Result.SELF);
             return;
         }
-        int limit = maxBlocked(initiator); // the initiator's permissions, on the initiator's thread
 
-        OfflinePermissions.has(target, Permissions.Bypass.BLOCK, exempt ->
-                Scheduler.runEntity(initiator, () ->
-                        callback.accept(exempt ? Result.EXEMPT : finishBlock(owner, target, limit))));
+        // the initiator's permissions, on the initiator's thread
+        int limit = maxBlocked(initiator);
+
+        OfflinePermissions.has(
+                target,
+                Permissions.Bypass.BLOCK,
+                exempt -> Scheduler.runEntity(initiator, () -> callback.accept(exempt
+                        ? Result.EXEMPT
+                        : finishBlock(owner, target, limit))));
     }
 
-    private Result finishBlock(UUID owner, UUID target, int limit) {
+    private Result finishBlock(UUID owner,
+                               UUID target,
+                               int limit) {
         if (isBlocked(owner, target)) {
             return Result.ALREADY_BLOCKED;
         }
+
         if (limit >= 0 && countBlocked(owner) >= limit) {
             return Result.LIMIT_REACHED;
         }
-        return cache.blocks().block(owner, target) ? Result.BLOCKED : Result.ALREADY_BLOCKED;
+
+        return cache.blocks().block(owner, target)
+                ? Result.BLOCKED
+                : Result.ALREADY_BLOCKED;
     }
 
-    public Result unblock(UUID owner, UUID target) {
-        return cache.blocks().unblock(owner, target) ? Result.UNBLOCKED : Result.NOT_BLOCKED;
+    public Result unblock(UUID owner,
+                          UUID target) {
+        return cache.blocks().unblock(owner, target)
+                ? Result.UNBLOCKED
+                : Result.NOT_BLOCKED;
     }
 
     public int unblockAll(UUID owner) {
@@ -111,25 +145,38 @@ public final class BlockService {
         };
     }
 
-    /** For callers already on the initiator's own thread */
-    public boolean blocksInteraction(MainConfig.BlockAction action, UUID owner, Player initiator) {
-        return blocksInteraction(action, owner, initiator.getUniqueId(), initiator.hasPermission(Permissions.Bypass.BLOCK));
+    /** for callers already on the initiator's own thread */
+    public boolean blocksInteraction(MainConfig.BlockAction action,
+                                     UUID owner,
+                                     Player initiator) {
+        return blocksInteraction(
+                action,
+                owner,
+                initiator.getUniqueId(),
+                initiator.hasPermission(Permissions.Bypass.BLOCK));
     }
 
-    public boolean blocksInteraction(MainConfig.BlockAction action, UUID owner, UUID initiator, boolean bypasses) {
+    public boolean blocksInteraction(MainConfig.BlockAction action,
+                                     UUID owner,
+                                     UUID initiator,
+                                     boolean bypasses) {
         if (owner.equals(initiator)) {
             return false;
         }
+
         if (!configs.main().utilityDefaults().blocking().actions().applies(action)) {
             return false;
         }
+
         if (bypasses) {
             return false;
         }
+
         return isBlocked(owner, initiator);
     }
 
-    public List<String> blockedPlayerNames(UUID owner, String limitParam) {
+    public List<String> blockedPlayerNames(UUID owner,
+                                           String limitParam) {
         Set<UUID> blocked = blockedBy(owner);
         Map<UUID, PlayerProfile> profiles = players.findAll(blocked);
 
@@ -142,10 +189,14 @@ public final class BlockService {
         return limited(names, limitParam);
     }
 
-    private static List<String> limited(List<String> values, String param) {
+    private static List<String> limited(List<String> values,
+                                        String param) {
         try {
             int limit = Integer.parseInt(param);
-            return values.size() > limit ? values.subList(0, limit) : values;
+
+            return values.size() > limit
+                    ? values.subList(0, limit)
+                    : values;
         } catch (NumberFormatException e) {
             return values;
         }

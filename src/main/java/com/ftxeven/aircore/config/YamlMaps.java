@@ -13,17 +13,21 @@ public final class YamlMaps {
         if (raw instanceof ConfigurationSection section) {
             return section;
         }
+
         MemoryConfiguration section = new MemoryConfiguration();
         if (raw instanceof Map<?, ?> map) {
             populate(section, map);
         }
+
         return section;
     }
 
-    private static void populate(ConfigurationSection section, Map<?, ?> map) {
+    private static void populate(ConfigurationSection section,
+                                 Map<?, ?> map) {
         for (Map.Entry<?, ?> entry : map.entrySet()) {
             String key = String.valueOf(entry.getKey());
             Object value = entry.getValue();
+
             if (value instanceof Map<?, ?> nested) {
                 populate(section.createSection(key), nested);
             } else {

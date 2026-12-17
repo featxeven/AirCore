@@ -28,7 +28,10 @@ public final class DeleteAction implements ConfirmableAction {
     private final ServiceManager services;
     private final Logger logger;
 
-    public DeleteAction(ConfigManager configs, Supplier<HomesModule> homes, ServiceManager services, Logger logger) {
+    public DeleteAction(ConfigManager configs,
+                        Supplier<HomesModule> homes,
+                        ServiceManager services,
+                        Logger logger) {
         this.configs = configs;
         this.homes = homes;
         this.services = services;
@@ -41,6 +44,7 @@ public final class DeleteAction implements ConfirmableAction {
         if (type == null) {
             return;
         }
+
         switch (type) {
             case "home" -> deleteHome(context, args);
             default -> ActionArgs.warnUnknownType(context, VERB, type);
@@ -48,11 +52,13 @@ public final class DeleteAction implements ConfirmableAction {
     }
 
     @Override
-    public Decision decide(GuiActionContext context, Map<String, String> args) {
+    public Decision decide(GuiActionContext context,
+                           Map<String, String> args) {
         String type = ActionArgs.requireType(context, VERB, args);
         if (type == null) {
             return Decision.immediate();
         }
+
         return switch (type) {
             case "home" -> decideHome(context, args);
             default -> {
@@ -64,7 +70,8 @@ public final class DeleteAction implements ConfirmableAction {
 
     // home
 
-    private void deleteHome(GuiActionContext context, String args) {
+    private void deleteHome(GuiActionContext context,
+                            String args) {
         String homeName = ActionSupport.resolveArgOrAttribute(context, args, "id");
         if (homeName == null) {
             logger.warning("Action '[delete] type:home' has no 'id:' argument and this screen has no home "
@@ -80,34 +87,51 @@ public final class DeleteAction implements ConfirmableAction {
             notifyStale(context, homeName); // stale click on a screen the player no longer has access to
             return;
         }
+
         if (!homes.get().delete(owner, homeName)) {
             notifyStale(context, homeName); // already gone
             return;
         }
 
         if (self) {
-            context.messenger().send(player, configs.lang().get("homes.deleted.self"), Map.of("name", homeName));
+            context.messenger().send(
+                    player,
+                    configs.lang().get("homes.deleted.self"),
+                    Map.of("name", homeName));
             return;
         }
 
         Map<String, String> forAdmin = targetPlaceholders(owner);
         forAdmin.put("name", homeName);
-        context.messenger().send(player, configs.lang().get("homes.deleted.other"), forAdmin);
+
+        context.messenger().send(
+                player,
+                configs.lang().get("homes.deleted.other"),
+                forAdmin);
 
         Player target = Bukkit.getPlayer(owner);
         if (target != null) {
             Map<String, String> forTarget = new LinkedHashMap<>();
             services.players().formatDisplayName(forTarget, "player", player.getUniqueId());
             forTarget.put("name", homeName);
-            context.messenger().send(target, configs.lang().get("homes.deleted.by"), forTarget);
+
+            context.messenger().send(
+                    target,
+                    configs.lang().get("homes.deleted.by"),
+                    forTarget);
         }
     }
 
-    private void notifyStale(GuiActionContext context, String homeName) {
-        context.messenger().send(context.viewer(), configs.lang().get("errors.general.stale-entry"), Map.of("name", homeName));
+    private void notifyStale(GuiActionContext context,
+                             String homeName) {
+        context.messenger().send(
+                context.viewer(),
+                configs.lang().get("errors.general.stale-entry"),
+                Map.of("name", homeName));
     }
 
-    private Decision decideHome(GuiActionContext context, Map<String, String> args) {
+    private Decision decideHome(GuiActionContext context,
+                                Map<String, String> args) {
         String homeName = args.get("id");
         if (homeName == null || homeName.isBlank()) {
             return Decision.immediate();
@@ -120,19 +144,27 @@ public final class DeleteAction implements ConfirmableAction {
         if (!self && !player.hasPermission(TARGET_PERMISSION)) {
             return Decision.immediate();
         }
+
         Home home = homes.get().find(owner, homeName).orElse(null);
         if (home == null) {
             return Decision.immediate();
         }
 
-        Map<String, String> placeholders = self ? new LinkedHashMap<>() : targetPlaceholders(owner);
+        Map<String, String> placeholders = self
+                ? new LinkedHashMap<>()
+                : targetPlaceholders(owner);
+
         placeholders.putAll(GuiPlaceholders.home(home, configs.main().formatting()));
-        return Decision.needsConfirmation(placeholders, GuiFlags.forHome(player, configs.filter(), owner, home, homes.get().homeResolver(owner)));
+
+        return Decision.needsConfirmation(
+                placeholders,
+                GuiFlags.forHome(player, configs.filter(), owner, home, homes.get().homeResolver(owner)));
     }
 
     private Map<String, String> targetPlaceholders(UUID targetUuid) {
         Map<String, String> placeholders = new LinkedHashMap<>();
         services.players().formatDisplayName(placeholders, "target", targetUuid);
+
         return placeholders;
     }
 }

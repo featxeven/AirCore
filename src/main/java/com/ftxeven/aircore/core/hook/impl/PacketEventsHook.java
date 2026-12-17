@@ -19,7 +19,10 @@ import java.util.logging.Logger;
 
 public final class PacketEventsHook extends PacketListenerAbstract implements GuiManager.TitleUpdater {
 
-    private record Window(int id, int type) {}
+    private record Window(
+            int id,
+            int type
+    ) {}
 
     private final Logger logger;
     private final Map<UUID, Window> windows = new ConcurrentHashMap<>();
@@ -37,14 +40,24 @@ public final class PacketEventsHook extends PacketListenerAbstract implements Gu
     }
 
     @Override
-    public boolean update(Player viewer, Component title) {
+    public boolean update(Player viewer,
+                          Component title) {
         Window window = windows.get(viewer.getUniqueId());
+
         if (window == null) {
             return false;
         }
+
         try {
-            PacketEvents.getAPI().getPlayerManager().sendPacket(viewer,
-                    new WrapperPlayServerOpenWindow(window.id(), window.type(), title));
+            PacketEvents.getAPI().getPlayerManager().sendPacket(
+                    viewer,
+                    new WrapperPlayServerOpenWindow(
+                            window.id(),
+                            window.type(),
+                            title
+                    )
+            );
+
             viewer.updateInventory(); // the client clears the window on a new screen, resend contents and cursor
             return true;
         } catch (RuntimeException | LinkageError e) {
@@ -67,18 +80,26 @@ public final class PacketEventsHook extends PacketListenerAbstract implements Gu
         if (event.getPacketType() != PacketType.Play.Server.OPEN_WINDOW) {
             return;
         }
+
         User user = event.getUser();
         UUID uuid = user != null ? user.getUUID() : null;
+
         if (uuid == null) {
             return;
         }
+
         WrapperPlayServerOpenWindow packet = new WrapperPlayServerOpenWindow(event);
-        windows.put(uuid, new Window(packet.getContainerId(), packet.getType()));
+
+        windows.put(uuid, new Window(
+                packet.getContainerId(),
+                packet.getType()
+        ));
     }
 
     @Override
     public void onUserDisconnect(UserDisconnectEvent event) {
         UUID uuid = event.getUser().getUUID();
+
         if (uuid != null) {
             windows.remove(uuid);
         }

@@ -21,7 +21,9 @@ public abstract class BaseHoldingGui implements GuiRenderer.DynamicRenderer {
     protected final PluginGuiManager guis;
     private final HoldingKind kind;
 
-    protected BaseHoldingGui(ServiceManager services, PluginGuiManager guis, HoldingKind kind) {
+    protected BaseHoldingGui(ServiceManager services,
+                             PluginGuiManager guis,
+                             HoldingKind kind) {
         this.services = services;
         this.guis = guis;
         this.kind = kind;
@@ -35,18 +37,22 @@ public abstract class BaseHoldingGui implements GuiRenderer.DynamicRenderer {
         return services.holding();
     }
 
-    protected HoldingContainerRenderer attachSlots(Player viewer, GuiSession session, Set<Integer> slots) {
+    protected HoldingContainerRenderer attachSlots(Player viewer,
+                                                   GuiSession session,
+                                                   Set<Integer> slots) {
         HoldingContainerRenderer container = session.attribute(ATTR_CONTAINER, HoldingContainerRenderer.class);
         if (container == null) {
             container = new HoldingContainerRenderer(viewer, guis.guis()::session, holding(), kind, List.copyOf(slots));
             session.attribute(ATTR_CONTAINER, container);
         }
+
         session.attachLiveContainer(container);
         container.initialize(session);
         return container;
     }
 
-    protected void retainHolding(Player viewer, GuiSession session) {
+    protected void retainHolding(Player viewer,
+                                 GuiSession session) {
         attachSlots(viewer, session, Set.of());
     }
 
@@ -65,14 +71,18 @@ public abstract class BaseHoldingGui implements GuiRenderer.DynamicRenderer {
                 total += item.getAmount();
             }
         }
+
         return total;
     }
 
-    public static ItemStack[] held(HoldingService holding, Player viewer, HoldingKind kind) {
+    public static ItemStack[] held(HoldingService holding,
+                                   Player viewer,
+                                   HoldingKind kind) {
         return holding.snapshot(viewer.getUniqueId(), kind, MAX_SNAPSHOT_SIZE);
     }
 
-    public static ItemStack[] combined(ItemStack[] first, ItemStack[] second) {
+    public static ItemStack[] combined(ItemStack[] first,
+                                       ItemStack[] second) {
         ItemStack[] merged = new ItemStack[first.length + second.length];
         System.arraycopy(first, 0, merged, 0, first.length);
         System.arraycopy(second, 0, merged, first.length, second.length);

@@ -7,23 +7,29 @@ import java.util.UUID;
 
 public interface BlockRepository {
 
-    record Entry(UUID blocked, Instant blockedAt) {}
+    record Entry(UUID blocked,
+                 Instant blockedAt) {}
 
     Set<UUID> blockedBy(UUID owner);
 
     List<Entry> export(UUID owner);
 
-    boolean isBlocked(UUID owner, UUID target);
+    boolean isBlocked(UUID owner,
+                      UUID target);
 
     int countBlocked(UUID owner);
 
-    default boolean block(UUID owner, UUID target) {
+    default boolean block(UUID owner,
+                          UUID target) {
         return block(owner, target, Instant.now());
     }
 
-    boolean block(UUID owner, UUID target, Instant blockedAt);
+    boolean block(UUID owner,
+                  UUID target,
+                  Instant blockedAt);
 
-    boolean unblock(UUID owner, UUID target);
+    boolean unblock(UUID owner,
+                    UUID target);
 
     int unblockAll(UUID owner);
 }

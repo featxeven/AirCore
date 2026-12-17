@@ -4,7 +4,14 @@ package com.ftxeven.aircore.command.player.utilities;
 final class Headings {
 
     private static final String[] KEYS = {
-            "north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"
+            "north",
+            "north-east",
+            "east",
+            "south-east",
+            "south",
+            "south-west",
+            "west",
+            "north-west"
     };
 
     private Headings() {
@@ -14,7 +21,8 @@ final class Headings {
         return normalize(yaw + 180.0);
     }
 
-    static double bearingTo(double dx, double dz) {
+    static double bearingTo(double dx,
+                            double dz) {
         return normalize(Math.toDegrees(Math.atan2(dx, -dz)));
     }
 

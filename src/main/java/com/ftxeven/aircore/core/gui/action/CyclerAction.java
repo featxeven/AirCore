@@ -19,17 +19,20 @@ public abstract class CyclerAction implements ActionRegistry.Handler<GuiActionCo
     }
 
     @Override
-    public final void execute(GuiActionContext context, String args) {
+    public final void execute(GuiActionContext context,
+                              String args) {
         Map<String, String> parsed = ActionTokens.parse(args);
 
         Dimensions dimensions = dimensionsFor(context, parsed);
         if (dimensions == null) {
             return; // missing or unknown 'type:' - already warned
         }
+
         String verb = "[" + name + "] type:" + parsed.get("type");
 
         String by = parsed.get("by");
         String to = parsed.get("to");
+
         if (by == null || to == null) {
             context.logger().warning(verb + " action on item '" + context.itemKey() + "' in GUI '" + context.guiId()
                     + "' requires both 'by:' and 'to:' (got '" + args + "') - it will not do anything until this is fixed");
@@ -38,6 +41,7 @@ public abstract class CyclerAction implements ActionRegistry.Handler<GuiActionCo
 
         String dimension = by.toLowerCase(Locale.ROOT);
         String attribute = dimensions.attribute(dimension);
+
         if (attribute == null) {
             context.logger().warning(verb + " action on item '" + context.itemKey() + "' in GUI '" + context.guiId()
                     + "' has unknown dimension 'by:" + by + "' - it will not do anything until this is fixed");
@@ -46,12 +50,19 @@ public abstract class CyclerAction implements ActionRegistry.Handler<GuiActionCo
 
         GuiSession session = context.session();
         List<String> keys = dimensions.options(session, dimension);
+
         if (keys == null || keys.isEmpty()) {
             return; // this screen doesn't offer that dimension right now
         }
 
         String current = session.attribute(attribute, String.class);
-        String next = Cycle.resolve(keys, current, to, context.logger(), verb + " action (by:" + dimension + ")");
+        String next = Cycle.resolve(
+                keys,
+                current,
+                to,
+                context.logger(),
+                verb + " action (by:" + dimension + ")");
+
         if (next == null) {
             return;
         }
@@ -60,14 +71,20 @@ public abstract class CyclerAction implements ActionRegistry.Handler<GuiActionCo
 
         GuiContext back = session.navBack();
         if (back != null) {
-            context.manager().lockContextFields(context.viewer().getUniqueId(), back.screen(), null, Map.of(attribute, next));
+            context.manager().lockContextFields(
+                    context.viewer().getUniqueId(),
+                    back.screen(),
+                    null,
+                    Map.of(attribute, next));
         }
 
         context.manager().refresh(context.viewer());
     }
 
     // resolves 'type:' to the dimensions that type offers
-    protected abstract @Nullable Dimensions dimensionsFor(GuiActionContext context, Map<String, String> args);
+
+    protected abstract @Nullable Dimensions dimensionsFor(GuiActionContext context,
+                                                          Map<String, String> args);
 
     public interface Dimensions {
 
@@ -75,6 +92,7 @@ public abstract class CyclerAction implements ActionRegistry.Handler<GuiActionCo
         @Nullable String attribute(String dimension);
 
         // ordered option keys
-        @Nullable List<String> options(GuiSession session, String dimension);
+        @Nullable List<String> options(GuiSession session,
+                                       String dimension);
     }
 }

@@ -28,18 +28,26 @@ public final class WorthItemsConfig extends BaseConfig {
     @Override
     protected void read(ConfigurationSection yaml) {
         materials = readMaterials(yaml.getConfigurationSection("materials"));
+
         List<WorthRule> rules = readCustom(yaml.getList("custom"));
         custom = rules;
         categoryTags = indexCategories(rules);
     }
 
-    public Map<String, Double> materials() { return materials; }
+    public Map<String, Double> materials() {
+        return materials;
+    }
 
-    public List<WorthRule> customRules() { return custom; }
+    public List<WorthRule> customRules() {
+        return custom;
+    }
 
     public OptionalDouble findMaterial(String key) {
         Double value = materials.get(key.toLowerCase(Locale.ROOT));
-        return value != null ? OptionalDouble.of(value) : OptionalDouble.empty();
+
+        return value != null
+                ? OptionalDouble.of(value)
+                : OptionalDouble.empty();
     }
 
     public Set<String> categoriesOf(String key) {
@@ -52,20 +60,31 @@ public final class WorthItemsConfig extends BaseConfig {
         if (sec == null) {
             return Map.of();
         }
+
         Map<String, Double> map = new LinkedHashMap<>();
+
         for (String key : sec.getKeys(false)) {
             Object raw = sec.get(key);
+
             if (!(raw instanceof Number number)) {
-                plugin.getLogger().warning("Invalid worth '" + raw + "' for '" + key + "' in " + fileName() + " (materials." + key + "), skipping");
+                plugin.getLogger().warning(
+                        "Invalid worth '" + raw + "' for '" + key + "' in " + fileName()
+                                + " (materials." + key + "), skipping");
                 continue;
             }
+
             double value = number.doubleValue();
+
             if (value < 0) {
-                plugin.getLogger().warning("Worth for '" + key + "' in " + fileName() + " (materials." + key + ") can't be negative, skipping");
+                plugin.getLogger().warning(
+                        "Worth for '" + key + "' in " + fileName()
+                                + " (materials." + key + ") can't be negative, skipping");
                 continue;
             }
+
             map.put(key.toLowerCase(Locale.ROOT), value);
         }
+
         return Collections.unmodifiableMap(map);
     }
 
@@ -73,29 +92,44 @@ public final class WorthItemsConfig extends BaseConfig {
         if (raw == null) {
             return List.of();
         }
+
         List<WorthRule> parsed = new ArrayList<>();
+
         for (int i = 0; i < raw.size(); i++) {
             if (!(raw.get(i) instanceof Map<?, ?> map)) {
-                plugin.getLogger().warning("Entry #" + (i + 1) + " under 'custom' in " + fileName() + " is not a valid map, skipping");
+                plugin.getLogger().warning(
+                        "Entry #" + (i + 1) + " under 'custom' in " + fileName()
+                                + " is not a valid map, skipping");
                 continue;
             }
+
             WorthRule rule = readRule(map, i + 1);
+
             if (rule != null) {
                 parsed.add(rule);
             }
         }
+
         return List.copyOf(parsed);
     }
 
-    private WorthRule readRule(Map<?, ?> map, int index) {
+    private WorthRule readRule(Map<?, ?> map,
+                               int index) {
         Object worthRaw = map.get("worth");
+
         if (!(worthRaw instanceof Number number)) {
-            plugin.getLogger().warning("Custom rule #" + index + " in " + fileName() + " is missing a valid 'worth' value, skipping");
+            plugin.getLogger().warning(
+                    "Custom rule #" + index + " in " + fileName()
+                            + " is missing a valid 'worth' value, skipping");
             return null;
         }
+
         double worth = number.doubleValue();
+
         if (worth < 0) {
-            plugin.getLogger().warning("Custom rule #" + index + " in " + fileName() + " has a negative 'worth', skipping");
+            plugin.getLogger().warning(
+                    "Custom rule #" + index + " in " + fileName()
+                            + " has a negative 'worth', skipping");
             return null;
         }
 
@@ -107,11 +141,12 @@ public final class WorthItemsConfig extends BaseConfig {
                 stringList(map, "nbt-keys"),
                 stringList(map, "custom-model-data"),
                 stringList(map, "item-models"),
-                stringList(map, "plugin-items")
-        );
+                stringList(map, "plugin-items"));
 
         if (match.isEmpty()) {
-            plugin.getLogger().warning("Custom rule #" + index + " in " + fileName() + " has no match conditions, skipping");
+            plugin.getLogger().warning(
+                    "Custom rule #" + index + " in " + fileName()
+                            + " has no match conditions, skipping");
             return null;
         }
 
@@ -120,27 +155,35 @@ public final class WorthItemsConfig extends BaseConfig {
 
     private Map<String, Set<String>> indexCategories(List<WorthRule> rules) {
         Map<String, Set<String>> index = new HashMap<>();
+
         for (WorthRule rule : rules) {
             if (rule.categories().isEmpty()) {
                 continue;
             }
+
             for (String material : rule.match().materials()) {
                 index.computeIfAbsent(material.toLowerCase(Locale.ROOT), key -> new LinkedHashSet<>())
                         .addAll(rule.categories());
             }
         }
+
         index.replaceAll((key, categories) -> Set.copyOf(categories));
+
         return Map.copyOf(index);
     }
 
-    private List<String> stringList(Map<?, ?> map, String key) {
+    private List<String> stringList(Map<?, ?> map,
+                                    String key) {
         if (!(map.get(key) instanceof List<?> list)) {
             return List.of();
         }
+
         List<String> values = new ArrayList<>(list.size());
+
         for (Object item : list) {
             values.add(String.valueOf(item));
         }
+
         return values;
     }
 }

@@ -29,19 +29,25 @@ public final class PlayertimeCommand extends BaseCommand {
 
     private final DurationUnits durationUnits;
 
-    public PlayertimeCommand(Context ctx, DurationUnits durationUnits) {
+    public PlayertimeCommand(Context ctx,
+                             DurationUnits durationUnits) {
         super(ctx, KEY);
         this.durationUnits = durationUnits;
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public int minArgs() { return 1; }
+    public int minArgs() {
+        return 1;
+    }
 
     @Override
-    public int maxArgs(CommandSender sender, String[] args) {
+    public int maxArgs(CommandSender sender,
+                       String[] args) {
         boolean isReset = args.length > 0 && resolveAction(args[0]).filter(RESET::equals).isPresent();
         return CommandDispatch.maxArgs(isReset ? 1 : 2, Availability.ofConfig(ACCESS.canTargetOthers(sender)));
     }
@@ -52,7 +58,10 @@ public final class PlayertimeCommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Optional<String> action = resolveAction(args[0]);
         if (action.isEmpty()) {
             sendUsageError(sender, label, subLabel);
@@ -79,12 +88,15 @@ public final class PlayertimeCommand extends BaseCommand {
         long displayTicks = isAdd ? ticks : Math.floorMod(ticks, DAY_TICKS);
         String typed = args.length >= 3 ? args[2] : null;
 
-        resolveScope(sender, typed, ACCESS, scope -> handleSetOrAdd(sender, scope, isAdd, displayTicks, ticks, args));
+        resolveScope(sender, typed, ACCESS,
+                scope -> handleSetOrAdd(sender, scope, isAdd, displayTicks, ticks, args));
     }
 
     // Reset
 
-    private void handleReset(CommandSender sender, Scope scope, String[] args) {
+    private void handleReset(CommandSender sender,
+                             Scope scope,
+                             String[] args) {
         runScope(sender, scope, () -> completeCooldown(sender, args),
                 single -> runOnOwner(single, online -> {
                     boolean changed = single.profile().playerTime() != null;
@@ -92,23 +104,36 @@ public final class PlayertimeCommand extends BaseCommand {
                     online.ifPresent(Player::resetPlayerTime);
                     completeCooldown(sender, args);
                     announce(sender, single.uuid(), single.self(), changed,
-                            "utilities.time.player.reset.self", "utilities.time.player.reset.other", "utilities.time.player.reset.by", Map.of());
+                            "utilities.time.player.reset.self",
+                            "utilities.time.player.reset.other",
+                            "utilities.time.player.reset.by",
+                            Map.of());
                 }),
                 player -> {
                     boolean changed = storedTime(player.getUniqueId()) != null;
                     services().players().updatePlayerTime(player.getUniqueId(), null);
                     player.resetPlayerTime();
                     if (changed) {
-                        notifyTarget(sender, player.getUniqueId(), configs().lang().get("utilities.time.player.reset.by"), Map.of());
+                        notifyTarget(sender, player.getUniqueId(),
+                                configs().lang().get("utilities.time.player.reset.by"), Map.of());
                     }
                 },
                 uuid -> services().players().updatePlayerTime(uuid, null),
-                new Scopes.BulkSummary("utilities.time.player.reset.online", "utilities.time.player.reset.all", Map.of()));
+                new Scopes.BulkSummary(
+                        "utilities.time.player.reset.online",
+                        "utilities.time.player.reset.all",
+                        Map.of()
+                ));
     }
 
     // Set / add
 
-    private void handleSetOrAdd(CommandSender sender, Scope scope, boolean isAdd, long displayTicks, long ticks, String[] args) {
+    private void handleSetOrAdd(CommandSender sender,
+                                Scope scope,
+                                boolean isAdd,
+                                long displayTicks,
+                                long ticks,
+                                String[] args) {
         String keyBase = "utilities.time.player." + (isAdd ? "add" : "set");
         runScope(sender, scope, () -> completeCooldown(sender, args),
                 single -> applySetOrAddOne(sender, single, isAdd, displayTicks, ticks, args),
@@ -117,10 +142,19 @@ public final class PlayertimeCommand extends BaseCommand {
                     long base = isAdd ? offlineTime(uuid) : 0L;
                     services().players().updatePlayerTime(uuid, (int) newTime(isAdd, base, ticks));
                 },
-                new Scopes.BulkSummary(keyBase + ".online", keyBase + ".all", timePlaceholders(isAdd, displayTicks)));
+                new Scopes.BulkSummary(
+                        keyBase + ".online",
+                        keyBase + ".all",
+                        timePlaceholders(isAdd, displayTicks)
+                ));
     }
 
-    private void applySetOrAddOne(CommandSender sender, Scope.Single target, boolean isAdd, long displayTicks, long ticks, String[] args) {
+    private void applySetOrAddOne(CommandSender sender,
+                                  Scope.Single target,
+                                  boolean isAdd,
+                                  long displayTicks,
+                                  long ticks,
+                                  String[] args) {
         runOnOwner(target, online -> {
             Integer previous = target.profile().playerTime();
             int updated;
@@ -145,7 +179,11 @@ public final class PlayertimeCommand extends BaseCommand {
         });
     }
 
-    private void applyLive(CommandSender sender, Player player, boolean isAdd, long displayTicks, long ticks) {
+    private void applyLive(CommandSender sender,
+                           Player player,
+                           boolean isAdd,
+                           long displayTicks,
+                           long ticks) {
         if (isWorldRestrictedFor(sender, player, MainConfig.RestrictedFeature.CUSTOM_TIME)) {
             return;
         }
@@ -154,19 +192,23 @@ public final class PlayertimeCommand extends BaseCommand {
         player.setPlayerTime(updated, false);
         services().players().updatePlayerTime(player.getUniqueId(), updated);
         if (previous == null || previous != updated) {
-            notifyTarget(sender, player.getUniqueId(), configs().lang().get("utilities.time.player." + (isAdd ? "add" : "set") + ".by"),
+            notifyTarget(sender, player.getUniqueId(),
+                    configs().lang().get("utilities.time.player." + (isAdd ? "add" : "set") + ".by"),
                     timePlaceholders(isAdd, displayTicks));
         }
     }
 
-    private Map<String, String> timePlaceholders(boolean isAdd, long ticks) {
+    private Map<String, String> timePlaceholders(boolean isAdd,
+                                                 long ticks) {
         String time = isAdd
                 ? TimeFormatter.ticks(ticks, configs().main().formatting(), configs().lang())
                 : TimeFormatter.clock(ticks, configs().main().formatting());
         return Map.of("time", time, "ticks", TimeFormatter.tickCount(ticks, configs().lang()));
     }
 
-    private long newTime(boolean isAdd, long base, long ticks) {
+    private long newTime(boolean isAdd,
+                         long base,
+                         long ticks) {
         return Math.floorMod((isAdd ? base : 0L) + ticks, DAY_TICKS);
     }
 
@@ -176,7 +218,10 @@ public final class PlayertimeCommand extends BaseCommand {
     }
 
     private long offlineTime(UUID uuid) {
-        return services().players().find(uuid).map(PlayerProfile::playerTime).map(Integer::longValue).orElse(0L);
+        return services().players().find(uuid)
+                .map(PlayerProfile::playerTime)
+                .map(Integer::longValue)
+                .orElse(0L);
     }
 
     private Integer storedTime(UUID uuid) {

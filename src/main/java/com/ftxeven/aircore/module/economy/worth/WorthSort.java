@@ -18,6 +18,7 @@ public enum WorthSort {
     }
 
     // List.sort is stable, so equal worths keep their items.yml order
+
     public void sort(List<WorthCalculator.Entry> entries) {
         if (comparator != null) {
             entries.sort(comparator);

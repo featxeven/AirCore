@@ -21,17 +21,20 @@ public final class FavoriteAction implements ActionRegistry.Handler<GuiActionCon
     private final Supplier<HomesModule> homes;
     private final Logger logger;
 
-    public FavoriteAction(Supplier<HomesModule> homes, Logger logger) {
+    public FavoriteAction(Supplier<HomesModule> homes,
+                          Logger logger) {
         this.homes = homes;
         this.logger = logger;
     }
 
     @Override
-    public void execute(GuiActionContext context, String args) {
+    public void execute(GuiActionContext context,
+                        String args) {
         String type = ActionArgs.requireType(context, VERB, args);
         if (type == null) {
             return;
         }
+
         switch (type) {
             case "home" -> favoriteHome(context, args);
             default -> ActionArgs.warnUnknownType(context, VERB, type);
@@ -40,7 +43,8 @@ public final class FavoriteAction implements ActionRegistry.Handler<GuiActionCon
 
     // home
 
-    private void favoriteHome(GuiActionContext context, String args) {
+    private void favoriteHome(GuiActionContext context,
+                              String args) {
         String homeName = ActionSupport.resolveArgOrAttribute(context, args, "id");
         if (homeName == null) {
             logger.warning("Action '[favorite] type:home' has no 'id:' argument and this screen has no home "
@@ -50,6 +54,7 @@ public final class FavoriteAction implements ActionRegistry.Handler<GuiActionCon
 
         String scope = ActionTokens.parse(args).get("scope");
         Boolean favorite = parseScope(scope);
+
         if (favorite == null) {
             logger.warning("Action '[favorite] type:home' requires 'scope:add' or 'scope:remove' (got '"
                     + scope + "') - it will not do anything until this is fixed");
@@ -62,9 +67,11 @@ public final class FavoriteAction implements ActionRegistry.Handler<GuiActionCon
         if (!owner.equals(player.getUniqueId())) {
             return;
         }
+
         if (!homes.get().setFavorite(owner, homeName, favorite)) {
             return; // home is gone
         }
+
         ActionSupport.refreshLater(context);
     }
 
@@ -72,6 +79,7 @@ public final class FavoriteAction implements ActionRegistry.Handler<GuiActionCon
         if (scope == null) {
             return null;
         }
+
         return switch (scope.toLowerCase(Locale.ROOT)) {
             case "add" -> Boolean.TRUE;
             case "remove" -> Boolean.FALSE;

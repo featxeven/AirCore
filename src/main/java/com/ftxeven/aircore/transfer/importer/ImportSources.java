@@ -25,11 +25,17 @@ public final class ImportSources {
         if (id == null || id.isBlank()) {
             return Optional.empty();
         }
+
         String needle = id.toLowerCase(Locale.ROOT);
-        return SOURCES.stream().filter(source -> source.id().equals(needle)).findFirst();
+
+        return SOURCES.stream()
+                .filter(source -> source.id().equals(needle))
+                .findFirst();
     }
 
     public static List<String> ids() {
-        return SOURCES.stream().map(ImportSource::id).toList();
+        return SOURCES.stream()
+                .map(ImportSource::id)
+                .toList();
     }
 }

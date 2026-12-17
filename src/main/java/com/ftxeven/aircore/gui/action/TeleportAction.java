@@ -43,8 +43,11 @@ public final class TeleportAction implements ConfirmableAction {
     private final ServiceManager services;
     private final Logger logger;
 
-    public TeleportAction(ConfigManager configs, Supplier<TeleportModule> teleport, Supplier<HomesModule> homes,
-                          ServiceManager services, Logger logger) {
+    public TeleportAction(ConfigManager configs,
+                          Supplier<TeleportModule> teleport,
+                          Supplier<HomesModule> homes,
+                          ServiceManager services,
+                          Logger logger) {
         this.configs = configs;
         this.teleport = teleport;
         this.homes = homes;
@@ -58,6 +61,7 @@ public final class TeleportAction implements ConfirmableAction {
         if (type == null) {
             return;
         }
+
         switch (type) {
             case "warp" -> teleportWarp(context, args);
             case "home" -> teleportHome(context, args);
@@ -72,6 +76,7 @@ public final class TeleportAction implements ConfirmableAction {
         if (type == null) {
             return Decision.immediate();
         }
+
         return switch (type) {
             case "warp" -> decideWarp(context, args);
             case "home" -> decideHome(context, args);
@@ -85,7 +90,8 @@ public final class TeleportAction implements ConfirmableAction {
 
     // warp
 
-    private void teleportWarp(GuiActionContext context, String args) {
+    private void teleportWarp(GuiActionContext context,
+                              String args) {
         String warpName = ActionSupport.resolveArgOrAttribute(context, args, "id");
         if (warpName == null) {
             logger.warning("Action '[teleport] type:warp' has no 'id:' argument and this screen has no warp "
@@ -107,6 +113,7 @@ public final class TeleportAction implements ConfirmableAction {
             TeleportMessages.warpNoPermission(warp).send(player, configs, context.messenger());
             return;
         }
+
         if (teleport.get().isWarpingDisabled(player, warp.position().world())) {
             TeleportMessages.warpBlockedWorld(warp).send(player, configs, context.messenger());
             return;
@@ -115,10 +122,14 @@ public final class TeleportAction implements ConfirmableAction {
         Location destination = switch (StoredLocations.resolve(warp.position())) {
             case StoredLocations.Resolution.Ready(Location location) -> location;
             case StoredLocations.Resolution.WorldMissing(String world) -> {
-                context.messenger().send(player, configs.lang().get("errors.general.world-not-found"), Map.of("world", world));
+                context.messenger().send(
+                        player,
+                        configs.lang().get("errors.general.world-not-found"),
+                        Map.of("world", world));
                 yield null;
             }
         };
+
         if (destination == null) {
             return;
         }
@@ -126,13 +137,29 @@ public final class TeleportAction implements ConfirmableAction {
         String safeName = MiniText.mini().escapeTags(warp.key());
         Map<String, String> cancelledPlaceholders = Map.of("name", safeName);
 
-        Scheduler.runEntity(player, () -> teleport.get().teleportWithCountdown(player, player, DestinationSource.fixed(destination), TeleportType.WARP,
-                TeleportMessages.session(context.messenger(), configs, services, player, player, destination.getWorld(), null,
-                        "teleport.warps.cancelled", cancelledPlaceholders,
-                        () -> context.messenger().send(player, configs.lang().get("teleport.warps.teleported.self"), Map.of("name", safeName)))));
+        Scheduler.runEntity(player, () -> teleport.get().teleportWithCountdown(
+                player,
+                player,
+                DestinationSource.fixed(destination),
+                TeleportType.WARP,
+                TeleportMessages.session(
+                        context.messenger(),
+                        configs,
+                        services,
+                        player,
+                        player,
+                        destination.getWorld(),
+                        null,
+                        "teleport.warps.cancelled",
+                        cancelledPlaceholders,
+                        () -> context.messenger().send(
+                                player,
+                                configs.lang().get("teleport.warps.teleported.self"),
+                                Map.of("name", safeName)))));
     }
 
-    private Decision decideWarp(GuiActionContext context, Map<String, String> args) {
+    private Decision decideWarp(GuiActionContext context,
+                                Map<String, String> args) {
         String warpName = args.get("id");
         if (warpName == null || warpName.isBlank()) {
             return Decision.immediate();
@@ -149,6 +176,7 @@ public final class TeleportAction implements ConfirmableAction {
         if (!Permissions.Access.hasWarp(player, warp.key())) {
             return Decision.denied(TeleportMessages.warpNoPermission(warp));
         }
+
         if (teleport.get().isWarpingDisabled(player, warp.position().world())) {
             return Decision.denied(TeleportMessages.warpBlockedWorld(warp));
         }
@@ -177,21 +205,35 @@ public final class TeleportAction implements ConfirmableAction {
             staleEntry(homeName).send(player, configs, context.messenger());
             return;
         }
+
         Home home = resolved.get();
 
         Map<String, String> placeholders = new LinkedHashMap<>();
         if (!self) {
             services.players().formatDisplayName(placeholders, "target", owner);
         }
+
         placeholders.put("name", home.name());
+
         String successKey = self ? "homes.teleported.self" : "homes.teleported.other";
         String cancelledKey = self ? "homes.cancelled.self" : "homes.cancelled.other";
 
-        Scheduler.runEntity(player, () -> HomeTeleporter.to(context.messenger(), configs, services, homes, teleport,
-                player, home.position(), successKey, cancelledKey, placeholders, () -> { }));
+        Scheduler.runEntity(player, () -> HomeTeleporter.to(
+                context.messenger(),
+                configs,
+                services,
+                homes,
+                teleport,
+                player,
+                home.position(),
+                successKey,
+                cancelledKey,
+                placeholders,
+                () -> { }));
     }
 
-    private Decision decideHome(GuiActionContext context, Map<String, String> args) {
+    private Decision decideHome(GuiActionContext context,
+                                Map<String, String> args) {
         // like warp, the id has to be explicit here: these tokens are forwarded to the confirm screen
         String homeName = args.get("id");
         if (homeName == null || homeName.isBlank()) {
@@ -205,6 +247,7 @@ public final class TeleportAction implements ConfirmableAction {
         if (resolved.isEmpty()) {
             return Decision.denied(staleEntry(homeName));
         }
+
         Home home = resolved.get();
 
         if (homes.get().blocksWorld(player, home.position().world())) {
@@ -215,16 +258,22 @@ public final class TeleportAction implements ConfirmableAction {
         if (!owner.equals(player.getUniqueId())) {
             services.players().formatDisplayName(placeholders, "target", owner);
         }
+
         placeholders.putAll(GuiPlaceholders.homeWithIcon(configs, home));
 
-        return Decision.needsConfirmation(placeholders, GuiFlags.forHome(player, configs.filter(), owner, home, homes.get().homeResolver(owner)));
+        return Decision.needsConfirmation(
+                placeholders,
+                GuiFlags.forHome(player, configs.filter(), owner, home, homes.get().homeResolver(owner)));
     }
 
-    private Optional<Home> findClickedHome(Player viewer, UUID owner, String homeName) {
+    private Optional<Home> findClickedHome(Player viewer,
+                                           UUID owner,
+                                           String homeName) {
         boolean self = owner.equals(viewer.getUniqueId());
         if (!self && !viewer.hasPermission(TARGET_PERMISSION)) {
             return Optional.empty();
         }
+
         return homes.get().find(owner, homeName);
     }
 
@@ -233,7 +282,9 @@ public final class TeleportAction implements ConfirmableAction {
     }
 
     private static Eligibility.Denied homeBlockedWorld(Home home) {
-        return new Eligibility.Denied("homes.errors.blocked-world", Map.of("world", home.position().world()));
+        return new Eligibility.Denied(
+                "homes.errors.blocked-world",
+                Map.of("world", home.position().world()));
     }
 
     // back
@@ -242,7 +293,8 @@ public final class TeleportAction implements ConfirmableAction {
         Player player = context.viewer();
         String commandName = configs.commands().findCommandOrDisabled(BACK_KEY).name();
 
-        Scheduler.runEntity(player, () -> teleport.get().teleportBack(player,
+        Scheduler.runEntity(player, () -> teleport.get().teleportBack(
+                player,
                 () -> services.commandCooldowns().complete(commandName, player, new String[0])));
     }
 

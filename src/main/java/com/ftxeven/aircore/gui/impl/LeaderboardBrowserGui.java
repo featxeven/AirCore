@@ -18,34 +18,44 @@ public final class LeaderboardBrowserGui extends BaseLeaderboardGui {
 
     public static final String ROLE = "leaderboards-browser";
 
-    public LeaderboardBrowserGui(ConfigManager configs, ServiceManager services, Supplier<EconomyModule> economy, PluginGuiManager guis, Logger logger) {
+    public LeaderboardBrowserGui(ConfigManager configs,
+                                 ServiceManager services,
+                                 Supplier<EconomyModule> economy,
+                                 PluginGuiManager guis,
+                                 Logger logger) {
         super(configs, services, economy, guis, logger);
     }
 
     @Override
-    public void prepare(Player viewer, GuiSession session) {
+    public void prepare(Player viewer,
+                        GuiSession session) {
         String id = boardId(session);
         if (id == null) {
             return;
         }
+
         Snapshot snapshot = writeBoardPlaceholders(viewer, session, id);
         int pageSize = layout(session).entrySlots().size();
         if (pageSize == 0) {
             return;
         }
+
         writePage(session, snapshot.entries(), pageSize);
     }
 
     @Override
-    public void render(Player viewer, GuiSession session) {
+    public void render(Player viewer,
+                       GuiSession session) {
         String id = boardId(session);
         if (id == null) {
             return;
         }
+
         int pageSize = layout(session).entrySlots().size();
         if (pageSize == 0) {
             return;
         }
+
         Snapshot snapshot = services.leaderboards().snapshot(id);
         PageResult<Entry> page = writePage(session, snapshot.entries(), pageSize);
         drawEntries(viewer, session, entries(viewer, session, page.items()));

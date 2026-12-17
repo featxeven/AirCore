@@ -14,19 +14,27 @@ public final class EnderchestCommand extends BaseCommand {
 
     private final PluginGuiManager guis;
 
-    public EnderchestCommand(Context ctx, PluginGuiManager guis) {
+    public EnderchestCommand(Context ctx,
+                             PluginGuiManager guis) {
         super(ctx, KEY);
         this.guis = guis;
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public boolean playerOnly() { return true; }
+    public boolean playerOnly() {
+        return true;
+    }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Player player = (Player) sender;
         Optional<String> guiId = config().gui("menu", args);
         if (guiId.isPresent()) {

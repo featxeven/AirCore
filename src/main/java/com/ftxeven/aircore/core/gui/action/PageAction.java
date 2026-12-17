@@ -11,16 +11,24 @@ import java.util.Map;
 public final class PageAction implements ActionRegistry.Handler<GuiActionContext> {
 
     @Override
-    public void execute(GuiActionContext context, String args) {
+    public void execute(GuiActionContext context,
+                        String args) {
         Map<String, String> parsed = ActionTokens.parse(args);
         String to = parsed.get("to");
+
         if (to == null) {
             context.logger().warning("[page] action requires 'to:' (previous/next/first/last/N), got '" + args + "'");
             return;
         }
 
         GuiSession session = context.session();
-        Integer next = Cycle.resolvePage(session.page(), session.totalPages(), to.trim(), context.logger(), "[page] action");
+        Integer next = Cycle.resolvePage(
+                session.page(),
+                session.totalPages(),
+                to.trim(),
+                context.logger(),
+                "[page] action");
+
         if (next == null) {
             return;
         }

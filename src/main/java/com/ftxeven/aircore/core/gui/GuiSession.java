@@ -51,8 +51,12 @@ public final class GuiSession {
     private @Nullable ScheduledTask animationTask;
     private @Nullable LiveContainer liveContainer;
 
-    public GuiSession(UUID viewer, GuiConfig definition, Map<String, String> placeholders, Function<String, String> flagResolver,
-                      long openTick, List<String> originChain) {
+    public GuiSession(UUID viewer,
+                      GuiConfig definition,
+                      Map<String, String> placeholders,
+                      Function<String, String> flagResolver,
+                      long openTick,
+                      List<String> originChain) {
         this.viewer = viewer;
         this.baseDefinition = definition;
         this.shown = definition;
@@ -66,8 +70,12 @@ public final class GuiSession {
         this.inventory = inventory;
     }
 
-    public void dynamicSlot(int slot, String key, Map<String, String> placeholders, ItemResolver.ResolvedFields resolved,
-                            @Nullable String entryId, @Nullable String kind) {
+    public void dynamicSlot(int slot,
+                            String key,
+                            Map<String, String> placeholders,
+                            ItemResolver.ResolvedFields resolved,
+                            @Nullable String entryId,
+                            @Nullable String kind) {
         dynamicSlots.put(slot, new DynamicSlot(key, placeholders, resolved, entryId, kind));
     }
 
@@ -79,8 +87,12 @@ public final class GuiSession {
         dynamicSlots.clear();
     }
 
-    public record DynamicSlot(String key, Map<String, String> placeholders, ItemResolver.ResolvedFields resolved,
-                              @Nullable String entryId, @Nullable String kind) {}
+    public record DynamicSlot(String key,
+                              Map<String, String> placeholders,
+                              ItemResolver.ResolvedFields resolved,
+                              @Nullable String entryId,
+                              @Nullable String kind) {
+    }
 
     public void claim(int slot) {
         claimedSlots.add(slot);
@@ -95,6 +107,7 @@ public final class GuiSession {
         if (page == shownPage) {
             return;
         }
+
         shown = baseDefinition.forPage(page);
         slotIndex = buildSlotIndex(shown);
         shownPage = page;
@@ -102,46 +115,69 @@ public final class GuiSession {
 
     private static Map<Integer, ItemConfig> buildSlotIndex(GuiConfig definition) {
         Map<Integer, ItemConfig> index = new HashMap<>();
+
         for (ItemConfig item : definition.items().values()) {
             for (int slot : item.slots()) {
                 index.put(slot, item);
             }
         }
+
         return Map.copyOf(index);
     }
 
-    public UUID viewer() { return viewer; }
+    public UUID viewer() {
+        return viewer;
+    }
 
     public GuiConfig definition() {
         showPage();
         return shown;
     }
 
-    public GuiConfig baseDefinition() { return baseDefinition; }
+    public GuiConfig baseDefinition() {
+        return baseDefinition;
+    }
 
-    public Inventory inventory() { return inventory; }
+    public Inventory inventory() {
+        return inventory;
+    }
 
-    public Map<String, String> placeholders() { return placeholders; }
+    public Map<String, String> placeholders() {
+        return placeholders;
+    }
 
-    public Function<String, String> flagResolver() { return flagResolver; }
+    public Function<String, String> flagResolver() {
+        return flagResolver;
+    }
 
-    public void flagResolver(Function<String, String> flagResolver) { this.flagResolver = flagResolver; }
+    public void flagResolver(Function<String, String> flagResolver) {
+        this.flagResolver = flagResolver;
+    }
 
     public @Nullable ItemConfig itemAt(int slot) {
         if (claimedSlots.contains(slot)) {
             return null;
         }
+
         showPage();
         return slotIndex.get(slot);
     }
 
-    public @Nullable ScheduledTask refreshTask() { return refreshTask; }
+    public @Nullable ScheduledTask refreshTask() {
+        return refreshTask;
+    }
 
-    public void refreshTask(@Nullable ScheduledTask task) { this.refreshTask = task; }
+    public void refreshTask(@Nullable ScheduledTask task) {
+        this.refreshTask = task;
+    }
 
-    public @Nullable ScheduledTask animationTask() { return animationTask; }
+    public @Nullable ScheduledTask animationTask() {
+        return animationTask;
+    }
 
-    public void animationTask(@Nullable ScheduledTask task) { this.animationTask = task; }
+    public void animationTask(@Nullable ScheduledTask task) {
+        this.animationTask = task;
+    }
 
     public void attachLiveContainer(LiveContainer liveContainer) {
         this.liveContainer = liveContainer;
@@ -157,9 +193,13 @@ public final class GuiSession {
         }
     }
 
-    public long openTick() { return openTick; }
+    public long openTick() {
+        return openTick;
+    }
 
-    public List<String> originChain() { return originChain; }
+    public List<String> originChain() {
+        return originChain;
+    }
 
     public List<String> forwardChain() {
         return forwardChain(baseDefinition.id());
@@ -169,23 +209,31 @@ public final class GuiSession {
         List<String> extended = new ArrayList<>(originChain.size() + 1);
         extended.addAll(originChain);
         extended.add(tail);
+
         int overflow = extended.size() - MAX_ANCESTOR_CHAIN;
-        return overflow > 0 ? List.copyOf(extended.subList(overflow, extended.size())) : List.copyOf(extended);
+        return overflow > 0
+                ? List.copyOf(extended.subList(overflow, extended.size()))
+                : List.copyOf(extended);
     }
 
-    public boolean active() { return active; }
+    public boolean active() {
+        return active;
+    }
 
     public void deactivate() {
         settle();
         active = false;
+
         if (refreshTask != null) {
             refreshTask.cancel();
             refreshTask = null;
         }
+
         if (animationTask != null) {
             animationTask.cancel();
             animationTask = null;
         }
+
         if (liveContainer != null) {
             liveContainer.close();
             liveContainer = null;
@@ -193,38 +241,51 @@ public final class GuiSession {
     }
 
     // true while this session's inventory is closed to make room for a chat/dialog/sign input prompt
-    public boolean awaitingInput() { return awaitingInput; }
+    public boolean awaitingInput() {
+        return awaitingInput;
+    }
 
-    public void awaitingInput(boolean awaitingInput) { this.awaitingInput = awaitingInput; }
+    public void awaitingInput(boolean awaitingInput) {
+        this.awaitingInput = awaitingInput;
+    }
 
     // Generic attribute bag
 
-    public void attribute(String key, Object value) { attributes.put(key, value); }
+    public void attribute(String key,
+                          Object value) {
+        attributes.put(key, value);
+    }
 
     @SuppressWarnings("unchecked")
-    public <T> @Nullable T attribute(String key, Class<T> type) {
+    public <T> @Nullable T attribute(String key,
+                                     Class<T> type) {
         Object value = attributes.get(key);
         return type.isInstance(value) ? (T) value : null;
     }
 
     // Every currently-set String-valued attribute
+
     public Map<String, String> stringAttributes() {
         Map<String, String> strings = new LinkedHashMap<>();
+
         attributes.forEach((key, value) -> {
             if (value instanceof String text && !key.startsWith(ARGUMENT_PREFIX)) {
                 strings.put(key, text);
             }
         });
+
         return strings;
     }
 
     public GuiContext backLink() {
         Map<String, Object> arguments = new LinkedHashMap<>();
+
         attributes.forEach((key, value) -> {
             if (key.startsWith(ARGUMENT_PREFIX) && value != null) {
                 arguments.put(key, value);
             }
         });
+
         return new GuiContext(screenKey(), originChain, flagResolver, arguments, navBack());
     }
 
@@ -278,11 +339,14 @@ public final class GuiSession {
         if (nowMillis - lastAnyClickAt < 50) {
             return false;
         }
+
         lastAnyClickAt = nowMillis;
         return true;
     }
 
-    public double checkAndStartCooldown(String itemKey, double cooldown, long nowMillis) {
+    public double checkAndStartCooldown(String itemKey,
+                                        double cooldown,
+                                        long nowMillis) {
         return cooldowns.checkAndStart(itemKey, cooldown, nowMillis);
     }
 

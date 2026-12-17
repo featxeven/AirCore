@@ -3,8 +3,8 @@ package com.ftxeven.aircore.command.admin;
 import com.ftxeven.aircore.AirCore;
 import com.ftxeven.aircore.command.CommandDispatcher;
 import com.ftxeven.aircore.command.CommandHandler;
-import com.ftxeven.aircore.transfer.TransferOptions;
 import com.ftxeven.aircore.permission.Permissions;
+import com.ftxeven.aircore.transfer.TransferOptions;
 import com.ftxeven.aircore.util.Scheduler;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 
-// Shared shape of the console-only admin commands that rewrite stored data (migrate, backend)
+// Shared shape of the console-only admin commands that rewrite stored data (migrate, backend).
 abstract class DataTaskCommand implements CommandHandler {
 
     @FunctionalInterface
@@ -30,6 +30,7 @@ abstract class DataTaskCommand implements CommandHandler {
     private static final List<String> FLAGS = List.of("--dry-run", "--overwrite", "--force");
 
     protected final AirCore plugin;
+
     private final String noun;
     private final String title;
     private final AtomicBoolean running = new AtomicBoolean();
@@ -41,29 +42,39 @@ abstract class DataTaskCommand implements CommandHandler {
     }
 
     @Override
-    public final String permission() { return Permissions.ADMIN; }
+    public final String permission() {
+        return Permissions.ADMIN;
+    }
 
     @Override
-    public final int maxArgs() { return -1; }
+    public final int maxArgs() {
+        return -1;
+    }
 
     @Override
-    public final void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public final void execute(CommandSender sender,
+                              String label,
+                              String subLabel,
+                              String[] args) {
         if (sender instanceof Player) {
             plugin.messenger().send(sender, plugin.configs().lang().get("errors.access.console-only"));
             return;
         }
+
         handle(sender, args);
     }
 
-    // the command's own arguments, once the console-only guard has passed
-    protected abstract void handle(CommandSender sender, String[] args);
+    // The command's own arguments, once the console-only guard has passed.
+    protected abstract void handle(CommandSender sender,
+                                   String[] args);
 
-    // what happens to players who are online while the data is rewritten, shown when they block the run
+    // What happens to players who are online while the data is rewritten, shown when they block the run.
     protected abstract String onlineConsequence();
 
     // Flags and guards
 
-    protected final Optional<TransferOptions> parseOptions(CommandSender sender, List<String> flags) {
+    protected final Optional<TransferOptions> parseOptions(CommandSender sender,
+                                                           List<String> flags) {
         boolean dryRun = false;
         boolean overwrite = false;
         boolean force = false;
@@ -81,16 +92,21 @@ abstract class DataTaskCommand implements CommandHandler {
         }
 
         if (!force && !Bukkit.getOnlinePlayers().isEmpty()) {
-            reply(sender, Bukkit.getOnlinePlayers().size() + " player(s) are online. " + onlineConsequence()
-                    + " Kick everyone first, or add --force.");
+            reply(
+                    sender,
+                    Bukkit.getOnlinePlayers().size() + " player(s) are online. "
+                            + onlineConsequence() + " Kick everyone first, or add --force."
+            );
             return Optional.empty();
         }
+
         return Optional.of(new TransferOptions(dryRun, overwrite, force));
     }
 
     // Running
 
-    protected final void launch(CommandSender sender, Task task) {
+    protected final void launch(CommandSender sender,
+                                Task task) {
         if (!running.compareAndSet(false, true)) {
             reply(sender, "A " + noun + " is already running.");
             return;
@@ -108,17 +124,21 @@ abstract class DataTaskCommand implements CommandHandler {
         });
     }
 
-    protected final void reply(CommandSender sender, String message) {
+    protected final void reply(CommandSender sender,
+                               String message) {
         sender.sendMessage(Component.text(message));
     }
 
     // Tab-complete
 
-    protected final List<String> completeFlags(String[] args, int firstFlag) {
+    protected final List<String> completeFlags(String[] args,
+                                               int firstFlag) {
         List<String> remaining = new ArrayList<>(FLAGS);
+
         for (int i = firstFlag; i < args.length - 1; i++) {
             remaining.remove(args[i].toLowerCase(Locale.ROOT));
         }
+
         return CommandDispatcher.filterPrefix(remaining, args[args.length - 1]);
     }
 }

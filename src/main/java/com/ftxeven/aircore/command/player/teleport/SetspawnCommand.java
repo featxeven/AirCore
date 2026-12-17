@@ -21,22 +21,31 @@ public final class SetspawnCommand extends BaseCommand {
 
     private final Supplier<TeleportModule> teleport;
 
-    public SetspawnCommand(Context ctx, Supplier<TeleportModule> teleport) {
+    public SetspawnCommand(Context ctx,
+                           Supplier<TeleportModule> teleport) {
         super(ctx, KEY);
         this.teleport = teleport;
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public boolean playerOnly() { return true; }
+    public boolean playerOnly() {
+        return true;
+    }
 
     @Override
-    public int minArgs(CommandSender sender) { return 0; }
+    public int minArgs(CommandSender sender) {
+        return 0;
+    }
 
     @Override
-    public int maxArgs(CommandSender sender) { return Integer.MAX_VALUE; }
+    public int maxArgs(CommandSender sender) {
+        return Integer.MAX_VALUE;
+    }
 
     @Override
     public String usage(CommandSender sender) {
@@ -44,32 +53,49 @@ public final class SetspawnCommand extends BaseCommand {
     }
 
     @Override
-    public List<String> tabComplete(CommandSender sender, String[] args) {
+    public List<String> tabComplete(CommandSender sender,
+                                    String[] args) {
         if (args.length == 0) {
             return super.tabComplete(sender, args);
         }
-        return SpawnParams.suggestTokens(Arrays.copyOfRange(args, 0, args.length - 1), args[args.length - 1], List.of());
+        return SpawnParams.suggestTokens(
+                Arrays.copyOfRange(args, 0, args.length - 1),
+                args[args.length - 1],
+                List.of()
+        );
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Player player = (Player) sender;
 
         switch (SpawnParams.parse(args)) {
             case SpawnParams.Result.Success(SpawnParams params) -> {
-                teleport.get().setSpawn(params.resolveKey(), Positions.of(player.getLocation()), player.getUniqueId());
+                teleport.get().setSpawn(
+                        params.resolveKey(),
+                        Positions.of(player.getLocation()),
+                        player.getUniqueId()
+                );
                 sendSetMessage(sender, params);
             }
+
             case SpawnParams.Result.UnknownParam(String token) -> messenger().send(sender,
                     configs().lang().get("errors.access.invalid-param"), Map.of("param", token));
+
             case SpawnParams.Result.InvalidValue(String param, String value) -> messenger().send(sender,
-                    configs().lang().get("errors.access.invalid-param-value"), Map.of("param", param, "value", value));
+                    configs().lang().get("errors.access.invalid-param-value"),
+                    Map.of("param", param, "value", value));
+
             case SpawnParams.Result.ConflictingParams() -> messenger().send(sender,
                     configs().lang().get("errors.access.conflicting-params"));
         }
     }
 
-    private void sendSetMessage(CommandSender sender, SpawnParams params) {
+    private void sendSetMessage(CommandSender sender,
+                                SpawnParams params) {
         if (params.firstJoin()) {
             messenger().send(sender, configs().lang().get("teleport.spawn.set-first-join"));
         } else if (params.group() != null) {

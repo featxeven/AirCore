@@ -19,13 +19,19 @@ public final class AfkCommand extends BaseCommand {
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public boolean playerOnly() { return true; }
+    public boolean playerOnly() {
+        return true;
+    }
 
     @Override
-    public int maxArgs() { return reasonEnabled() ? -1 : 0; }
+    public int maxArgs() {
+        return reasonEnabled() ? -1 : 0;
+    }
 
     @Override
     public String usage(CommandSender sender) {
@@ -33,7 +39,10 @@ public final class AfkCommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Player player = (Player) sender;
         AfkModule afk = modules().afk();
 
@@ -47,7 +56,8 @@ public final class AfkCommand extends BaseCommand {
 
         AfkModule.ToggleResult result = afk.toggle(player, reason);
         if (result instanceof AfkModule.ToggleResult.Restricted(String world)) {
-            messenger().send(player, configs().lang().get("errors.general.world-restricted"), Map.of("world", world));
+            messenger().send(player, configs().lang().get("errors.general.world-restricted"),
+                    Map.of("world", world));
             return;
         }
         completeCooldown(sender, args);
@@ -68,7 +78,9 @@ public final class AfkCommand extends BaseCommand {
     }
 
     // tells the player why when the reason is rejected
-    private boolean acceptReason(AfkModule afk, Player player, String reason) {
+    private boolean acceptReason(AfkModule afk,
+                                 Player player,
+                                 String reason) {
         return switch (afk.validateReason(player, reason)) {
             case AfkModule.ReasonVerdict.Accepted ignored -> true;
             case AfkModule.ReasonVerdict.TooLong(int length, int max) -> {

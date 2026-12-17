@@ -17,16 +17,21 @@ public final class SethomeCommand extends BaseCommand {
 
     private final Supplier<HomesModule> homes;
 
-    public SethomeCommand(Context ctx, Supplier<HomesModule> homes) {
+    public SethomeCommand(Context ctx,
+                          Supplier<HomesModule> homes) {
         super(ctx, KEY);
         this.homes = homes;
     }
 
     @Override
-    public String permission() { return Permissions.Command.of(KEY); }
+    public String permission() {
+        return Permissions.Command.of(KEY);
+    }
 
     @Override
-    public boolean playerOnly() { return true; }
+    public boolean playerOnly() {
+        return true;
+    }
 
     @Override
     public int minArgs(CommandSender sender) {
@@ -39,27 +44,35 @@ public final class SethomeCommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Player player = (Player) sender;
         String requestedName = namingEnabled() ? args[0] : null;
 
         switch (homes.get().set(player, requestedName)) {
             case HomesModule.SetVerdict.Created(String name) -> {
                 completeCooldown(sender, args);
-                messenger().send(sender, configs().lang().get("homes.created"), setPlaceholders(player, escapeUserInput(name)));
+                messenger().send(sender, configs().lang().get("homes.created"),
+                        setPlaceholders(player, escapeUserInput(name)));
             }
             case HomesModule.SetVerdict.Overwritten(String name) -> {
                 completeCooldown(sender, args);
-                messenger().send(sender, configs().lang().get("homes.overwritten"), setPlaceholders(player, escapeUserInput(name)));
+                messenger().send(sender, configs().lang().get("homes.overwritten"),
+                        setPlaceholders(player, escapeUserInput(name)));
             }
-            case HomesModule.SetVerdict.AlreadyExists(String name) -> messenger().send(sender,
-                    configs().lang().get("homes.errors.already-exists"), Map.of("name", escapeUserInput(name)));
-            case HomesModule.SetVerdict.LimitReached(int count, int limit) -> messenger().send(sender,
-                    configs().lang().get("homes.errors.limit-reached"), Map.of(
+            case HomesModule.SetVerdict.AlreadyExists(String name) ->
+                    messenger().send(sender, configs().lang().get("homes.errors.already-exists"),
+                            Map.of("name", escapeUserInput(name)));
+            case HomesModule.SetVerdict.LimitReached(int count, int limit) ->
+                    messenger().send(sender, configs().lang().get("homes.errors.limit-reached"), Map.of(
                             "count", String.valueOf(count), "limit", String.valueOf(limit)));
-            case HomesModule.SetVerdict.BlockedWorld() -> messenger().send(sender,
-                    configs().lang().get("homes.errors.blocked-world"), Map.of("world", player.getWorld().getName()));
-            case HomesModule.SetVerdict.InvalidName(NameValidator.Reason reason) -> sendInvalidName(sender, reason, requestedName);
+            case HomesModule.SetVerdict.BlockedWorld() ->
+                    messenger().send(sender, configs().lang().get("homes.errors.blocked-world"),
+                            Map.of("world", player.getWorld().getName()));
+            case HomesModule.SetVerdict.InvalidName(NameValidator.Reason reason) ->
+                    sendInvalidName(sender, reason, requestedName);
         }
     }
 
@@ -67,7 +80,8 @@ public final class SethomeCommand extends BaseCommand {
         return configs().homes().naming().enabled();
     }
 
-    private Map<String, String> setPlaceholders(Player player, String name) {
+    private Map<String, String> setPlaceholders(Player player,
+                                                String name) {
         return Map.of(
                 "name", name,
                 "count", String.valueOf(homes.get().count(player.getUniqueId())),
@@ -75,7 +89,9 @@ public final class SethomeCommand extends BaseCommand {
         );
     }
 
-    private void sendInvalidName(CommandSender sender, NameValidator.Reason reason, String requestedName) {
+    private void sendInvalidName(CommandSender sender,
+                                 NameValidator.Reason reason,
+                                 String requestedName) {
         String langKey = homes.get().naming().langKeyFor(reason);
         Map<String, String> placeholders = switch (reason) {
             case TOO_LONG -> Map.of(
