@@ -93,7 +93,7 @@ public final class ChatModule implements Listener {
         );
         DisplayTagClickRegistry displayTagClicks = new DisplayTagClickRegistry();
         this.displayTagRenderer = new DisplayTagRenderer(configs::chat, displayTagHandlers, displayTagClicks, services.players(), guiManager.guis(), plugin.getLogger());
-        this.displayTagClickHandler = new DisplayTagClickHandler(displayTagClicks, configs::chat, messenger, guiManager);
+        this.displayTagClickHandler = new DisplayTagClickHandler(displayTagClicks, configs, messenger, guiManager);
 
         this.privateMessages = new PrivateMessageHandler(
                 configs, messenger, services.players(), services.blocks(), afk, filters, infractions,

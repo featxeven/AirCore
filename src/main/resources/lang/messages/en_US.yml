@@ -339,6 +339,22 @@ chat:
       same: "<ref:prefix> <red>Your nickname is already set to <white>%nickname%</white>."
       same-for: "<ref:prefix> <red><white>%target%</white>'s nickname is already set to <white>%nickname%</white>."
 
+  # --------------------------------------------------
+  # CHAT - DISPLAY TAGS
+  # --------------------------------------------------
+  display-tags:
+    item:
+      expired: "<ref:prefix> <gray>You can no longer preview this item."
+
+    inventory:
+      expired: "<ref:prefix> <gray>You can no longer preview this inventory."
+
+    enderchest:
+      expired: "<ref:prefix> <gray>You can no longer preview this ender chest."
+
+    shulker:
+      expired: "<ref:prefix> <gray>You can no longer preview this shulker box."
+
   errors:
     cooldown: "<ref:prefix> <red>Please wait <white>%timeout%</white> before chatting again."
 

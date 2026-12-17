@@ -199,7 +199,6 @@ display-tags:
     format: "<gray>[<gold>x%amount% %item%</gold>]</gray>"
     gui: "display_tags/item"          # Set it to "" to disable GUI
     expires-after: 300                # Seconds the click stays valid
-    expired-message: "<ref:prefix> <gray>You cannot longer preview this item."
 
   inventory:
     enabled: true
@@ -208,7 +207,6 @@ display-tags:
     format: "<gray>[<gold><hover:show_text:'<gray>Click to view <white>%player%</white>\\'s inventory'><white>%player%</white>'s Inventory</hover></gold>]</gray>"
     gui: "display_tags/inventory"     # GUI is required
     expires-after: 300                # Seconds the click stays valid
-    expired-message: "<ref:prefix> <gray>You cannot longer preview this inventory."
 
   enderchest:
     enabled: true
@@ -217,7 +215,6 @@ display-tags:
     format: "<gray>[<gold><hover:show_text:'<gray>Click to view <white>%player%</white>\\'s ender chest'><white>%player%</white>'s Ender Chest</hover></gold>]</gray>"
     gui: "display_tags/enderchest"    # GUI is required
     expires-after: 300                # Seconds the click stays valid
-    expired-message: "<ref:prefix> <gray>You cannot longer preview this inventory."
 
   shulker:
     enabled: true
@@ -227,7 +224,6 @@ display-tags:
     format: "<gray>[<gold><hover:show_text:'Click to view %item%\\'s contents'>%item%</hover></gold>]</gray>"
     gui: "display_tags/shulker"       # GUI is required
     expires-after: 300                # Seconds the click stays valid
-    expired-message: "<ref:prefix> <gray>You cannot longer preview this shulker box."
 
 #  # You can create your own display tags
 #  balance:

@@ -39,7 +39,6 @@ behaviour:
 # GUI
 # --------------------------------------------------
 gui:
-
   # --- Sort options ---
   # Order here controls the cycle order in GUIs (%sort_HOME_list%).
   sort:
@@ -47,3 +46,5 @@ gui:
     oldest: "Oldest"
     alphabetical: "Alphabetical"
     favorite: "Favorites First"
+
+  # Filters are configured in data/filter.yml.

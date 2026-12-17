@@ -226,8 +226,7 @@ public final class ChatConfig extends BaseConfig {
                     optionalBoolean(tag, "case-sensitive", false),
                     getString(tag, "format", ""),
                     tag.getString("gui", ""),
-                    readExpiresAfter(tag, key),
-                    readStringOrList(tag, "expired-message")
+                    readExpiresAfter(tag, key)
             ));
         }
         return Collections.unmodifiableMap(map);
@@ -446,7 +445,7 @@ public final class ChatConfig extends BaseConfig {
     public record Urls(boolean enabled, String format) {}
 
     public record DisplayTag(boolean enabled, List<String> triggers, boolean caseSensitive, String format,
-                             String gui, int expiresAfter, List<String> expiredMessage) {
+                             String gui, int expiresAfter) {
 
         public boolean hasGui() {
             return gui != null && !gui.isBlank();

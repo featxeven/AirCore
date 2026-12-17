@@ -80,8 +80,6 @@ join:
     #     commands:
     #       - command: "give %recipient_realname% gold_nugget 1"
     #         run-as: CONSOLE
-    #       - command: "msg %player_realname% welcome!"
-    #         run-as: PLAYER
 
 # --------------------------------------------------
 # LEAVE

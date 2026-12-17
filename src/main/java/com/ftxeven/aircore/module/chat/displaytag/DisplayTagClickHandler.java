@@ -1,5 +1,6 @@
 package com.ftxeven.aircore.module.chat.displaytag;
 
+import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.gui.PluginGuiManager;
 import com.ftxeven.aircore.gui.action.ActionSupport;
 import com.ftxeven.aircore.gui.impl.PreviewEnderchestGui;
@@ -25,14 +26,14 @@ public final class DisplayTagClickHandler {
     private static final String KEY_PREFIX = "display-tag/";
 
     private final DisplayTagClickRegistry clicks;
-    private final Supplier<ChatConfig> config;
+    private final ConfigManager configs;
     private final Messenger messenger;
     private final PluginGuiManager guiManager;
 
-    public DisplayTagClickHandler(DisplayTagClickRegistry clicks, Supplier<ChatConfig> config,
+    public DisplayTagClickHandler(DisplayTagClickRegistry clicks, ConfigManager configs,
                                   Messenger messenger, PluginGuiManager guiManager) {
         this.clicks = clicks;
-        this.config = config;
+        this.configs = configs;
         this.messenger = messenger;
         this.guiManager = guiManager;
     }
@@ -60,7 +61,7 @@ public final class DisplayTagClickHandler {
     }
 
     private void openPreview(Player viewer, String tagKey, UUID ownerUuid, DisplayTagClickContext context) {
-        ChatConfig.DisplayTag tag = config.get().displayTags().get(tagKey);
+        ChatConfig.DisplayTag tag = configs.chat().displayTags().get(tagKey);
         if (tag == null || !tag.hasGui() || !ActionSupport.guiEnabled(guiManager.guis(), tag.gui())) {
             return;
         }
@@ -97,8 +98,6 @@ public final class DisplayTagClickHandler {
     }
 
     private void sendExpiredMessage(Player viewer, String tagKey) {
-        ChatConfig.DisplayTag tag = config.get().displayTags().get(tagKey);
-        List<String> message = tag != null ? tag.expiredMessage() : List.of();
-        messenger.send(viewer, message);
+        messenger.send(viewer, configs.lang().get("chat.display-tags." + tagKey + ".expired"));
     }
 }
