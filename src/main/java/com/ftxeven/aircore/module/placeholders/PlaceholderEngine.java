@@ -57,17 +57,6 @@ final class PlaceholderEngine {
         return resolveBound(viewer, invocation.name(), invocation.definition(), invocation.providedArgs());
     }
 
-    String resolveExact(CommandSender viewer,
-                        String key,
-                        List<String> providedArgs) {
-        Placeholder definition = config.placeholders().get(key);
-        if (definition == null) {
-            return null;
-        }
-
-        return resolveBound(viewer, key, definition, providedArgs);
-    }
-
     void invalidateCache() {
         resultCache.clear();
         mathCache.clear();

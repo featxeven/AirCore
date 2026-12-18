@@ -256,16 +256,11 @@ final class VariableEngine {
                                                   @Nullable CommandSender target,
                                                   Map<String, String> inherited,
                                                   int depth) {
-        if (spec.isPlayer() != (owner != null)) {
-            return rejected(spec, spec.isPlayer()
-                    ? "it requires a player owner"
-                    : "it is global and takes no owner");
-        }
-
         VariableMutator.Plan plan = VariableMutator.plan(spec, op);
+        String refusal = refusal(spec, owner != null, plan);
 
-        if (!plan.accepted()) {
-            return rejected(spec, plan.rejection());
+        if (refusal != null) {
+            return rejected(spec, refusal);
         }
 
         VariableBucket bucket = bucketFor(spec, owner);
@@ -290,6 +285,31 @@ final class VariableEngine {
         logger.warning("Rejected write to variable '" + spec.key() + "': " + reason);
 
         return CompletableFuture.completedFuture(WriteResult.rejected(reason));
+    }
+
+    // why a write can never be applied, whatever the stored value is: the variable has another kind of owner, or the
+    // write doesn't suit its type. null when it can
+    private static @Nullable String refusal(Spec spec,
+                                            boolean owned,
+                                            VariableMutator.Plan plan) {
+        if (spec.isPlayer() != owned) {
+            return spec.isPlayer()
+                    ? "it requires a player owner"
+                    : "it is global and takes no owner";
+        }
+
+        return plan.rejection();
+    }
+
+    // the same check for a caller with nothing to submit yet (the custom commands validator)
+    Optional<String> refusal(String key,
+                             boolean owned,
+                             VariableWrite op) {
+        Spec spec = catalog.spec(key);
+
+        return spec == null
+                ? Optional.of("unknown variable '" + key + "'")
+                : Optional.ofNullable(refusal(spec, owned, VariableMutator.plan(spec, op)));
     }
 
     private WriteResult apply(Spec spec,
@@ -547,27 +567,12 @@ final class VariableEngine {
                                                    boolean toggle,
                                                    CommandSender target,
                                                    Map<String, String> placeholders) {
-        if (add != null) {
-            return new VariableWrite.Add(add);
-        }
-
-        if (subtract != null) {
-            return new VariableWrite.Subtract(subtract);
-        }
-
-        if (set != null) {
-            return new VariableWrite.Set(Placeholders.apply(target, set, placeholders));
-        }
-
-        if (reset) {
-            return new VariableWrite.Reset();
-        }
-
-        if (toggle) {
-            return new VariableWrite.Toggle();
-        }
-
-        return null;
+        return VariableWrite.of(
+                add,
+                subtract,
+                set != null ? Placeholders.apply(target, set, placeholders) : null,
+                reset,
+                toggle);
     }
 
     private void runComponents(VariableHookEntry entry,

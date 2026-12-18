@@ -78,6 +78,7 @@ public final class CommandManager {
         registerAdminCommand();
         registerPlayerCommands();
         registerShortcuts();
+        plugin.modules().commands().register(dynamicCommands, ctx.tabCompleteEngine(), dispatcher);
         registerAsyncTabComplete();
     }
 

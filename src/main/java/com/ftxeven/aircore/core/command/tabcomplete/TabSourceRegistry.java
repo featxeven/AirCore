@@ -14,6 +14,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class TabSourceRegistry {
 
+    public static final String ONLINE_PLAYERS = "ONLINE_PLAYERS";
+
     private final Map<String, TabSource> sources = new ConcurrentHashMap<>();
     private final Set<String> regionBound = ConcurrentHashMap.newKeySet();
 
@@ -40,7 +42,7 @@ public final class TabSourceRegistry {
 
     public static TabSourceRegistry withBuiltins(DurationUnits durationUnits) {
         return new TabSourceRegistry()
-                .register("ONLINE_PLAYERS", (context, param) -> {
+                .register(ONLINE_PLAYERS, (context, param) -> {
                     int cap = cap(param, Integer.MAX_VALUE);
                     List<String> names = new ArrayList<>();
 

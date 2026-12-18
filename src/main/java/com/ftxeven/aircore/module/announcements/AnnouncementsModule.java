@@ -9,6 +9,7 @@ import com.ftxeven.aircore.util.Scheduler;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -94,6 +95,42 @@ public final class AnnouncementsModule {
         Scheduler.runGlobal(() -> engine.fire(key, announcement, placeholders));
 
         return true;
+    }
+
+    // Splits what was typed after an announcement's key into its arguments: a "quoted text" is a single one
+    public static List<String> parseArgs(String[] tokens,
+                                         int from) {
+        List<String> parsed = new ArrayList<>();
+        StringBuilder current = null;
+
+        for (int i = from; i < tokens.length; i++) {
+            String part = tokens[i];
+
+            if (current != null) {
+                current.append(' ').append(part);
+
+                if (part.endsWith("\"")) {
+                    parsed.add(current.substring(1, current.length() - 1)); // Strip wrapping quotes
+                    current = null;
+                }
+
+                continue;
+            }
+
+            if (part.length() >= 2 && part.startsWith("\"") && part.endsWith("\"")) {
+                parsed.add(part.substring(1, part.length() - 1)); // single quoted word
+            } else if (part.startsWith("\"")) {
+                current = new StringBuilder(part); // Opening quote, keep accumulating
+            } else {
+                parsed.add(part);
+            }
+        }
+
+        if (current != null) {
+            parsed.add(current.substring(1)); // Unterminated quote
+        }
+
+        return parsed;
     }
 
     public boolean isEnabled(String key) {

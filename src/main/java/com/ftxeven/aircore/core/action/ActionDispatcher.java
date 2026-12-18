@@ -35,7 +35,10 @@ public final class ActionDispatcher<C extends ActionContext> {
         this.flags = flags;
     }
 
-    public void run(List<String> lines, C context) {
+    // Completes once every line has run (waiting for the ones that take a while): with false when a [requirement]
+    // stopped the list, true otherwise. Callers that don't care can ignore the future
+    public CompletableFuture<Boolean> run(List<String> lines,
+                                          C context) {
         Function<String, String> snapshot = snapshot(context);
         List<Optional<String>> gates = new ArrayList<>(lines.size());
 
@@ -43,13 +46,20 @@ public final class ActionDispatcher<C extends ActionContext> {
             gates.add(flags.apply(raw, snapshot));
         }
 
-        runFrom(gates, 0, context, false);
+        CompletableFuture<Boolean> finished = new CompletableFuture<>();
+
+        runFrom(gates, 0, context, false, finished);
+
+        return finished;
     }
 
     private void runFrom(List<Optional<String>> gated,
                          int from,
                          C context,
-                         boolean resumed) {
+                         boolean resumed,
+                         CompletableFuture<Boolean> finished) {
+        boolean completed = true;
+
         for (int i = from; i < gated.size(); i++) {
             CompletableFuture<Boolean> step = runOne(gated.get(i), context);
 
@@ -59,12 +69,13 @@ public final class ActionDispatcher<C extends ActionContext> {
                 Scheduler.continueOn(
                         context.sender(),
                         step,
-                        (proceeded, error) -> runFrom(gated, next, context, true)
+                        (proceeded, error) -> runFrom(gated, next, context, true, finished)
                 );
                 return;
             }
 
             if (!step.join()) {
+                completed = false;
                 break;
             }
         }
@@ -72,6 +83,8 @@ public final class ActionDispatcher<C extends ActionContext> {
         if (resumed) {
             context.afterDeferred();
         }
+
+        finished.complete(completed);
     }
 
     private CompletableFuture<Boolean> runOne(Optional<String> gated,

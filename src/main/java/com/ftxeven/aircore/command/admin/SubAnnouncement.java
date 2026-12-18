@@ -83,9 +83,7 @@ public final class SubAnnouncement implements CommandHandler {
         }
 
         String key = args[1];
-        List<String> triggerArgs = args.length > 2
-                ? parseQuotedArgs(args, 2)
-                : List.of();
+        List<String> triggerArgs = AnnouncementsModule.parseArgs(args, 2);
 
         AnnouncementsModule module = plugin.modules().announcements();
         if (!module.keys().contains(key)) {
@@ -111,41 +109,6 @@ public final class SubAnnouncement implements CommandHandler {
                 configs.lang().get("general.commands.announcements.triggered"),
                 Map.of("announcement", key)
         );
-    }
-
-    private static List<String> parseQuotedArgs(String[] args,
-                                                int from) {
-        List<String> tokens = new ArrayList<>();
-        StringBuilder current = null;
-
-        for (int i = from; i < args.length; i++) {
-            String part = args[i];
-
-            if (current != null) {
-                current.append(' ').append(part);
-
-                if (part.endsWith("\"")) {
-                    tokens.add(current.substring(1, current.length() - 1)); // Strip wrapping quotes.
-                    current = null;
-                }
-
-                continue;
-            }
-
-            if (part.length() >= 2 && part.startsWith("\"") && part.endsWith("\"")) {
-                tokens.add(part.substring(1, part.length() - 1)); // Single quoted word.
-            } else if (part.startsWith("\"")) {
-                current = new StringBuilder(part); // Opening quote, keep accumulating.
-            } else {
-                tokens.add(part);
-            }
-        }
-
-        if (current != null) {
-            tokens.add(current.substring(1)); // Unterminated quote.
-        }
-
-        return tokens;
     }
 
     private void executeList(CommandSender sender) {

@@ -274,13 +274,10 @@ public final class PluginGuiManager {
                               @Nullable String guiId,
                               UUID target,
                               Map<String, ?> attributes) {
-        if (!requireGui(commandName, guiId)) {
-            return;
-        }
-
         Map<String, Object> merged = new HashMap<>(attributes);
         merged.put(GuiSession.ATTR_TARGET, target);
-        guis.open(viewer, guiId, new HashMap<>(), OpenOptions.entry(merged, List.of()));
+
+        openMenu(viewer, commandName, guiId, merged);
     }
 
     public void openOwnEnderChest(Player player, @Nullable String guiId) {
@@ -340,11 +337,18 @@ public final class PluginGuiManager {
     public void openMenu(Player viewer,
                          String commandName,
                          @Nullable String guiId) {
+        openMenu(viewer, commandName, guiId, Map.of());
+    }
+
+    public void openMenu(Player viewer,
+                         String commandName,
+                         @Nullable String guiId,
+                         Map<String, ?> attributes) {
         if (!requireGui(commandName, guiId)) {
             return;
         }
 
-        guis.open(viewer, guiId, new HashMap<>());
+        guis.open(viewer, guiId, new HashMap<>(), OpenOptions.entry(new HashMap<>(attributes), List.of()));
     }
 
     private boolean requireGui(String commandName, @Nullable String guiId) {

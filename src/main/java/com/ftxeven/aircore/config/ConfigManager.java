@@ -3,6 +3,7 @@ package com.ftxeven.aircore.config;
 import com.ftxeven.aircore.module.afk.AfkConfig;
 import com.ftxeven.aircore.module.announcements.AnnouncementsConfig;
 import com.ftxeven.aircore.module.chat.ChatConfig;
+import com.ftxeven.aircore.module.commands.CustomCommandsConfig;
 import com.ftxeven.aircore.module.economy.EconomyConfig;
 import com.ftxeven.aircore.module.economy.worth.WorthItemsConfig;
 import com.ftxeven.aircore.module.economy.worth.WorthModifiersConfig;
@@ -45,6 +46,7 @@ public final class ConfigManager {
     private final AnnouncementsConfig announcements;
     private final PlaceholdersConfig placeholders;
     private final VariablesConfig variables;
+    private final CustomCommandsConfig customCommands;
 
     public ConfigManager(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -69,6 +71,7 @@ public final class ConfigManager {
         announcements = register(new AnnouncementsConfig(plugin));
         placeholders = register(new PlaceholdersConfig(plugin));
         variables = register(new VariablesConfig(plugin));
+        customCommands = register(new CustomCommandsConfig(plugin));
     }
 
     public boolean load() {
@@ -77,6 +80,7 @@ public final class ConfigManager {
         announcements.useSharedFreshness(modulesFresh);
         placeholders.useSharedFreshness(modulesFresh);
         variables.useSharedFreshness(modulesFresh);
+        customCommands.useSharedFreshness(modulesFresh);
 
         // Phase 1: parse everything
         Map<LoadableConfig, Runnable> prepared = new LinkedHashMap<>();
@@ -207,6 +211,10 @@ public final class ConfigManager {
 
     public VariablesConfig variables() {
         return variables;
+    }
+
+    public CustomCommandsConfig customCommands() {
+        return customCommands;
     }
 
     private <T extends LoadableConfig> T register(T config) {

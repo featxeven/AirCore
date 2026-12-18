@@ -12,16 +12,17 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-final class ItemMatcher {
+public final class ItemMatcher {
 
     private final HookRegistry hooks;
 
-    ItemMatcher(HookRegistry hooks) {
+    public ItemMatcher(HookRegistry hooks) {
         this.hooks = hooks;
     }
 
-    boolean matches(ItemStack item,
-                    MatchRules rules) {
+    // any one key of the rules matching is enough
+    public boolean matches(ItemStack item,
+                           MatchRules rules) {
         if (item == null || item.getType().isAir()) {
             return false;
         }
@@ -36,6 +37,25 @@ final class ItemMatcher {
                 || matchesCustomModelData(item, meta, rules.customModelData())
                 || matchesItemModel(meta, rules.itemModels())
                 || matchesPluginItem(item, rules.pluginItems());
+    }
+
+    // every key the rules set has to match (a key left empty doesn't count)
+    public boolean matchesAll(ItemStack item,
+                              MatchRules rules) {
+        if (item == null || item.getType().isAir() || rules.isEmpty()) {
+            return false;
+        }
+
+        ItemMeta meta = item.getItemMeta();
+
+        return (rules.materials().isEmpty() || matchesMaterial(item, rules.materials()))
+                && (rules.names().isEmpty() || matchesName(meta, rules.names()))
+                && (rules.lores().isEmpty() || matchesLore(meta, rules.lores()))
+                && (rules.enchantments().isEmpty() || matchesEnchantments(item, rules.enchantments()))
+                && (rules.nbtKeys().isEmpty() || matchesNbtKeys(meta, rules.nbtKeys()))
+                && (rules.customModelData().isEmpty() || matchesCustomModelData(item, meta, rules.customModelData()))
+                && (rules.itemModels().isEmpty() || matchesItemModel(meta, rules.itemModels()))
+                && (rules.pluginItems().isEmpty() || matchesPluginItem(item, rules.pluginItems()));
     }
 
     private boolean matchesMaterial(ItemStack item,

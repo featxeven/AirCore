@@ -106,6 +106,27 @@ public final class PlayerService {
                 .flatMap(this::find);
     }
 
+    // who has this real name: online players straight away, the database off-thread otherwise
+    public CompletableFuture<Optional<UUID>> findUuidByRealName(String name) {
+        Player online = Bukkit.getPlayerExact(name);
+
+        if (online != null) {
+            return CompletableFuture.completedFuture(Optional.of(online.getUniqueId()));
+        }
+
+        CompletableFuture<Optional<UUID>> future = new CompletableFuture<>();
+
+        Scheduler.runAsync(() -> {
+            try {
+                future.complete(database.players().findByName(name).map(PlayerProfile::uuid));
+            } catch (RuntimeException e) {
+                future.completeExceptionally(e);
+            }
+        });
+
+        return future;
+    }
+
     public Optional<PlayerProfile> findByNickname(String nickname) {
         return database.players().findByNickname(nickname)
                 .flatMap(this::find);
@@ -645,7 +666,7 @@ public final class PlayerService {
     public void formatDisplayName(Map<String, String> placeholders,
                                   String key,
                                   PlayerProfile profile) {
-        put(placeholders, key, displayName(profile), profile.name());
+        formatDisplayName(placeholders, key, displayName(profile), profile.name());
     }
 
     // same, resolved by uuid (cache, falling back to db), falls back to the raw uuid if the player has no profile
@@ -654,7 +675,7 @@ public final class PlayerService {
                                   UUID uuid) {
         Optional<PlayerProfile> profile = resolve(uuid, Lookup.FIND);
 
-        put(
+        formatDisplayName(
                 placeholders,
                 key,
                 profile.map(this::displayName).orElse(uuid.toString()),
@@ -668,7 +689,7 @@ public final class PlayerService {
                                   Player player) {
         Optional<PlayerProfile> profile = resolve(player.getUniqueId(), Lookup.PEEK);
 
-        put(
+        formatDisplayName(
                 placeholders,
                 key,
                 profile.map(this::displayName).orElseGet(player::getName),
@@ -679,7 +700,7 @@ public final class PlayerService {
     public void formatDisplayName(Map<String, String> placeholders,
                                   String key,
                                   PlayerRepository.Identity identity) {
-        put(placeholders, key, display(identity.name(), identity.nickname()), identity.name());
+        formatDisplayName(placeholders, key, display(identity.name(), identity.nickname()), identity.name());
     }
 
     // %player% for whoever ran a command: their display name, or the configured console name
@@ -693,13 +714,14 @@ public final class PlayerService {
 
         String consoleName = configs.lang().get("general.console-name").getFirst();
 
-        put(placeholders, key, consoleName, consoleName);
+        formatDisplayName(placeholders, key, consoleName, consoleName);
     }
 
-    private void put(Map<String, String> placeholders,
-                     String key,
-                     String display,
-                     String realName) {
+    // same, from names already in hand
+    public void formatDisplayName(Map<String, String> placeholders,
+                                  String key,
+                                  String display,
+                                  String realName) {
         placeholders.put(key, display);
         placeholders.put(key + "_realname", realName);
     }

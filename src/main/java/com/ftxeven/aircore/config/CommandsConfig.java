@@ -160,20 +160,41 @@ public final class CommandsConfig extends BaseConfig {
 
         Map<String, CommandCooldown> map = new LinkedHashMap<>();
 
+        readCooldowns(sec, "", map);
+
+        return Collections.unmodifiableMap(map);
+    }
+
+    // A key written with a dot (a custom subcommand's "event.start") is read as nested sections, so a cooldown is
+    // any section with 'seconds' in it, whatever its depth
+    private void readCooldowns(ConfigurationSection sec,
+                               String prefix,
+                               Map<String, CommandCooldown> map) {
         for (String key : sec.getKeys(false)) {
             ConfigurationSection cd = orEmpty(sec.getConfigurationSection(key));
+            String path = prefix + key.toLowerCase(Locale.ROOT);
+            boolean nested = cd.getKeys(false).stream().anyMatch(cd::isConfigurationSection);
+
+            if (nested) {
+                readCooldowns(cd, path + ".", map);
+            }
+
+            if (nested && !cd.isSet("seconds")) {
+                continue;
+            }
+
             int seconds = getInt(cd, "seconds", 0);
 
             if (seconds <= 0) {
                 plugin.getLogger().warning(
-                        "Cooldown '" + key + "' in " + fileName()
-                                + " (cooldowns." + key + ") needs 'seconds' greater than 0, skipping"
+                        "Cooldown '" + path + "' in " + fileName()
+                                + " (cooldowns." + path + ") needs 'seconds' greater than 0, skipping"
                 );
                 continue;
             }
 
             map.put(
-                    key.toLowerCase(Locale.ROOT),
+                    path,
                     new CommandCooldown(
                             seconds,
                             optionalBoolean(cd, "strict", false),
@@ -182,8 +203,6 @@ public final class CommandsConfig extends BaseConfig {
                     )
             );
         }
-
-        return Collections.unmodifiableMap(map);
     }
 
     private Map<String, Bundle> readBundles(ConfigurationSection sec) {

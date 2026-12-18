@@ -6,6 +6,7 @@ import com.ftxeven.aircore.command.CommandHandler;
 import com.ftxeven.aircore.command.Feedback;
 import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.core.condition.ExprEvaluator;
+import com.ftxeven.aircore.module.variables.VariableFeedback;
 import com.ftxeven.aircore.module.variables.VariablesConfig.Constraints;
 import com.ftxeven.aircore.module.variables.VariablesConfig.VariableDefinition;
 import com.ftxeven.aircore.module.variables.VariablesConfig.VariableScope;
@@ -41,13 +42,13 @@ public final class SubVariable implements CommandHandler {
     private final AirCore plugin;
     private final Messenger messenger;
     private final ConfigManager configs;
-    private final Feedback feedback;
+    private final VariableFeedback feedback;
 
     public SubVariable(AirCore plugin) {
         this.plugin = plugin;
         this.messenger = plugin.messenger();
         this.configs = plugin.configs();
-        this.feedback = new Feedback(configs, messenger, plugin.services());
+        this.feedback = new VariableFeedback(configs, new Feedback(configs, messenger, plugin.services()));
     }
 
     @Override
@@ -655,12 +656,7 @@ public final class SubVariable implements CommandHandler {
         messenger.send(sender, configs.lang().get(base + "other"), withTarget);
 
         if (!silent) {
-            feedback.notifyTarget(
-                    sender,
-                    target.owner(),
-                    configs.lang().get(base + "by"),
-                    basePlaceholders
-            );
+            feedback.notifyWrite(sender, target.owner(), action, basePlaceholders);
         }
     }
 
@@ -689,12 +685,7 @@ public final class SubVariable implements CommandHandler {
         messenger.send(sender, configs.lang().get(base + suffix + "-for"), withTarget);
 
         if (!silent) {
-            feedback.notifyTarget(
-                    sender,
-                    target.owner(),
-                    configs.lang().get(base + suffix + "-by"),
-                    placeholders
-            );
+            feedback.notifyToggle(sender, target.owner(), newValue, placeholders);
         }
     }
 

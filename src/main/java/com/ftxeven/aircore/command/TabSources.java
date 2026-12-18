@@ -27,6 +27,8 @@ import java.util.function.ToIntFunction;
 
 public final class TabSources {
 
+    public static final String WORLD_IDS = "WORLD_IDS";
+
     private enum ItemScope {
         ACCESSIBLE,
         ALL;
@@ -60,7 +62,7 @@ public final class TabSources {
                                           Consumer<String> warn) {
         return TabSourceRegistry.withBuiltins(durationUnits)
                 .register("SELECTOR", (context, param) -> selectors.token(param).map(List::of).orElse(List.of()))
-                .register("WORLD_IDS", (context, param) -> Bukkit.getWorlds().stream().map(World::getName).toList())
+                .register(WORLD_IDS, (context, param) -> Bukkit.getWorlds().stream().map(World::getName).toList())
                 .register("CHANNEL_IDS", (context, param) -> configs.chat().channels().joinableBy(context.sender()))
                 .register("KIT_IDS", (context, param) -> resolveScoped(
                         "KIT_IDS",

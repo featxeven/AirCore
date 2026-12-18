@@ -125,6 +125,12 @@ public final class Placeholders {
         return Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI");
     }
 
+    // PlaceholderAPI placeholders in text, as seen by context
+    public static String papi(@Nullable OfflinePlayer context,
+                              String text) {
+        return expandPapi(papiEnabled(), context, text);
+    }
+
     private static String expandPapi(boolean enabled,
                                      @Nullable OfflinePlayer context,
                                      String text) {

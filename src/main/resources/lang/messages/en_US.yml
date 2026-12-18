@@ -28,7 +28,6 @@ general:
       - "  <yellow>/aircore version <dark_gray>- <gray>Check plugin version"
       - "  <yellow>/aircore variable <dark_gray>- <gray>Manage plugin variables"
       - "  <yellow>/aircore announcement <dark_gray>- <gray>Manage plugin announcements"
-      - "  <yellow>/aircore placeholder <dark_gray>- <gray>Manage plugin placeholders"
       - "  <yellow>/aircore migrate <dark_gray>- <gray>Migrate database from other plugins"
       - "  <yellow>/aircore transfer <dark_gray>- <gray>Move all data to another storage backend"
 
@@ -127,25 +126,6 @@ general:
       errors:
         not-found: "<ref:prefix> <red>Announcement <white>%announcement%</white> not found."
         disabled: "<ref:prefix> <red>Announcement <white>%announcement%</white> is disabled."
-
-    # --------------------------------------------------
-    # CUSTOM PLACEHOLDERS
-    # --------------------------------------------------
-    placeholders:
-      list:
-        header:
-          - "<ref:prefix> <gray>Registered placeholders <white>(%count%)</white><dark_gray>: %placeholders%"
-        # How each placeholder entry is formatted inside %placeholders%.
-        entry: "<white>%placeholder%</white>"
-        # Separator between entries.
-        separator: "<gray>, "
-        # Shown instead of header+entries when no placeholders are registered.
-        empty: "<ref:prefix> <red>There are no placeholders registered."
-
-      parsed: "<ref:prefix> <gray>Placeholder <white>%placeholder%</white>:</gray> %value%"
-
-      errors:
-        not-found: "<ref:prefix> <red>Placeholder <white>%placeholder%</white> was not found."
 
 # --------------------------------------------------
 # PLACEHOLDERS

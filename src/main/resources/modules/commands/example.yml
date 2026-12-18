@@ -1,997 +1,310 @@
 # AirCore - modules/commands
 # Docs: https://airdevelopment.gitbook.io/docs/
-#
-# "The main commands.yml" below is the commands.yml outside modules/, not this file.
 
 # When set to false, every custom command in this file is disabled.
 enabled: true
 
-# ==================================================
-# QUICK START
-# ==================================================
-# A command only needs `actions`. Write it under `commands:` at the bottom.
-# Its key is the id: players type it, and the permission defaults to aircore.command.<id>.
-#
-#  hello:
-#    permission: ""                 # "" = everyone
-#    actions:
-#      - "[message] <green>Hello, %player%!"
-#
-# Everything else is optional. Reacting to events (join, kill, death...) is not done
-# here: use the hooks in modules/variables.
-
-# ==================================================
-# CHEAT SHEET
-# Every key a command accepts. A key marked with -> has its own section below.
-# ==================================================
-#  <id>:                            # permission defaults to aircore.command.<id>
-#    enabled: true
-#    name: "label"                  # what players type. Default: the id
-#    aliases: [alias]
-#    permission: "some.perm"        # omitted = aircore.command.<id>. "" = everyone     -> PERMISSIONS
-#    sender: ANY                    # PLAYER | CONSOLE | ANY (default)
-#    flags: [silent]                # /label --silent  ->  %flag_silent% = true         -> FLAGS
-#    args: []                       # typed, positional                                 -> ARGUMENTS
-#    requirements: []               # conditions, money, items                          -> REQUIREMENTS
-#    delay: {}                      # cancellable wait before the actions               -> DELAY
-#    messages: {}                   # permission, sender and usage only                 -> MESSAGES
-#    actions: []                    # REQUIRED, unless there are subcommands            -> ACTIONS
-#    subcommands: {}                # nested commands (/event start)                    -> SUBCOMMANDS
-#
-# Cooldowns are not a key here: they are set in the main commands.yml (see COOLDOWNS).
-
-# ==================================================
-# TIME VALUES
-# One rule for every time in this file.
-# ==================================================
-# Every time written in this file is in seconds, as a plain number: 2, 5, 10, 100.
-# There are no unit suffixes. Decimals work for short times (0.25).
-#
-#  Used by: delay.time, `at:`, [delay], <duration:>, <fadeIn:> <stay:> <fadeOut:>
-#           and the min, max and default of a DURATION arg.
-#
-# Players type a DURATION arg with a unit (90s, 10m, 2h) and you get whole seconds back,
-# so %arg_duration% is a valid time (see DURATION under ARGUMENTS).
-#
-# Not in this file: `fade-in`, `stay` and `fade-out` in the title blocks of modules/variables,
-# modules/announcements and modules/afk are in ticks (20 ticks = 1 second).
-
-# ==================================================
-# HOW A COMMAND RUNS
-# The first step that fails stops the command and sends its message.
-# ==================================================
-#  1. the subcommand is picked, if any. Then permission, then sender
-#  2. flags and args are read and checked
-#  3. cooldown (main commands.yml > cooldowns)
-#  4. requirements, top to bottom
-#  5. delay, if any (the player's own actions can cancel it), then requirements again
-#  6. money and items are taken
-#  7. actions run and the cooldown starts
-#
-# Good to know
-# - Nothing is taken before step 6, and the cooldown only starts at step 7.
-# - Step 6 is all or nothing: money and items are both taken, or neither is and the command
-#   stops with that requirement's message. Two runs at once can't spend the same balance.
-# - Nothing is ever refunded. Once the actions start, one that fails does not undo the rest
-#   (see ACTIONS), so check everything that can fail in args and requirements first.
-# - Steps always run in the order written. Database work (DATABASE_PLAYER lookups, the SERVER
-#   selector, [variable] and [economy] on offline players) never blocks the server: the command
-#   waits for it and carries on. `each:` over the SERVER selector is spread over several ticks.
-# - The console has no delay, money or items: those are skipped for it. Conditions still apply.
-# - Adding, removing or renaming a command (its id, `name` or `aliases`) needs a restart, like the
-#   main commands.yml. Everything else applies on /aircore reload, and anything already running
-#   (a `delay`, a [delay] action, `at:`) finishes with the config it started with.
-
-# --------------------------------------------------
-# COOLDOWNS
-# --------------------------------------------------
-# Set in the main commands.yml > cooldowns, with the command's id as the key (a subcommand:
-# <id>.<sub>). Same keys and meaning as for the built-in commands. While it runs, the player gets
-# the cooldown's own `message`, or errors.general.command-cooldown (%timeout%).
-#
-#  cooldowns:
-#    shout:
-#      seconds: 30
-
-# --------------------------------------------------
-# PERMISSIONS
-# Every node below, and every `permission:` written in this file, is registered when the file
-# loads, default op. The console always passes.
-# --------------------------------------------------
-#  aircore.command.<id>                   run the command ("" in `permission:` = everyone)
-#  aircore.command.<id>.<sub>             run a subcommand (the parent's is needed too)
-#  aircore.command.<id>[.<sub>].all       type the ALL selector in a player arg
-#  aircore.command.<id>[.<sub>].server    type the SERVER selector in a player arg
-#  aircore.command.<id>[.<sub>].bypass    skip the delay
-#  <the arg's permission:>                supply that one arg
-
-# --------------------------------------------------
-# FLAGS
-# Optional switches players type as --name. Read them as %flag_<name>%: true when typed,
-# false when not.
-# --------------------------------------------------
-#  flags: [silent]                  # /label --silent
-#
-# A flag can be typed anywhere before a TEXT arg starts. From there on everything is text, so a
-# "--silent" typed inside a TEXT arg stays plain text. Flags are not counted as args.
-# An unknown flag sends errors.access.invalid-param (%param%). Flag names use letters, digits,
-# - and _. Tab-complete suggests the flags the player hasn't typed yet.
-
-# --------------------------------------------------
-# ARGUMENTS
-# A list, in the order players type them. Each arg has a `name` and a `type`, and you read
-# it as %arg_<name>%.
-# --------------------------------------------------
-#  args:
-#    - name: target
-#      type: ONLINE_PLAYER
-#
-#    - name: mode
-#      type: CHOICE
-#      values: [pvp, hunt, build]
-#
-#    - name: amount
-#      type: INTEGER
-#      min: 1
-#      max: 100
-#      message: "<red>Use a whole number from %min% to %max%."
-#
-# Types           Players type                               %arg_<name>% gives
-# STRING          one word (min/max = length)                the word as typed
-# TEXT            the rest of the line (min/max = length).   the text as typed
-#                 Must be the last arg
-# INTEGER         a whole number (min/max)                   the number
-# DOUBLE          a number with decimals (min/max)           the number
-# BOOLEAN         true/false, yes/no, on/off                 true or false
-# DURATION        90s, 10m, 2h, or a bare number             whole seconds, rounded up
-# CHOICE          one of `values`                            the value as written in `values`
-# ONLINE_PLAYER   a player online right now                  the player's real name
-# DATABASE_PLAYER anyone who has ever joined, online or not  the player's real name
-# WORLD           a loaded world                             the world's name
-# HOME            one of the sender's own homes              the home's name
-# WARP, KIT       an existing id                             the id
-#
-# Matching ignores case everywhere (CHOICE values, BOOLEAN words, names, ids). What you read back
-# is always the clean form in the last column.
-# WARP and KIT take :ACCESSIBLE (WARP:ACCESSIBLE) to accept only the ones the sender can use, like
-# WARP_IDS:ACCESSIBLE in the main commands.yml. The console can use all of them. WARP:ALL is the
-# same as plain WARP. A HOME arg needs `sender: PLAYER`, since only players have homes.
-#
-# DURATION
-# A bare number (no unit) uses the first unit listed in the main commands.yml > duration-units,
-# which is ticks by default: "200" is 10 seconds. min, max and default are in seconds.
-# %arg_<name>% is whole seconds, rounded up (10t gives 1). %arg_<name>_ticks% is the exact ticks.
-# min and max are checked on the exact value before it is rounded. Every DURATION arg needs a
-# `message:` (%min% and %max% are in seconds there).
-#
-# Players
-# ONLINE_PLAYER and DATABASE_PLAYER match real names, and nicknames while general.allow-nickname-lookup
-# is true in config.yml. %arg_<name>% is always the real name.
-# With `selectors`, the ALL token (everyone online, the sender included) or the SERVER token (everyone
-# in the database) matches many players. Tokens come from the main commands.yml > selectors, and are
-# @a and @s by default. For such an arg %arg_<name>% is the token as typed, %arg_<name>_count% is how
-# many matched, and `each:` runs once per player. An ALL that matches nobody sends
-# errors.access.no-players-online.
-#
-# Keys
-# name          - required. What you read back as %arg_<name>%. Letters, digits, - and _
-# type          - required. One of the types above
-# values        - required on CHOICE, the allowed words: values: [pvp, hunt, build]
-# default       - makes the arg optional. Can be a placeholder (%player%). The console has no
-#                 placeholders, so it must type the arg
-# optional      - true = optional, no default. Unset, it is empty and %arg_<name>_set% is false
-# permission    - needed to supply this arg (e.g. to target someone else)
-# self          - false = the sender can't type their own name (player types only). ALL and
-#                 SERVER still include them
-# selectors     - player types only: also accept ALL and/or SERVER. Typing one needs
-#                 aircore.command.<id>.all / .server, like the built-in commands
-#                 (for a subcommand: aircore.command.<id>.<sub>.all / .server)
-# tab-complete  - extra suggestions, added to the type's own (see below)
-# message       - sent when a value was typed but is invalid. Can use %input%, %min% and %max%.
-#                 Without it, a default by type is sent (see MESSAGES). Required on DURATION,
-#                 since no default fits it
-#
-# Reading args
-# - Required args come first: a required arg can't follow an optional one.
-# - Too few args send the usage message. Too many send errors.access.too-many-arguments while
-#   general.strict-args is true in config.yml, and are ignored when it is false. A command that
-#   ends with a TEXT arg never has extras.
-# - An invalid value sends the arg's `message`, or the default for its type.
-#
-# Tab-complete
-# Every arg suggests what fits its type: players for ONLINE_PLAYER and DATABASE_PLAYER, the world,
-# home, warp and kit ids for WORLD, HOME, WARP and KIT, true and false for BOOLEAN, its `values` for
-# CHOICE. The selector tokens are added when the sender may type them. `tab-complete:` adds more,
-# using the same values and sources as the main commands.yml (a plain value, or a source such as
-# ONLINE_PLAYERS:20 or WORLD_IDS). Subcommands and flags are suggested too, only the ones the
-# sender is allowed to use.
-
-# --------------------------------------------------
-# REQUIREMENTS
-# A list, checked top to bottom. The first one that fails stops the command and sends its
-# `message`. Each entry has exactly one type (conditions, money or items) and a message.
-# --------------------------------------------------
-#  requirements:
-#    # Every condition must pass. Same strings as modules/placeholders.
-#    - conditions:
-#        - "%player_world% != pvp"
-#      message: "<red>Not in the PvP world."
-#
-#    # Must have it. Charged right before the actions run. A number or a placeholder.
-#    - money: 250
-#      message: "<red>This costs <gold>$250</gold>."
-#
-#    # Must have them. Taken right before the actions run.
-#    - items:
-#        - "DIAMOND:2"                      # MATERIAL:amount
-#        - plugin-items: ["nexo:ruby"]      # custom item: <hook>:<that plugin's own id>
-#          amount: 1
-#        - names: ["Excalibur"]
-#          enchantments: ["sharpness:5"]
-#      message: "<red>You are missing items."
-#
-# `message` is required on conditions and items. On money it is optional and falls back to
-# economy.pay.errors.insufficient (%amount%).
-#
-# An item is a string (MATERIAL:amount) or a map with the same keys as the worth config's
-# `custom:` rules (materials, names, lores, enchantments, nbt-keys, custom-model-data,
-# item-models, plugin-items) plus `amount` (default 1). Every key in one entry must match,
-# and any value in a key's list is enough.
-
-# --------------------------------------------------
-# DELAY
-# A wait before the actions run, cancelled when the player does something you don't allow.
-# Use it for warmups, channelling, "stand still" costs, anything that shouldn't be instant.
-# Not to be confused with the [delay] action, which only waits and can't be cancelled.
-# --------------------------------------------------
-#  delay:
-#    time: 5
-#    cancelled: "<red>Cancelled, you moved or took damage."    # REQUIRED. "" = silent
-#
-#    # optional. What cancels it. Write only the keys you change, each has the default shown.
-#    cancel-on:
-#      move: true                   # Changing position
-#      move-threshold: 0.15         # How many blocks of movement cancel it
-#      look: false                  # Turning the camera (cursor movement)
-#      look-threshold: 10           # How many degrees of rotation cancel it
-#      damage: true                 # Taking damage
-#      interact: false              # Block or entity interaction
-#      inventory: false             # Clicking inside an inventory
-#      chat: false                  # Sending a public chat message
-#      command: false               # Running a command (the one that started the delay never counts)
-#
-#    # optional. Shown while counting down (%time% = seconds left, rounded up)
-#    repeat: true                   # true = run at the start, then every second. false = run once,
-#    actions:                       #        when it starts (for something that counts down by itself,
-#      - "[actionbar] <yellow>Teleporting in <white>%time%</white>..."   # like [bossbar] <countdown:true>)
-#
-# What the cancel-on keys mean
-# - move      the player ends up more than `move-threshold` blocks from where the delay started:
-#             a straight line, in any direction, or in another world.
-# - look      the camera ends up turned more than `look-threshold` degrees from where it started.
-# - damage    any damage the player actually takes.
-# - interact, inventory, chat, command: the player does one of those at any point during the delay.
-# These are this delay's own settings, with the same keys as modules/afk > activity.
-# Dying always cancels it, and leaving the server ends it without a message. A cancel sends
-# `cancelled`. Nothing is taken during the delay, so cancelling costs nothing.
-#
-# One delay per player at a time: starting another one (the same command again included) cancels the
-# first, which sends its own `cancelled`. The console has no delay: its actions run at once.
-# aircore.command.<id>.bypass skips the delay (for a subcommand: aircore.command.<id>.<sub>.bypass).
-
-# --------------------------------------------------
-# ACTIONS
-# One "[action] params" string per line. Most are the GUI actions, with the same syntax and
-# the same =has: / !=has: / =is: / =can: prefixes. Times are in seconds, see TIME VALUES.
-# --------------------------------------------------
-#  Messages
-#  [message] <text>
-#  [broadcast] <text>
-#  [title] 'text' <fadeIn:0.5> <stay:2> <fadeOut:0.5>
-#  [subtitle] 'text'
-#  [actionbar] <text>
-#  [bossbar] 'text' <duration:5> <color:RED> <overlay:PROGRESS> <progress:1.0> <countdown:true>
-#  [sound] <key> <volume> <pitch>
-#
-#  Run something
-#  [player] <command>              as the sender, with their permissions. Write it without the /
-#  [console] <command>             as the console. The command's own messages and feedback still
-#                                  happen (AirCore's /feed also tells the target while
-#                                  general.console-feedback is true in config.yml)
-#  [delay] <seconds> [action]
-#  [open] gui:<id> [page:N] [target:<player>]
-#  [teleport] type:warp|home id:<id>
-#
-#  AirCore
-#  [variable] key:<var> set:<v> | add:<n> | reset:true [target:<player>]
-#  [announce] id:<announcement> "arg1" "arg2"
-#  [economy] give|take|set <amount> [target:<player>]
-#  [economy] reset [target:<player>]
-#
-# `to:` and `target:`
-# to:<player> (or the ALL token, @a by default) goes first in [message], [title], [subtitle],
-# [actionbar], [bossbar] and [sound]: who sees or hears it. An offline player is skipped.
-# target:<player> is on actions that change something: who it is done to. [variable] and
-# [economy] also work on offline players.
-# [open] always opens for the sender: its `target:` is the player the GUI is about.
-# Both default to the sender and take real names, which is what %arg_<name>% gives. A value that is
-# empty does nothing: it never falls back to the sender.
-#
-# How actions run
-# - Lines run top to bottom, at once. Only `at:` and [delay] wait, and a wait never holds up the lines
-#   after it. [delay] counts from the moment its line runs, `at:` from the moment the actions start.
-# - `conditions` are checked when their block runs, not when the command starts.
-# - A `random` with no eligible entry runs nothing. Weights are relative and must be above 0.
-# - [variable], [economy], [teleport], [open] and [announce] send no message of their own: add a
-#   [message] line. [variable] fires the variable's hooks (on-add, on-set...) like any other write.
-# - [teleport] moves the player at once, with no countdown of its own: use `delay`. It follows the
-#   built-in teleport rules and sends their usual error (blocked world, unsafe destination).
-# - An action that can't run (offline target, economy limit, unsafe teleport...) is skipped and logged,
-#   and the next line still runs. Nothing is refunded.
-# - When the sender is the console, actions that need a player ([title], [subtitle], [actionbar],
-#   [bossbar], [sound], [open], [teleport], [player]) are skipped unless they name one with to:.
-# - If the player left before an `at:` or [delay] fires, actions that need that player are skipped
-#   and everything else still runs.
-#
-# An entry can also be a map. Blocks nest.
-#  actions:
-#    # Runs only when every condition passes. `else` runs when one fails. It is a list of
-#    # entries, so it can hold another conditions block (an else-if chain, see /streak).
-#    - conditions:
-#        - "%flag_silent% == false"
-#      actions:
-#        - "[message] ..."
-#      else:
-#        - "[message] ..."
-#
-#    # One entry is picked by weight. `conditions` is optional per entry, and an entry
-#    # that fails it is left out of the draw (the other weights then add up to 100%).
-#    - random:
-#        - weight: 70
-#          actions:
-#            - "[message] ..."
-#
-#    # Once per player the arg resolved to, with %target% / %target_display%.
-#    - each: targets
-#      actions:
-#        - "[message] ..."
-#
-#    # Runs a whole block at a time counted from the moment the command runs, so blocks
-#    # don't wait for each other. [delay] is the one-line form for a single action.
-#    - at: 2
-#      actions:
-#        - "[message] ..."
-#        - "[sound] entity.player.levelup 1 1"
-
-# --------------------------------------------------
-# SUBCOMMANDS
-# A subcommand is a full command nested under `subcommands` and typed after the label
-# (/event start). It takes the same keys as a command and can nest further.
-# The parent's own `actions` run when no subcommand is typed. If the parent has none,
-# it sends the usage instead.
-#
-# Args or subcommands?
-#   args          a typed value fed into ONE command: one set of actions, one permission.
-#   subcommands   a keyword that picks WHICH command runs: each has its own actions,
-#                 permission, delay, sender, requirements and args.
-# If the word only changes what the actions do, use a CHOICE arg and a `conditions` block.
-# If it changes who can use it or which args follow, use a subcommand (see /xp, /travel, /boost).
-# A command has args or subcommands, not both.
-# --------------------------------------------------
-#  event:
-#    sender: PLAYER
-#
-#    actions:
-#      - "[message] Plain /event"
-#
-#    subcommands:
-#      start:
-#        aliases: [begin]
-#        sender: ANY
-#        actions:
-#          - "[message] /event start"
-#
-# The first word after the label picks the subcommand, by its name or an alias, in any case.
-# A word that matches none counts as an extra arg (see Reading args): it sends
-# errors.access.too-many-arguments, or runs the parent's `actions` when strict-args is false.
-#
-# Inherited from the parent
-# sender        - the parent's, unless the subcommand sets its own (ANY allows both)
-# permission    - the parent's AND the subcommand's own (aircore.command.<id>.<sub>).
-#                 Set it to "" to need only the parent's
-# requirements  - the parent's are checked first, then the subcommand's
-# messages      - the subcommand's, then the parent's, then lang.yml
-#
-# Never inherited: args, flags, delay and actions. So the parent's requirements and messages
-# can't use the subcommand's args.
-# `name` is optional here too (default: the subcommand's key).
-# Usage and tab-complete are generated (/event <join|start|stop>) and only list what
-# the sender is allowed to use.
-
-# --------------------------------------------------
-# MESSAGES
-# Every message sits next to the thing it belongs to, so a command never needs new lang.yml keys:
-#   arg           `message:` on the arg. A default by type is sent without it:
-#                   INTEGER, DOUBLE   errors.general.invalid-amount
-#                   DURATION          none: its `message:` is required
-#                   ONLINE_PLAYER     errors.access.player-not-found   (also when typing yourself)
-#                   DATABASE_PLAYER   errors.access.player-never-joined
-#                   WORLD             errors.general.world-not-found
-#                   anything else     errors.access.invalid-param-value   (%param% is the arg's name)
-#   requirement   `message:` on each entry (required on conditions and items)
-#   delay         `cancelled:`
-#
-# The `messages:` block overrides only these three:
-#   permission    no permission          errors.access.no-permission       %permission%
-#   sender        wrong sender           errors.access.player-only / console-only
-#   usage         too few arguments      errors.access.incorrect-usage     %usage%
-#
-# Other messages come from lang.yml and can't be overridden here: too many arguments
-# (errors.access.too-many-arguments), an unknown flag (errors.access.invalid-param), a cooldown
-# (see COOLDOWNS).
-#
-#  messages:
-#    permission: "<ref:prefix> <red>Staff only."
-#    usage: "<ref:prefix> <red>Use <white>%usage%</white>."
-#
-# A message can be a string or a list, and can use <ref:...>, <sound:...> and
-# <actionbar:'...'> like lang.yml.
-#
-# %usage% is generated: /<label> <required> [optional or default] [--flag]. A CHOICE shows its
-# values (<a|b|c>) and subcommands show as <join|start|stop>.
-
 # --------------------------------------------------
 # PLACEHOLDERS
-# Names are real player names, so they are safe to hand to a command.
-# `_display` gives the nickname instead.
-# --------------------------------------------------
-# %player%  %player_uuid%  %player_display%  - the sender
-# %label%  %usage%                            - the typed label / the generated usage
-# %arg_<name>%                                - the argument (players: real name)
-# %arg_<name>_display%                        - player args: the nickname
-# %arg_<name>_uuid%  _online  _count          - extra values for player args (_count = how many matched)
-# %arg_<name>_self%                           - player args: true when it resolved to the sender
-# %arg_<name>_set%                            - true when the player typed it (always true on a required arg)
-# %arg_<name>_ticks%                          - DURATION args: the exact time in ticks
-# %arg_<name>:<papi>%                         - a PlaceholderAPI placeholder evaluated for that
-#                                               player, e.g. %arg_target:statistic_deaths%
-# %flag_<name>%                               - true / false
-# %target%  %target_display%                  - the current player inside `each`
-# %time%                                      - seconds left, inside delay actions
-#
-# Order and safety
-# Placeholders in the config are resolved first, and the values players typed are inserted last, as
-# plain text. What a player types is never parsed again: no MiniMessage, no legacy codes (&c) whatever
-# formatting.message-format says, and no % placeholders. Quotes inside [announce] "..." are escaped.
-# In [console] and [player], use only one-word args (STRING, players, numbers, ids): a TEXT arg there
-# is refused when the file loads, because it can carry anything the player types.
-#
-# The console
-# For the console, %player% and %player_display% are general.console-name from lang.yml (@Console) and
-# %player_uuid% is empty. Placeholders that need a player (%player_world%, per-player variables...)
-# can't be resolved: they stay as typed and a condition that uses one fails. Use them on commands with
-# `sender: PLAYER`. A default that is a placeholder can't be resolved either, so the console must
-# type that arg.
-
-# --------------------------------------------------
-# LOAD-TIME CHECKS
-# A command that fails one of these is skipped and the reason is logged. The rest of the file still
-# loads. A subcommand is checked as a command of its own and skipped on its own; a parent left with
-# no `actions` and no subcommands is skipped too.
-# --------------------------------------------------
-#  Names
-#  - an id, `name` or alias that isn't made of letters, digits, - and _
-#  - a name or alias already used by another command here, by a built-in command or by a shortcut
-#    (subcommands must be unique under their parent)
-#  - a `sender` other than PLAYER, CONSOLE or ANY
-#
-#  Structure
-#  - no `actions` and no `subcommands`, or both `args` and `subcommands`
-#  - a requirement without exactly one of conditions, money or items, or a conditions or items
-#    requirement without a `message`
-#  - a delay without `cancelled`, a `time` of 0 or less, a `cancel-on` key that isn't true or
-#    false, or a threshold below 0
-#
-#  Args
-#  - an arg without a `name` or a `type`, an unknown type, or two args with the same name
-#  - a CHOICE without `values`, or `values` on any other type
-#  - TEXT is not the last arg, or a required arg comes after an optional one
-#  - `selectors` or `self` on a type that isn't a player type
-#  - a `default` with `optional: true`, a `default` that is not valid for its type or outside
-#    min and max, or a `min` above `max`
-#  - a HOME arg on a command the console can use
-#  - a DURATION arg without a `message`
-#
-#  Actions
-#  - an unknown [action], or a line that doesn't parse
-#  - a TEXT arg used inside [console] or [player]
-#  - `each:` names an arg that isn't a player type
-#  - a placeholder uses %arg_<name>% for an arg the command doesn't have, or %flag_<name>% for a
-#    flag it doesn't declare
-#  - [announce], [variable] or [open] gui: names an id that doesn't exist
-#  - a `random` weight of 0 or less, or an `at:` or [delay] below 0
-#
-#  Only a warning (the command still loads)
-#  - an unknown key, usually a typo
-
-# --------------------------------------------------
-# COMMANDS
-# The examples go from simplest to most complex. Remove the `[]` when you uncomment one.
-# They need no new variables: they use xp, kill_streak, best_streak, mute_level, server_open,
-# active_boost and xp_multiplier from modules/variables, the xp_bar placeholder from
-# modules/placeholders and the staff_alert announcement from modules/announcements.
-# /shop and /profile open the GUIs custom/shop, profile/self and profile/other from guis/.
-# Create them first, or remove those commands: one whose [open] gui: id doesn't exist is
-# skipped (see LOAD-TIME CHECKS).
-# Balances use AirCore's own economy placeholders. LuckPerms and PlaceholderAPI placeholders
-# are used where a rank or a gamemode is checked.
-# Some examples run commands through [console]: /snack, /giftkit and /skies use AirCore's own
-# /feed, /kit and /weather, /lockdown and /bless use vanilla's whitelist and effect, and /redeem
-# and /relic use other plugins (voucher, nexo): change those two to the ones your server uses.
 # --------------------------------------------------
 commands: []
 #  # The simplest possible command
-#  hello:
-#    permission: ""
-#    actions:
-#      - "[message] <ref:prefix> <green>Hello, <white>%player%</white>!"
-#
-#
-#  # Aliases and multi-line, clickable output
 #  discord:
 #    aliases: [dc, socials]
-#    permission: ""
-#    actions:
-#      - "[message] <dark_gray><strikethrough>                                  "
-#      - "[message] <gradient:#5AD1F2:#736EFE><bold>Join our community!"
-#      - "[message] <click:open_url:'https://discord.gg/example'><hover:show_text:'<gray>Click to open'><aqua>discord.gg/example"
-#      - "[message] <dark_gray><strikethrough>                                  "
-#      - "[sound] ui.button.click 1 1.2"
-#
-#
-#  # /shop [page] : opens a GUI from guis/, with an argument handed to [open].
-#  # A confirm GUI works the same way: [open] it and put the real actions on its
-#  # Confirm button, like confirm_tpa does.
-#  shop:
 #    sender: PLAYER
 #    permission: ""
+#    actions:
+#      - "[message] <dark_gray><strikethrough>                                      "
+#      - "[message] <gradient:#5AD1F2:#736EFE><bold>Join our community!"
+#      - '[message] <click:open_url:"https://discord.gg/example"><hover:show_text:"<gray>Click to open"><aqua>discord.gg/example</hover></click>'
+#      - "[message] <dark_gray><strikethrough>                                      "
+#      - "[sound] ui.button.click 1 1.2"
+
+#  # /shop [page] - an optional, bounded INTEGER argument passed to a GUI.
+#  # Create and enable the GUI with this ID in your guis/ configuration.
+#  shop:
+#    aliases: [market, store]
+#    sender: PLAYER
+#    permission: ""
+#    messages:
+#      sender: "<ref:prefix> <red>Only players can open the shop."
 #    args:
 #      - name: page
 #        type: INTEGER
 #        default: 1
 #        min: 1
+#        max: 20
+#        tab-complete: [1, 2, 3, 4]
 #    actions:
 #      - "[open] gui:custom/shop page:%arg_page%"
-#
-#
-#  # /profile [player] : one command, a different GUI depending on who was typed.
-#  # Plain /profile resolves to yourself, so it takes the "self" branch.
+
+#  # /profile [player] - DATABASE_PLAYER defaults to the command sender.
+#  # Offline players are accepted.
 #  profile:
 #    aliases: [p, stats]
 #    sender: PLAYER
+#    permission: ""
 #    args:
 #      - name: target
-#        type: DATABASE_PLAYER          # offline players work too
-#        default: "%player%"
+#        type: DATABASE_PLAYER
+#        default: "%player_realname%"
 #        message: "<ref:prefix> <red>That player has never joined."
 #    actions:
 #      - conditions:
 #          - "%arg_target_self% == true"
 #        actions:
-#          - "[open] gui:profile/self"
+#          - "[open] gui:custom/profile_self"
 #        else:
-#          - "[open] gui:profile/other target:%arg_target%"
-#
-#
-#  # /streak : an else-if chain. Each `else` holds the next conditions block, so it nests
-#  # one level per extra branch. Uses "kill_streak" and "best_streak" from modules/variables.
-#  # The last action is a plain line: it runs after whichever branch was taken.
-#  streak:
-#    sender: PLAYER
-#    permission: ""
-#    actions:
-#      - conditions:
-#          - "%aircore_var_kill_streak% >= 10"
-#        actions:
-#          - "[message] <ref:prefix> <red><bold>UNSTOPPABLE</bold> <gray>- <white>%aircore_var_kill_streak%</white> kills in a row."
-#        else:
-#          - conditions:
-#              - "%aircore_var_kill_streak% >= 5"
-#            actions:
-#              - "[message] <ref:prefix> <gold>On fire: <white>%aircore_var_kill_streak%</white> kills in a row."
-#            else:
-#              - conditions:
-#                  - "%aircore_var_kill_streak% >= 1"
-#                actions:
-#                  - "[message] <ref:prefix> <yellow>Warming up: <white>%aircore_var_kill_streak%</white> kill(s)."
-#                else:
-#                  - "[message] <ref:prefix> <gray>No streak right now. Go get one!"
-#      - "[message] <ref:prefix> <gray>Best streak: <white>%aircore_var_best_streak%"
-#
-#
-#  # /snack [player] : optional player arg and an "others" permission.
-#  # The console has no default, so it must name a player.
-#  # While general.console-feedback is true (config.yml), /feed also tells the target.
-#  snack:
-#    aliases: [nom]
-#    args:
-#      - name: target
-#        type: ONLINE_PLAYER
-#        default: "%player%"
-#        permission: aircore.command.snack.others
-#    actions:
-#      - "[console] feed %arg_target%"
-#      - "[sound] to:%arg_target% entity.generic.eat 1 1"
-#      - conditions:
-#          - "%arg_target_self% == false"
-#        actions:
-#          - "[message] <ref:prefix> <green>You fed <white>%arg_target_display%</white>."
-#
-#
-#  # /alert <message> : fires the MANUAL announcement "staff_alert" from modules/announcements.
-#  # No sender is set, so the console can use it too.
-#  alert:
-#    args:
-#      - name: message
-#        type: TEXT
-#    actions:
-#      - '[announce] id:staff_alert "%arg_message%"'
-#
-#
-#  # /redeem <code> : STRING is a single word, so it is safe inside [console].
-#  # A TEXT arg is not: it is refused there when the file loads (see PLACEHOLDERS).
-#  redeem:
-#    sender: PLAYER
-#    permission: ""
-#    args:
-#      - name: code
-#        type: STRING
-#        min: 6
-#        max: 16
-#        message: "<ref:prefix> <red>A code has <white>%min%</white> to <white>%max%</white> characters."
-#    actions:
-#      - "[console] voucher redeem %player% %arg_code%"
-#
-#
-#  # /xp [give <player> <amount> | reset <player|@s>] : subcommands, each with its own args
-#  # and sender. Uses the "xp" variable from modules/variables (it ranks you up at 1000) and the
-#  # xp_bar placeholder from modules/placeholders.
+#          - "[open] gui:custom/profile_other target:%arg_target_realname%"
+
+#  # /xp, /xp give <player> <amount>, /xp reset <targets>
+#  # Parent commands can have their own actions and subcommands. Requirements,
+#  # permissions and sender checks are applied along the selected command path.
+#  # Configure the player-scoped variable 'xp' in modules/variables.yml.
 #  xp:
 #    sender: PLAYER
 #    permission: ""
-#
-#    # Plain /xp shows your own progress.
 #    actions:
-#      - "[message] <ref:prefix> <gray>XP: %aircore_key_xp_bar% <white>%aircore_var_xp%<gray>/1000"
-#
+#      - "[message] <ref:prefix> <gray>Your XP: <white>%aircore_var_xp%"
 #    subcommands:
-#      # /xp give <player> <amount> : aircore.command.xp.give, the console can use it too
 #      give:
 #        sender: ANY
+#        # Defaults to aircore.command.xp.give.
 #        args:
 #          - name: target
-#            type: ONLINE_PLAYER
-#
+#            type: DATABASE_PLAYER
+#            message: "<ref:prefix> <red>That player has never joined."
 #          - name: amount
 #            type: INTEGER
 #            min: 1
 #            max: 1000
+#            tab-complete: [100, 500, 1000]
 #        actions:
-#          - "[variable] key:xp add:%arg_amount% target:%arg_target%"
-#          - "[message] <ref:prefix> <green>Gave <white>%arg_amount% XP</white> to <white>%arg_target_display%</white>."
+#          - "[variable] key:xp add:%arg_amount% target:%arg_target_realname% silent:true"
+#          - "[message] <ref:prefix> <green>Gave <white>%arg_amount% XP</white> to <white>%arg_target_realname%</white>."
 #
-#      # /xp reset <player|@s> : the SERVER selector (@s by default, see the main commands.yml >
-#      # selectors) means everyone who ever joined, and needs aircore.command.xp.reset.server
 #      reset:
 #        sender: ANY
 #        args:
 #          - name: targets
 #            type: DATABASE_PLAYER
-#            selectors: [SERVER]
+#            selectors: [ALL, SERVER]
 #        actions:
 #          - each: targets
 #            actions:
-#              - "[variable] key:xp reset:true target:%target%"
-#          - "[message] <ref:prefix> <green>Reset the XP of <white>%arg_targets_count%</white> player(s)."
-#
-#
-#  # /mute <player> <level> [reason] : an offline-capable player, a bounded INTEGER, and an
-#  # optional TEXT with no default (%arg_reason_set% tells you if it was typed).
-#  # Writes "mute_level" from modules/variables, whose on-set hook tells the player.
+#              - "[variable] key:xp reset:true target:%target_realname% silent:true"
+#          - "[message] <ref:prefix> <green>Reset XP for <white>%arg_targets_count%</white> player(s)."
+
+#  # /mute <player> <level> [reason] - CHOICE, optional TEXT and _set.
+#  # The reason is optional and consumes the rest of the line when supplied.
+#  # Configure the player-scoped variable 'mute_level' in modules/variables.yml.
 #  mute:
 #    args:
 #      - name: target
 #        type: DATABASE_PLAYER
-#
+#        message: "<ref:prefix> <red>That player has never joined."
 #      - name: level
-#        type: INTEGER
-#        min: 0
-#        max: 3
-#        tab-complete: [0, 1, 2, 3]
-#
+#        type: CHOICE
+#        values: [0, 1, 2, 3]
 #      - name: reason
 #        type: TEXT
 #        optional: true
 #        max: 100
 #    actions:
-#      - "[variable] key:mute_level set:%arg_level% target:%arg_target%"
-#      - "[message] <ref:prefix> <green>Mute level of <white>%arg_target_display%</white> is now <white>%arg_level%</white>."
+#      - "[variable] key:mute_level set:%arg_level% target:%arg_target_realname%"
 #      - conditions:
 #          - "%arg_reason_set% == true"
 #        actions:
 #          - "[message] <ref:prefix> <gray>Reason: <white>%arg_reason%"
-#
-#
-#  # /shout <text> : requirements (conditions and money), each with its own message.
-#  # Tags typed in the text show as plain text: players can't inject MiniMessage.
+#          - "[message] to:%arg_target_realname% <ref:prefix> <red>Your mute level is now %arg_level%."
+
+#  # /redeem <code> - STRING is a single word, suitable for a console command.
+#  redeem:
+#    sender: PLAYER
+#    args:
+#      - name: code
+#        type: STRING
+#        min: 6
+#        max: 16
+#        message: "<ref:prefix> <red>A code must contain %min% to %max% characters."
+#    actions:
+#      - "[console] voucher redeem %player_realname% %arg_code%"
+#      - "[sound] ui.button.click 1 1"
+
+
+#  # /saveworld - a console-only command.
+#  saveworld:
+#    sender: CONSOLE
+#    permission: ""
+#    actions:
+#      - "[console] save-all"
+#      - "[message] <green>World data saved."
+
+#  # /alert <message> - TEXT argument passed to a manual announcement.
+#  # Create a MANUAL announcement with the ID 'staff_alert' in
+#  # modules/announcements.yml. This command is available to the console too.
+#  alert:
+#    sender: ANY
+#    args:
+#      - name: message
+#        type: TEXT
+#    messages:
+#      permission: "<ref:prefix> <red>Staff only. <gray>(%permission%)"
+#      usage: "<ref:prefix> <red>Usage: <white>%usage%</white>"
+#    actions:
+#      - '[announce] id:staff_alert "%arg_message%"'
+
+#  # /shout <message> - multiple requirements, money charge and broadcast.
+#  # Requires the 'mute_level' variable to be available as an AirCore variable
+#  # placeholder. The money requirement is charged only after all requirements
+#  # pass. Change the world name and cost to suit your server.
 #  shout:
 #    aliases: [yell]
 #    sender: PLAYER
+#    permission: ""
 #    args:
-#      - name: text
+#      - name: message
 #        type: TEXT
 #        min: 3
 #        max: 120
-#        message: "<ref:prefix> <red>Your message must be <white>%min%</white>-<white>%max%</white> characters."
+#        message: "<ref:prefix> <red>Your message must be %min%-%max% characters."
 #    requirements:
 #      - conditions:
 #          - "%aircore_var_mute_level% == 0"
-#        message: "<ref:prefix> <red>You can't shout while muted."
+#        message: "<ref:prefix> <red>You cannot shout while muted."
 #      - conditions:
 #          - "%player_world% != pvp"
-#        message: "<ref:prefix> <red>No shouting in the PvP world."
+#        message: "<ref:prefix> <red>You cannot shout in the PvP world."
 #      - money: 250
 #        message: "<ref:prefix> <red>Shouting costs <gold>$250</gold>."
 #    actions:
-#      - "[broadcast] <gold><bold>[SHOUT]</bold> <white>%player_display%<gray>: <yellow>%arg_text%"
+#      - "[broadcast] <gold><bold>[SHOUT]</bold> <white>%player%</white><gray>: <yellow>%arg_message%"
 #      - "[sound] to:@a entity.experience_orb.pickup 0.5 1.2"
-#
-#
-#  # /bless <player> [duration] [note] : pay to give another player regeneration. Other players
-#  # only (self: false), a DURATION with bounds and suggestions, a TEXT default, and a
-#  # PlaceholderAPI check on the target.
-#  # Too few arguments send the usage message. Each arg's own message covers a typed value
-#  # that is invalid: `target` also covers an offline player and yourself, `duration` covers
-#  # "abc" and times outside 10-120 seconds.
-#  # A bare number is ticks by default (200 = 10 seconds), so the message points to units.
-#  # %arg_duration% is whole seconds, which is what vanilla's /effect wants.
+#      - "[delay] 40 [message] <ref:prefix> <gray>Your shout has been sent."
+
+#  # /bless <player> [duration] [note] - ONLINE_PLAYER, DURATION, TEXT,
+#  #    PlaceholderAPI, self-check, money and addressed title/message/sound actions.
 #  bless:
 #    aliases: [buff]
 #    sender: PLAYER
 #    args:
 #      - name: target
 #        type: ONLINE_PLAYER
-#        self: false
-#        message: "<ref:prefix> <red>Pick another player who is online."
-#
+#        message: "<ref:prefix> <red>Choose a player who is online."
 #      - name: duration
 #        type: DURATION
 #        default: 30
 #        min: 10
 #        max: 120
 #        tab-complete: [10s, 30s, 1m, 2m]
-#        message: "<ref:prefix> <red><white>%input%</white> isn't valid. Use a time from <white>%min%s</white> to <white>%max%s</white>, like <white>30s</white> or <white>1m</white>."
-#
+#        message: "<ref:prefix> <red>Use a duration from %min%s to %max%s, such as 30s or 1m."
 #      - name: note
 #        type: TEXT
 #        default: "Stay safe!"
 #        max: 60
 #    requirements:
 #      - conditions:
+#          - "%arg_target_self% == false"
+#        message: "<ref:prefix> <red>You can only bless another player."
+#      - conditions:
 #          - "%arg_target:player_gamemode% != SPECTATOR"
-#        message: "<ref:prefix> <red>You can't bless someone in spectator mode."
+#        message: "<ref:prefix> <red>You cannot bless someone in spectator mode."
 #      - money: 200
 #        message: "<ref:prefix> <red>A blessing costs <gold>$200</gold>."
 #    actions:
-#      - "[console] effect give %arg_target% minecraft:regeneration %arg_duration% 1"
-#      - "[message] <ref:prefix> <green>You blessed <white>%arg_target_display%</white> for <white>%arg_duration%s</white>."
-#      - "[message] to:%arg_target% <ref:prefix> <green><white>%player_display%</white> blessed you: <gray>%arg_note%"
-#      - "[sound] to:%arg_target% entity.player.levelup 1 2"
-#
-#
-#  # /giftkit <player> <kit> : a KIT:ACCESSIBLE arg (only kits you can use), paid, given to someone else.
-#  # While general.console-feedback is true (config.yml), /kit already tells the target as @Console.
-#  # The second message below names the real giver.
-#  giftkit:
-#    sender: PLAYER
-#    args:
-#      - name: target
-#        type: ONLINE_PLAYER
-#        self: false
-#        message: "<ref:prefix> <red>Pick another player who is online."
-#
-#      - name: kit
-#        type: KIT:ACCESSIBLE
-#        message: "<ref:prefix> <red>That kit doesn't exist or you can't use it."
-#    requirements:
-#      - money: 500
-#        message: "<ref:prefix> <red>Gifting a kit costs <gold>$500</gold>."
-#    actions:
-#      - "[console] kit %arg_kit% %arg_target%"
-#      - "[message] <ref:prefix> <green>You gifted the <white>%arg_kit%</white> kit to <white>%arg_target_display%</white>."
-#      - "[message] to:%arg_target% <ref:prefix> <green><white>%player_display%</white> gifted you the <white>%arg_kit%</white> kit."
-#
-#
-#  # /bonus <player|@a> <amount> [--silent] : selectors, flags and `each`
-#  bonus:
-#    flags: [silent]
-#    args:
-#      # @a needs aircore.command.bonus.all
-#      - name: targets
-#        type: ONLINE_PLAYER
-#        selectors: [ALL]
-#
-#      - name: amount
-#        type: INTEGER
-#        min: 1
-#        max: 100000
-#    actions:
-#      - each: targets
-#        actions:
-#          - "[economy] give %arg_amount% target:%target%"
-#          - conditions:
-#              - "%flag_silent% == false"
-#            actions:
-#              - "[message] to:%target% <ref:prefix> <gold>You received a bonus of <white>$%arg_amount%</white>!"
-#      - "[message] <ref:prefix> <green>Gave <white>%arg_amount%</white> to <white>%arg_targets_count%</white> player(s)."
-#
-#
-#  # /exchange : an items requirement. Costs 2 diamonds, pays $500.
-#  # The [delay] wraps a single action: a follow-up message two seconds later.
+#      - "[console] effect give %arg_target_realname% minecraft:regeneration %arg_duration% 1"
+#      - "[message] <ref:prefix> <green>You blessed <white>%arg_target%</white> for <white>%arg_duration%s</white>."
+#      - "[message] to:%arg_target_realname% <ref:prefix> <green>%player% blessed you: <gray>%arg_note%"
+#      - "[title] to:%arg_target_realname% '<green><bold>BLESSED' <fadeIn:0.25> <stay:1.5> <fadeOut:0.25>"
+#      - "[subtitle] to:%arg_target_realname% '<gray>Regeneration is active.'"
+#      - "[sound] to:%arg_target_realname% entity.player.levelup 1 2"
+
+#  # /exchange - item requirements using shorthand and plugin-item matching.
+#  # The player must provide two diamonds, three Nexo rubies and a $10 fee.
+#  # Item map entries also support materials, names, lores, enchantments,
+#  # nbt-keys, custom-model-data and item-models.
 #  exchange:
-#    aliases: [sellgems]
+#    aliases: [tradein]
 #    sender: PLAYER
 #    requirements:
 #      - items:
 #          - "DIAMOND:2"
-#        message: "<ref:prefix> <red>You need <white>2 diamonds</white>."
-#    actions:
-#      - "[economy] give 500"
-#      - "[message] <ref:prefix> <green>Exchanged <white>2 diamonds</white> for <gold>$500</gold>."
-#      - "[sound] entity.experience_orb.pickup 1 1.2"
-#      - "[delay] 2 [message] <ref:prefix> <gray>Balance: <gold>%aircore_economy_balance%</gold>."
-#
-#
-#  # /relic : custom items in the `items` requirement, and [console] for the reward.
-#  # A plain material, an item from a hook plugin (nexo, itemsadder or craftengine), and an
-#  # item matched by name and lore. Every key of an entry must match, `amount` is how many
-#  # are taken.
-#  relic:
-#    sender: PLAYER
-#    requirements:
-#      - items:
-#          - "DIAMOND:1"
 #          - plugin-items: ["nexo:ruby"]
 #            amount: 3
-#          - names: ["Dragon Heart"]
-#            lores: ["Forged in dragonfire"]
-#        message: "<ref:prefix> <red>You need <white>1 diamond</white>, <white>3 rubies</white> and a <white>Dragon Heart</white>."
+#        message: "<ref:prefix> <red>You need 2 diamonds and 3 Nexo rubies."
+#      - money: 10
+#        message: "<ref:prefix> <red>This exchange also costs <gold>$10</gold>."
 #    actions:
-#      - "[console] nexo give %player% dragon_blade 1"
-#      - "[message] <ref:prefix> <green>You forged the <gold>Dragon Blade</gold>."
+#      - "[console] eco give %player_realname% 500"
+#      - "[message] <ref:prefix> <green>You exchanged your items for <gold>$500</gold>."
+#      - "[sound] entity.experience_orb.pickup 1 1.2"
 #
-#
-#  # /coinflip <bet> : weighted `random` with a conditional entry, paid in money.
-#  # Win and lose are both weight 48, and non-VIPs get an extra lose weight of 4.
-#  # VIPs draw from 48/48 (a fair 50%), everyone else from 48/52 (a 48% win).
-#  coinflip:
-#    aliases: [cf]
+#  # - materials: [NETHER_STAR]
+#  #   names: ["Dragon Heart"]
+#  #   lores: ["Forged in dragonfire"]
+#  #   amount: 1
+
+#  # /lootroll - a paid weighted random reward with a conditional VIP branch.
+#  # All eligible branch weights are considered. The VIP-only branch is excluded
+#  # for everyone else, so non-VIPs have a 48/48 outcome while VIPs also have
+#  # access to the additional rare reward.
+#  lootroll:
 #    sender: PLAYER
-#    args:
-#      - name: bet
-#        type: INTEGER
-#        min: 1
-#        max: 10000
-#        tab-complete: [100, 500, 1000]
+#    permission: ""
 #    requirements:
-#      - conditions:
-#          - "%aircore_economy_balance_raw% >= %arg_bet%"
-#        message: "<ref:prefix> <red>You can't afford that bet."
+#      - money: 250
+#        message: "<ref:prefix> <red>You need <gold>$250</gold> to roll."
 #    actions:
 #      - random:
 #          - weight: 48
 #            actions:
-#              - "[economy] give %arg_bet%"
-#              - "[title] '<green><bold>YOU WIN' <fadeIn:0.25> <stay:1.5> <fadeOut:0.25>"
-#              - "[subtitle] '<gray>+$%arg_bet%'"
+#              - "[console] eco give %player_realname% 500"
+#              - "[title] '<green><bold>BIG WIN' <fadeIn:0.25> <stay:1.5> <fadeOut:0.25>"
+#              - "[subtitle] '<gray>You received $500.'"
 #              - "[sound] entity.player.levelup 1 1.5"
 #          - weight: 48
 #            actions:
-#              - "[economy] take %arg_bet%"
-#              - "[title] '<red><bold>YOU LOSE' <fadeIn:0.25> <stay:1.5> <fadeOut:0.25>"
-#              - "[subtitle] '<gray>-$%arg_bet%'"
-#              - "[sound] entity.villager.no 1 1"
-#          # Extra losing weight, only drawn for non-VIPs.
+#              - "[console] give %player_realname% minecraft:iron_ingot 16"
+#              - "[message] <ref:prefix> <yellow>You received 16 iron ingots."
 #          - weight: 4
 #            conditions:
-#              - "%luckperms_primary_group_name% != vip"
+#              - "%luckperms_primary_group_name% == vip"
 #            actions:
-#              - "[economy] take %arg_bet%"
-#              - "[title] '<red><bold>YOU LOSE' <fadeIn:0.25> <stay:1.5> <fadeOut:0.25>"
-#              - "[subtitle] '<gray>-$%arg_bet%'"
-#              - "[sound] entity.villager.no 1 1"
-#
-#
-#  # /travel <warp|home> <name> : each subcommand takes a different kind of arg, which
-#  # args alone can't do. The parent's requirement is checked first, then the subcommand's.
-#  # The parent has no `actions`, so plain /travel sends the usage.
-#  travel:
-#    aliases: [tr]
-#    sender: PLAYER
-#    requirements:
-#      - conditions:
-#          - "%player_world% != pvp"
-#        message: "<ref:prefix> <red>You can't travel out of the PvP world."
-#
-#    subcommands:
-#      # /travel warp <warp> : paid, with a live countdown
-#      warp:
-#        permission: ""
-#        args:
-#          - name: warp
-#            type: WARP:ACCESSIBLE
-#            message: "<ref:prefix> <red>That warp doesn't exist or you can't use it."
-#        requirements:
-#          - money: 50
-#            message: "<ref:prefix> <red>Warping costs <gold>$50</gold>."
-#        delay:
-#          time: 5
-#          cancelled: "<ref:prefix> <red>Warp cancelled."
-#          actions:
-#            - "[actionbar] <yellow>Warping in <white>%time%</white>..."
-#        actions:
-#          - "[teleport] type:warp id:%arg_warp%"
-#          - "[sound] entity.enderman.teleport 1 1"
-#
-#      # /travel home <home> : free, a silent countdown
-#      home:
-#        permission: ""
-#        args:
-#          - name: home
-#            type: HOME
-#            message: "<ref:prefix> <red>You don't have a home with that name."
-#        delay:
-#          time: 3
-#          cancelled: "<ref:prefix> <red>Teleport cancelled."
-#        actions:
-#          - "[teleport] type:home id:%arg_home%"
-#          - "[sound] entity.enderman.teleport 1 1"
-#
-#
-#  # /skies <clear|rain|thunder> [world] : a paid weather change. The world defaults to
-#  # the one you're standing in (a placeholder default), and you can only change that one.
-#  # AirCore's own /weather takes the world as its second argument.
+#              - "[console] give %player_realname% minecraft:diamond 8"
+#              - "[message] <ref:prefix> <light_purple>VIP bonus! You received 8 diamonds."
+
+#  # /skies <mode> [world] - CHOICE, WORLD, argument permission and money.
+#  # Without the extra argument permission, world defaults to the player's
+#  # current world. Staff with the argument permission can choose a loaded world.
 #  skies:
 #    aliases: [buyweather]
 #    sender: PLAYER
+#    permission: ""
 #    args:
 #      - name: mode
 #        type: CHOICE
 #        values: [clear, rain, thunder]
-#
 #      - name: world
 #        type: WORLD
 #        default: "%player_world%"
+#        permission: aircore.command.skies.world
 #    requirements:
-#      - conditions:
-#          - "%player_world% == %arg_world%"
-#        message: "<ref:prefix> <red>You can only change the weather of the world you're in."
 #      - money: 1000
 #        message: "<ref:prefix> <red>Changing the weather costs <gold>$1000</gold>."
 #    actions:
 #      - "[console] weather %arg_mode% %arg_world%"
-#      - "[broadcast] <ref:prefix> <white>%player_display%</white> <gray>changed the weather to <white>%arg_mode%</white>."
-#
-#
-#  # /lockdown <on|off> : a BOOLEAN arg, `else`, and custom `usage` and `permission` messages.
-#  # Writes the global variable "server_open" and toggles the vanilla whitelist.
+#      - "[broadcast] <ref:prefix> <white>%player%</white> <gray>changed the weather to <white>%arg_mode%</white> in <white>%arg_world%</white>."
+
+#  # /lockdown <on|off> - BOOLEAN, custom messages and global variable writes.
+#  # Configure the global variable 'server_open' in modules/variables.yml.
 #  lockdown:
+#    sender: ANY
 #    args:
 #      - name: state
 #        type: BOOLEAN
 #    messages:
 #      permission: "<ref:prefix> <red>Staff only. <gray>(%permission%)"
-#      usage: "<ref:prefix> <red>Use <white>/%label% on</white> or <white>/%label% off</white>."
+#      usage: "<ref:prefix> <red>Usage: <white>%usage%</white>"
 #    actions:
 #      - conditions:
 #          - "%arg_state% == true"
@@ -1003,82 +316,34 @@ commands: []
 #          - "[variable] key:server_open set:true"
 #          - "[console] whitelist off"
 #          - "[broadcast] <green><bold>OPEN</bold> <gray>The server is open again."
-#
-#
-#  # /boost [set <kind> [multiplier] | off] : global variables from modules/variables.
-#  # The kind list must match active_boost's allowed-values.
+
+#  # /boost, /boost set <kind> [multiplier], /boost off
+#  # Configure the global variables 'active_boost' and 'xp_multiplier'.
+#  # The multiplier is a DOUBLE with a default, a range and tab completion.
 #  boost:
-#    # Plain /boost shows what is running.
+#    sender: ANY
+#    permission: ""
 #    actions:
-#      - "[message] <ref:prefix> <gray>Active boost: <white>%aircore_var_active_boost%</white> <gray>x<white>%aircore_var_xp_multiplier%"
-#
+#      - "[message] <ref:prefix> <gray>Active boost: <white>%aircore_var_active_boost%</white> <gray>x<white>%aircore_var_xp_multiplier%</white>"
 #    subcommands:
 #      set:
-#        permission: ""
 #        args:
 #          - name: kind
 #            type: CHOICE
 #            values: [xp, coins, drops]
-#
 #          - name: multiplier
 #            type: DOUBLE
 #            default: 2.0
 #            min: 1.0
 #            max: 5.0
+#            tab-complete: [1.5, 2.0, 3.0, 5.0]
 #        actions:
 #          - "[variable] key:active_boost set:%arg_kind%"
 #          - "[variable] key:xp_multiplier set:%arg_multiplier%"
 #          - "[broadcast] <ref:prefix> <gold>A <white>x%arg_multiplier% %arg_kind%</white> boost is now active!"
-#
 #      off:
 #        aliases: [stop, end]
-#        permission: ""
 #        actions:
 #          - "[variable] key:active_boost reset:true"
 #          - "[variable] key:xp_multiplier reset:true"
 #          - "[broadcast] <ref:prefix> <gray>The boost has ended."
-#
-#
-#  # /votereward <player> : console-only, meant for a vote plugin's reward command.
-#  # The console always passes the permission check.
-#  # DATABASE_PLAYER also accepts offline voters, so the message is sent only if online.
-#  votereward:
-#    sender: CONSOLE
-#    args:
-#      - name: voter
-#        type: DATABASE_PLAYER
-#    actions:
-#      - "[economy] give 500 target:%arg_voter%"
-#      - conditions:
-#          - "%arg_voter_online% == true"
-#        actions:
-#          - "[message] to:%arg_voter% <ref:prefix> <green>Thanks for voting! <gold>+$500"
-#          - "[sound] to:%arg_voter% entity.player.levelup 1 1.5"
-#
-#
-#  # /launch <pvp|hunt|build> : a 3-second event countdown for everyone online. `to:@a`
-#  # sends each action to all players, and each `at:` block counts from the moment the
-#  # command runs.
-#  launch:
-#    args:
-#      - name: event
-#        type: CHOICE
-#        values: [pvp, hunt, build]
-#    actions:
-#      - "[bossbar] to:@a '<yellow>%arg_event% starts soon' <duration:3> <color:YELLOW> <overlay:NOTCHED_10> <progress:1.0> <countdown:true>"
-#      - "[actionbar] to:@a <yellow>3"
-#      - "[sound] to:@a block.note_block.pling 1 0.8"
-#      - at: 1
-#        actions:
-#          - "[actionbar] to:@a <gold>2"
-#          - "[sound] to:@a block.note_block.pling 1 1"
-#      - at: 2
-#        actions:
-#          - "[actionbar] to:@a <red>1"
-#          - "[sound] to:@a block.note_block.pling 1 1.2"
-#      - at: 3
-#        actions:
-#          - "[title] to:@a '<green><bold>GO!' <fadeIn:0> <stay:1.5> <fadeOut:0.5>"
-#          - "[subtitle] to:@a '<white>%arg_event%'"
-#          - "[sound] to:@a entity.ender_dragon.growl 1 1"
-#          - "[broadcast] <ref:prefix> <white>%arg_event%</white> <gray>has started!"

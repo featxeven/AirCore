@@ -2,8 +2,10 @@ package com.ftxeven.aircore.service;
 
 import com.ftxeven.aircore.AirCore;
 import com.ftxeven.aircore.module.chat.filter.ProfanityFilter;
+import com.ftxeven.aircore.module.economy.worth.ItemMatcher;
 import com.ftxeven.aircore.service.inventory.InventoryService;
 import com.ftxeven.aircore.service.item.HoldingService;
+import com.ftxeven.aircore.service.item.ItemTaker;
 import com.ftxeven.aircore.service.item.ItemTextService;
 
 public final class ServiceManager {
@@ -14,6 +16,7 @@ public final class ServiceManager {
     private final InventoryService inventories;
     private final HoldingService holding;
     private final ItemTextService itemText;
+    private final ItemTaker itemTaker;
     private final ConfirmationService confirmations;
     private final CommandCooldownService commandCooldowns;
     private final LeaderboardService leaderboards;
@@ -37,6 +40,8 @@ public final class ServiceManager {
         itemText = new ItemTextService(
                 plugin.configs(),
                 profanity);
+        itemTaker = new ItemTaker(
+                new ItemMatcher(plugin.hooks()));
         confirmations = new ConfirmationService();
         commandCooldowns = new CommandCooldownService(
                 plugin.cache(),
@@ -70,6 +75,10 @@ public final class ServiceManager {
 
     public ItemTextService itemText() {
         return itemText;
+    }
+
+    public ItemTaker itemTaker() {
+        return itemTaker;
     }
 
     public ConfirmationService confirmations() {

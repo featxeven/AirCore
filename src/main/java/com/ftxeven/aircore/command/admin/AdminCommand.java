@@ -20,7 +20,6 @@ public final class AdminCommand implements BasicCommand {
         this.registry = new CommandRegistry()
                 .register(new SubReload(plugin))
                 .register(new SubVersion(plugin))
-                .register(new SubPlaceholder(plugin))
                 .register(new SubAnnouncement(plugin))
                 .register(new SubVariable(plugin))
                 .register(new SubOpen(plugin))

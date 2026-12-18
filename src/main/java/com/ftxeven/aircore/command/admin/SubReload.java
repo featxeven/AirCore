@@ -48,10 +48,13 @@ public final class SubReload implements CommandHandler {
             return;
         }
 
+        // GUIs first, so the custom commands module validates [open] against the GUIs as they are now
+        boolean guisReloaded = plugin.guis().reload();
+
         plugin.modules().reload();
         plugin.services().reload();
 
-        if (!plugin.guis().reload()) {
+        if (!guisReloaded) {
             messenger.send(sender, configs.lang().get("errors.reload-failed"));
             return;
         }

@@ -108,7 +108,7 @@ public final class CommandDispatcher {
             return;
         }
 
-        if (!checkCommandCooldown(commandHandler, sender, args)) {
+        if (!checkCommandCooldown(commandHandler.name(), sender, args)) {
             return;
         }
 
@@ -126,11 +126,12 @@ public final class CommandDispatcher {
 
     // Command cooldowns
 
-    private boolean checkCommandCooldown(CommandHandler commandHandler,
-                                         CommandSender sender,
-                                         String[] args) {
+    // false, after telling the sender, while the cooldown of 'commandKey' (commands.yml > cooldowns) is still running
+    public boolean checkCommandCooldown(String commandKey,
+                                        CommandSender sender,
+                                        String[] args) {
         CommandCooldownService.Verdict verdict = services.commandCooldowns().check(
-                commandHandler.name(),
+                commandKey,
                 sender,
                 args
         );
@@ -207,7 +208,7 @@ public final class CommandDispatcher {
         return matches;
     }
 
-    private static String[] tail(String[] args) {
+    public static String[] tail(String[] args) {
         return args.length <= 1 ? new String[0] : Arrays.copyOfRange(args, 1, args.length);
     }
 

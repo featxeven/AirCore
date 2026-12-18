@@ -272,4 +272,11 @@ public final class VariablesModule {
     public Optional<VariableDefinition> definition(String key) {
         return Optional.ofNullable(config.variables().get(key));
     }
+
+    // why a write could never apply whatever the stored value is, empty when it could (wrong owner or wrong type)
+    public Optional<String> refusal(String key,
+                                    boolean owned,
+                                    VariableWrite operation) {
+        return engine.refusal(key, owned, operation);
+    }
 }

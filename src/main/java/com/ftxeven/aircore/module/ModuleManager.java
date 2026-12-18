@@ -5,6 +5,7 @@ import com.ftxeven.aircore.module.GroupResolver.VaultGroups;
 import com.ftxeven.aircore.module.afk.AfkModule;
 import com.ftxeven.aircore.module.announcements.AnnouncementsModule;
 import com.ftxeven.aircore.module.chat.ChatModule;
+import com.ftxeven.aircore.module.commands.CommandsModule;
 import com.ftxeven.aircore.module.economy.EconomyModule;
 import com.ftxeven.aircore.module.events.EventsModule;
 import com.ftxeven.aircore.module.homes.HomesModule;
@@ -31,6 +32,7 @@ public final class ModuleManager {
     private HomesModule homes;
     private EconomyModule economy;
     private TeleportModule teleport;
+    private CommandsModule commands;
 
     public ModuleManager(AirCore plugin) {
         this.plugin = plugin;
@@ -110,7 +112,8 @@ public final class ModuleManager {
                             plugin.services());
 
                     announcements.start();
-        })
+                })
+
                 && loadModule("variables", () -> {
                     variables = new VariablesModule(
                             plugin,
@@ -120,6 +123,20 @@ public final class ModuleManager {
                             announcements);
 
                     variables.start();
+                })
+
+                && loadModule("commands", () -> {
+                    commands = new CommandsModule(
+                            plugin,
+                            plugin.configs(),
+                            plugin.messenger(),
+                            plugin.services(),
+                            plugin.guis(),
+                            variables,
+                            announcements,
+                            economy);
+
+                    commands.start();
         });
     }
 
@@ -185,6 +202,10 @@ public final class ModuleManager {
         return teleport;
     }
 
+    public CommandsModule commands() {
+        return commands;
+    }
+
 
     public void reload() {
         if (placeholders != null) {
@@ -206,6 +227,10 @@ public final class ModuleManager {
         if (economy != null) {
             economy.reload();
         }
+
+        if (commands != null) {
+            commands.reload();
+        }
     }
 
     public void stop() {
@@ -219,6 +244,10 @@ public final class ModuleManager {
 
         if (economy != null) {
             economy.stop();
+        }
+
+        if (commands != null) {
+            commands.stop();
         }
     }
 }
