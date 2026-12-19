@@ -1,4 +1,4 @@
-package com.ftxeven.aircore.command;
+package com.ftxeven.aircore.core.command;
 
 import org.bukkit.command.CommandSender;
 

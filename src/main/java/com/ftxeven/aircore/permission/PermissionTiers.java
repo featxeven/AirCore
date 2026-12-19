@@ -81,8 +81,6 @@ public final class PermissionTiers {
 
     public static String display(double value,
                                  LangConfig lang) {
-        return value < 0
-                ? lang.get("placeholders.unlimited").getFirst()
-                : String.valueOf((long) value);
+        return value < 0 ? lang.get("placeholders.unlimited").getFirst() : String.valueOf((long) value);
     }
 }

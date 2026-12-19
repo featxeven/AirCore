@@ -8,6 +8,7 @@ import com.ftxeven.aircore.command.player.Selectors;
 import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.config.MainConfig;
 import com.ftxeven.aircore.core.command.CommandDispatch;
+import com.ftxeven.aircore.core.command.CommandHandler;
 import com.ftxeven.aircore.core.command.DynamicCommand;
 import com.ftxeven.aircore.core.command.tabcomplete.TabCompleteEngine;
 import com.ftxeven.aircore.module.ModuleManager;

@@ -2,7 +2,7 @@ package com.ftxeven.aircore.command.admin;
 
 import com.ftxeven.aircore.AirCore;
 import com.ftxeven.aircore.command.CommandDispatcher;
-import com.ftxeven.aircore.command.CommandHandler;
+import com.ftxeven.aircore.core.command.CommandHandler;
 import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.module.announcements.AnnouncementsModule;
 import com.ftxeven.aircore.permission.Permissions;
@@ -10,7 +10,6 @@ import com.ftxeven.aircore.util.Messenger;
 import com.ftxeven.aircore.util.Placeholders;
 import org.bukkit.command.CommandSender;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;

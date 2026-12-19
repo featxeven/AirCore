@@ -1,7 +1,7 @@
 package com.ftxeven.aircore.command.admin;
 
 import com.ftxeven.aircore.AirCore;
-import com.ftxeven.aircore.command.CommandHandler;
+import com.ftxeven.aircore.core.command.CommandHandler;
 import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.util.Messenger;

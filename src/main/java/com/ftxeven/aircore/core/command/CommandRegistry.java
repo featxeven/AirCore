@@ -1,7 +1,5 @@
 package com.ftxeven.aircore.core.command;
 
-import com.ftxeven.aircore.command.CommandHandler;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;

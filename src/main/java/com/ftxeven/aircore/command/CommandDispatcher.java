@@ -2,6 +2,7 @@ package com.ftxeven.aircore.command;
 
 import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.core.command.CommandDispatch;
+import com.ftxeven.aircore.core.command.CommandHandler;
 import com.ftxeven.aircore.core.command.CommandRegistry;
 import com.ftxeven.aircore.service.CommandCooldownService;
 import com.ftxeven.aircore.service.ServiceManager;
