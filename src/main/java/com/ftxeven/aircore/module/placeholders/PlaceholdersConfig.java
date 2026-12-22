@@ -1,7 +1,7 @@
 package com.ftxeven.aircore.module.placeholders;
 
 import com.ftxeven.aircore.config.BaseFolderConfig;
-import com.ftxeven.aircore.config.YamlMaps;
+import com.ftxeven.aircore.config.MapLists;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -48,7 +48,7 @@ public final class PlaceholdersConfig extends BaseFolderConfig {
         List<PlaceholderArg> args = new ArrayList<>();
 
         for (Object item : raw) {
-            ConfigurationSection argSec = YamlMaps.toSection(item);
+            ConfigurationSection argSec = MapLists.toSection(item);
             args.add(new PlaceholderArg(string(argSec, "name", ""), string(argSec, "default", "")));
         }
 
@@ -63,7 +63,7 @@ public final class PlaceholdersConfig extends BaseFolderConfig {
         List<PlaceholderEntry> entries = new ArrayList<>();
 
         for (Object item : raw) {
-            entries.add(readEntry(YamlMaps.toSection(item)));
+            entries.add(readEntry(MapLists.toSection(item)));
         }
 
         return List.copyOf(entries);
@@ -106,7 +106,7 @@ public final class PlaceholdersConfig extends BaseFolderConfig {
         List<RandomOption> options = new ArrayList<>();
 
         for (Object item : raw) {
-            ConfigurationSection optSec = YamlMaps.toSection(item);
+            ConfigurationSection optSec = MapLists.toSection(item);
 
             options.add(new RandomOption(
                     integer(optSec, "weight", 1),
@@ -166,7 +166,7 @@ public final class PlaceholdersConfig extends BaseFolderConfig {
             return new Transform.Truncate(n.intValue(), "");
         }
 
-        ConfigurationSection sec = YamlMaps.toSection(value);
+        ConfigurationSection sec = MapLists.toSection(value);
 
         return new Transform.Truncate(integer(sec, "length", 32), string(sec, "suffix", ""));
     }

@@ -1,9 +1,9 @@
 package com.ftxeven.aircore.core.gui;
 
-import com.ftxeven.aircore.core.condition.FlagGate;
-import com.ftxeven.aircore.core.gui.nav.GuiContext;
+import com.ftxeven.aircore.core.gui.nav.BackLink;
 import com.ftxeven.aircore.core.gui.nav.ScreenKey;
 import com.ftxeven.aircore.core.gui.nav.ScreenState;
+import com.ftxeven.aircore.core.gui.render.Lines;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.LinkedHashMap;
@@ -18,10 +18,11 @@ public record OpenOptions(Function<String, String> flagResolver,
 ) {
 
     public static final OpenOptions DEFAULT = new OpenOptions(
-            FlagGate.NO_FLAGS,
+            Lines.NO_FLAGS,
             Map.of(),
             Kind.ENTRY,
-            List.of());
+            List.of()
+    );
 
     public OpenOptions {
         attributes = Map.copyOf(attributes);
@@ -33,19 +34,20 @@ public record OpenOptions(Function<String, String> flagResolver,
     }
 
     // Plain entry point (like DEFAULT) that also seeds initial session attributes and, when the
-    // GUI has context: overrides, an ancestor chain to resolve them against
+    // GUI has context: overrides, an ancestor chain to resolve them against.
     public static OpenOptions entry(Map<String, Object> attributes,
                                     List<String> ancestorChain) {
-        return new OpenOptions(FlagGate.NO_FLAGS, attributes, Kind.ENTRY, ancestorChain);
+        return new OpenOptions(Lines.NO_FLAGS, attributes, Kind.ENTRY, ancestorChain);
     }
 
     public static OpenOptions forScreen(Function<String, String> flagResolver,
                                         ScreenKey screen,
                                         ScreenState state,
-                                        @Nullable GuiContext navBack,
+                                        @Nullable BackLink navBack,
                                         List<String> ancestorChain,
                                         Map<String, Object> extra) {
         Map<String, Object> attrs = new LinkedHashMap<>();
+
         attrs.put(GuiSession.ATTR_PAGE, state.page());
         attrs.putAll(state.attributes());
 
@@ -65,7 +67,7 @@ public record OpenOptions(Function<String, String> flagResolver,
     public static OpenOptions forScreen(Function<String, String> flagResolver,
                                         ScreenKey screen,
                                         ScreenState state,
-                                        @Nullable GuiContext navBack,
+                                        @Nullable BackLink navBack,
                                         List<String> ancestorChain) {
         return forScreen(flagResolver, screen, state, navBack, ancestorChain, Map.of());
     }

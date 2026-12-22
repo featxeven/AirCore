@@ -24,7 +24,7 @@ public abstract class BaseFolderConfig implements LoadableConfig {
 
     protected final JavaPlugin plugin;
 
-    private final BundledDefaults bundledDefaults;
+    private final ResourceExtractor resourceExtractor;
     private final String folder;
 
     private Boolean sharedFreshness;
@@ -32,7 +32,7 @@ public abstract class BaseFolderConfig implements LoadableConfig {
     protected BaseFolderConfig(JavaPlugin plugin,
                                String folder) {
         this.plugin = plugin;
-        this.bundledDefaults = new BundledDefaults(plugin);
+        this.resourceExtractor = new ResourceExtractor(plugin);
         this.folder = folder;
     }
 
@@ -46,14 +46,14 @@ public abstract class BaseFolderConfig implements LoadableConfig {
 
         boolean fresh = sharedFreshness != null
                 ? sharedFreshness
-                : bundledDefaults.isFresh(folder, EXTENSION, Set.of());
+                : resourceExtractor.isFresh(folder, EXTENSION, Set.of());
 
-        bundledDefaults.extract(
+        resourceExtractor.extract(
                 fresh,
                 folder + "/",
                 EXTENSION,
                 Set.of(),
-                BundledDefaults.ALWAYS_PROTECTED
+                ResourceExtractor.ALWAYS_PROTECTED
         );
 
         List<Source> sources = loadFiles(dir);

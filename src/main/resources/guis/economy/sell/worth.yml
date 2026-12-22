@@ -1,15 +1,10 @@
 # AirCore - economy/sell/worth.yml
 # Docs: https://airdevelopment.gitbook.io/docs/
 
-# This is an example GUI. You can safely delete it and create your own.
-
-# 'role' binds this file to the worth logic. Rename/relocate this file freely,
-# just keep the 'role:' line.
-role: worth
-
 settings:
   title: "<gradient:#5AD1F2:#736EFE><bold>Item Worth</bold></gradient> <dark_gray>- <gray>Page %page%/%pages%"
-  rows: 6
+  inventory:
+    rows: 6
 
 # --------------------------------------------------
 # LAYOUT

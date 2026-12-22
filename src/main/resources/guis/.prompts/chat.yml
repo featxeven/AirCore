@@ -1,0 +1,36 @@
+# AirCore - prompts/chat.yml
+# Docs: https://airdevelopment.gitbook.io/docs/
+
+# -----------------------------------------------
+# DEFAULTS
+# Applies to all prompts unless overridden.
+# -----------------------------------------------
+defaults:
+  on-cancel: BACK   # BACK = reopen previous GUI | CLOSE = do nothing
+  cancel-key: cancel
+
+# -----------------------------------------------
+# PROMPTS
+# Each action that opens a chat prompt names one.
+# cancel-key and on-cancel can be overridden per prompt.
+# -----------------------------------------------
+prompts:
+  homes:
+    search:
+      # cancel-key: "exit"
+      # on-cancel: CLOSE
+      prompt:
+        - "<ref:prefix> <gray>Type a query to search for homes."
+        - "<ref:prefix> <gray>Type <white>%cancel_key%</white> to cancel."
+
+  leaderboards:
+    search:
+      prompt:
+        - "<ref:prefix> <gray>Type a query to search for a player."
+        - "<ref:prefix> <gray>Type <white>%cancel_key%</white> to cancel."
+
+  worth:
+    search:
+      prompt:
+        - "<ref:prefix> <gray>Type a query to search for an item."
+        - "<ref:prefix> <gray>Type <white>%cancel_key%</white> to cancel."

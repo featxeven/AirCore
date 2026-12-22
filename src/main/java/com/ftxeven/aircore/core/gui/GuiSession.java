@@ -1,13 +1,15 @@
 package com.ftxeven.aircore.core.gui;
 
 import com.ftxeven.aircore.core.gui.config.GuiConfig;
+import com.ftxeven.aircore.core.gui.config.GuiSettings;
 import com.ftxeven.aircore.core.gui.config.ItemConfig;
-import com.ftxeven.aircore.core.gui.nav.GuiContext;
+import com.ftxeven.aircore.core.gui.dialog.DialogState;
+import com.ftxeven.aircore.core.gui.inventory.Canvas;
+import com.ftxeven.aircore.core.gui.nav.BackLink;
 import com.ftxeven.aircore.core.gui.nav.ScreenKey;
-import com.ftxeven.aircore.core.gui.render.ItemResolver;
+import com.ftxeven.aircore.core.gui.render.Items;
 import com.ftxeven.aircore.util.Cooldowns;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
-import net.kyori.adventure.text.Component;
 import org.bukkit.inventory.Inventory;
 import org.jetbrains.annotations.Nullable;
 
@@ -20,18 +22,22 @@ public final class GuiSession {
     public static final String ATTR_TOTAL_PAGES = "core:total-pages";
     public static final String ATTR_TARGET = "core:target";
     public static final String ATTR_NAV_BACK = "core:nav-back";
-    public static final String ATTR_TITLE = "core:title";
 
-    // keys with this prefix say WHAT a screen shows, so they belong to that screen only
+    // Keys with this prefix say WHAT a screen shows, so they belong to that screen only.
     public static final String ARGUMENT_PREFIX = "arg:";
+
+    // The page numbers of the screen this one was reached from. An argument, so that going back restores it
+    public static final String ATTR_ORIGIN_PAGINATION = ARGUMENT_PREFIX + "core:origin-pagination";
 
     private static final int MAX_ANCESTOR_CHAIN = 6;
 
     private final UUID viewer;
     private final GuiConfig baseDefinition;
+    private final GuiSettings.Renderer renderer;
     private GuiConfig shown;
     private int shownPage = -1;
-    private Inventory inventory;
+    private Canvas canvas;
+    private final DialogState dialog = new DialogState();
     private final Map<String, String> placeholders;
     private Function<String, String> flagResolver;
     private Map<Integer, ItemConfig> slotIndex = Map.of();
@@ -46,19 +52,21 @@ public final class GuiSession {
     private final Set<Integer> claimedSlots = new HashSet<>();
 
     private volatile boolean active = true;
-    private volatile boolean awaitingInput = false;
+    private volatile boolean awaitingPrompt = false;
     private @Nullable ScheduledTask refreshTask;
     private @Nullable ScheduledTask animationTask;
-    private @Nullable LiveContainer liveContainer;
 
     public GuiSession(UUID viewer,
                       GuiConfig definition,
+                      GuiSettings.Renderer renderer,
                       Map<String, String> placeholders,
                       Function<String, String> flagResolver,
                       long openTick,
-                      List<String> originChain) {
+                      List<String> originChain
+    ) {
         this.viewer = viewer;
         this.baseDefinition = definition;
+        this.renderer = renderer;
         this.shown = definition;
         this.placeholders = placeholders;
         this.flagResolver = flagResolver;
@@ -66,16 +74,25 @@ public final class GuiSession {
         this.originChain = List.copyOf(originChain);
     }
 
-    public void attachInventory(Inventory inventory) {
-        this.inventory = inventory;
+    public GuiSettings.Renderer renderer() {
+        return renderer;
+    }
+
+    public void canvas(Canvas canvas) {
+        this.canvas = canvas;
+    }
+
+    public DialogState dialog() {
+        return dialog;
     }
 
     public void dynamicSlot(int slot,
                             String key,
                             Map<String, String> placeholders,
-                            ItemResolver.ResolvedFields resolved,
+                            Items.Resolved resolved,
                             @Nullable String entryId,
-                            @Nullable String kind) {
+                            @Nullable String kind
+    ) {
         dynamicSlots.put(slot, new DynamicSlot(key, placeholders, resolved, entryId, kind));
     }
 
@@ -87,13 +104,6 @@ public final class GuiSession {
         dynamicSlots.clear();
     }
 
-    public record DynamicSlot(String key,
-                              Map<String, String> placeholders,
-                              ItemResolver.ResolvedFields resolved,
-                              @Nullable String entryId,
-                              @Nullable String kind) {
-    }
-
     public void claim(int slot) {
         claimedSlots.add(slot);
     }
@@ -102,8 +112,22 @@ public final class GuiSession {
         claimedSlots.clear();
     }
 
+    // slots a dynamic entry or a claim has taken over from the configured item
+    public boolean covered(int slot) {
+        return dynamicSlots.containsKey(slot) || claimedSlots.contains(slot);
+    }
+
+    public record DynamicSlot(String key,
+                              Map<String, String> placeholders,
+                              Items.Resolved resolved,
+                              @Nullable String entryId,
+                              @Nullable String kind
+    ) {
+    }
+
     private void showPage() {
         int page = page();
+
         if (page == shownPage) {
             return;
         }
@@ -138,8 +162,13 @@ public final class GuiSession {
         return baseDefinition;
     }
 
-    public Inventory inventory() {
-        return inventory;
+    public Canvas canvas() {
+        return canvas;
+    }
+
+    // whether 'inventory' is the window this session is drawn on
+    public boolean owns(Inventory inventory) {
+        return canvas != null && canvas.getInventory().equals(inventory);
     }
 
     public Map<String, String> placeholders() {
@@ -179,20 +208,6 @@ public final class GuiSession {
         this.animationTask = task;
     }
 
-    public void attachLiveContainer(LiveContainer liveContainer) {
-        this.liveContainer = liveContainer;
-    }
-
-    public @Nullable LiveContainer liveContainer() {
-        return liveContainer;
-    }
-
-    public void settle() {
-        if (liveContainer != null) {
-            liveContainer.reconcile(this);
-        }
-    }
-
     public long openTick() {
         return openTick;
     }
@@ -207,10 +222,12 @@ public final class GuiSession {
 
     public List<String> forwardChain(String tail) {
         List<String> extended = new ArrayList<>(originChain.size() + 1);
+
         extended.addAll(originChain);
         extended.add(tail);
 
         int overflow = extended.size() - MAX_ANCESTOR_CHAIN;
+
         return overflow > 0
                 ? List.copyOf(extended.subList(overflow, extended.size()))
                 : List.copyOf(extended);
@@ -221,7 +238,6 @@ public final class GuiSession {
     }
 
     public void deactivate() {
-        settle();
         active = false;
 
         if (refreshTask != null) {
@@ -233,20 +249,15 @@ public final class GuiSession {
             animationTask.cancel();
             animationTask = null;
         }
-
-        if (liveContainer != null) {
-            liveContainer.close();
-            liveContainer = null;
-        }
     }
 
-    // true while this session's inventory is closed to make room for a chat/dialog/sign input prompt
-    public boolean awaitingInput() {
-        return awaitingInput;
+    // true while this session's screen is closed to make room for a chat/dialog/sign prompt
+    public boolean awaitingPrompt() {
+        return awaitingPrompt;
     }
 
-    public void awaitingInput(boolean awaitingInput) {
-        this.awaitingInput = awaitingInput;
+    public void awaitingPrompt(boolean awaitingPrompt) {
+        this.awaitingPrompt = awaitingPrompt;
     }
 
     // Generic attribute bag
@@ -264,7 +275,6 @@ public final class GuiSession {
     }
 
     // Every currently-set String-valued attribute
-
     public Map<String, String> stringAttributes() {
         Map<String, String> strings = new LinkedHashMap<>();
 
@@ -277,7 +287,7 @@ public final class GuiSession {
         return strings;
     }
 
-    public GuiContext backLink() {
+    public BackLink backLink() {
         Map<String, Object> arguments = new LinkedHashMap<>();
 
         attributes.forEach((key, value) -> {
@@ -286,10 +296,17 @@ public final class GuiSession {
             }
         });
 
-        return new GuiContext(screenKey(), originChain, flagResolver, arguments, navBack());
+        return new BackLink(screenKey(), originChain, flagResolver, arguments, navBack());
     }
 
     // Pagination
+
+    // what a screen shows as %page% of %pages%
+    public record Pagination(int page,
+                             int pages) {
+
+        public static final Pagination SINGLE = new Pagination(1, 1);
+    }
 
     public int page() {
         Integer page = attribute(ATTR_PAGE, Integer.class);
@@ -309,26 +326,25 @@ public final class GuiSession {
         attribute(ATTR_TOTAL_PAGES, Math.max(1, totalPages));
     }
 
-    // Title
+    public Pagination pagination() {
+        if (attribute(ATTR_TOTAL_PAGES, Integer.class) != null) {
+            return new Pagination(page(), totalPages());
+        }
 
-    // the title the client is showing, as last rendered by the manager
-    public @Nullable Component title() {
-        return attribute(ATTR_TITLE, Component.class);
-    }
+        Pagination origin = attribute(ATTR_ORIGIN_PAGINATION, Pagination.class);
 
-    public void title(Component title) {
-        attribute(ATTR_TITLE, title);
+        return origin != null ? origin : Pagination.SINGLE;
     }
 
     // Screen identity / navigation
 
-    // whose data this screen is showing, when that's meaningful
+    // Whose data this screen is showing, when that's meaningful.
     public @Nullable UUID target() {
         return attribute(ATTR_TARGET, UUID.class);
     }
 
-    public @Nullable GuiContext navBack() {
-        return attribute(ATTR_NAV_BACK, GuiContext.class);
+    public @Nullable BackLink navBack() {
+        return attribute(ATTR_NAV_BACK, BackLink.class);
     }
 
     public ScreenKey screenKey() {

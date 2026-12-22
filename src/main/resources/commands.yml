@@ -267,9 +267,6 @@ commands:
         name: "baltop"
         aliases: [balancetop, topbal]
         usage: "/%label%"
-        # Set the GUI key to "" to disable it and use chat behavior.
-        gui:
-          menu: "leaderboards/baltop"     # opened by "/baltop"; empty falls back to a chat list of top balances
 
       pay:
         enabled: true
@@ -279,8 +276,6 @@ commands:
         tab-complete:
           1: [ONLINE_PLAYERS:20]
           2: [100, 500, 1000, 5000, 10000]
-        gui:
-          confirm: "economy/confirm_pay"      # opened before confirming, when pay confirmation preference is enabled
 
       paytoggle:
         enabled: true
@@ -332,9 +327,6 @@ commands:
         name: "sell"
         aliases: []
         usage: "/%label%"
-        # Set the GUI key to "" to disable it and use chat behavior.
-        gui:
-          menu: "economy/sell/sell"      # opened by "/sell"; empty sells the held item instantly
 
   # --------------------------------------------------
   # TELEPORT
@@ -397,8 +389,6 @@ commands:
         usage: "/%label% <player>"
         tab-complete:
           1: [ONLINE_PLAYERS:20]
-        gui:
-          confirm: "teleport/confirm_tpa"     # opened before confirming, when teleport confirmation preference is enabled
 
       tpahere:
         enabled: true
@@ -410,9 +400,6 @@ commands:
             - sources: [ONLINE_PLAYERS:20]
             - sources: [SELECTOR:ALL]
               requires: aircore.command.tpahere.all
-        gui:
-          confirm: "teleport/confirm_tpahere"          # opened for a single target
-          confirm-all: "teleport/confirm_tpahereall"   # opened for "/tpahere <all-selector>"
 
       tpaccept:
         enabled: true
@@ -485,8 +472,6 @@ commands:
         name: "back"
         aliases: []
         usage: "/%label%"
-        gui:
-          confirm: ""         # opened before teleporting to a previous location; empty by default
 
       spawn:
         enabled: true
@@ -520,11 +505,6 @@ commands:
               requires: aircore.command.warp.others
             - sources: [SELECTOR:ALL]
               requires: aircore.command.warp.all
-        # Set the GUI key to "" to disable it and use chat behavior.
-        gui:
-          menu: "teleport/warps"          # opened by "/warps" with no arguments
-          confirm: ""                     # opened before teleporting to a warp, once a warp name is given; empty by default
-                                          # you can include %arg_1% if you want to add a 'confirm' GUI per warp
 
       setwarp:
         enabled: true
@@ -559,10 +539,6 @@ commands:
         usage: "/%label% [name]"
         tab-complete:
           1: [HOME_IDS]
-        # Set the GUI key to "" to disable it and use chat behavior.
-        gui:
-          menu: "homes/player"            # opened by "/home" with no arguments
-          confirm: ""                     # opened before teleporting to a home; empty by default
 
       sethome:
         enabled: true
@@ -577,8 +553,6 @@ commands:
         usage: "/%label% <name>"
         tab-complete:
           1: [HOME_IDS]
-        gui:
-          confirm: ""                     # opened before confirming; empty by default
 
       playerhome:
         enabled: true
@@ -591,9 +565,6 @@ commands:
           2:
             sources: [HOME_IDS:%arg_1%]
             requires: aircore.command.playerhome.teleport
-        gui:
-          menu: "homes/target"            # GUI is required for command to work
-          confirm: ""                     # opened before teleporting to a target's home; empty by default
 
   # --------------------------------------------------
   # KITS
@@ -614,11 +585,6 @@ commands:
               requires: aircore.command.kit.others
             - sources: [SELECTOR:ALL]
               requires: aircore.command.kit.all
-        # Set the GUI key to "" to disable it and use chat behavior.
-        gui:
-          menu: "kits/kits"               # opened by "/kits" with no arguments
-          confirm: ""                     # opened before claiming, once a kit name is given; empty by default
-                                          # you can include %arg_1% if you want to add a 'confirm' GUI per kit
 
       createkit:
         enabled: true
@@ -779,17 +745,12 @@ commands:
               requires: aircore.command.clearinventory.others
             - sources: [SELECTOR:ALL]
               requires: aircore.command.clearinventory.all
-        gui:
-          confirm: "inventory/clear/confirm"             # opened before clearing, for yourself or a single player
-          confirm-all: "inventory/clear/confirm_all"     # opened for "/clearinventory <all-selector>"
 
       disposal:
         enabled: true
         name: "disposal"
         aliases: [trash]
         usage: "/%label%"
-        gui:
-          menu: "inventory/disposal/disposal"            # GUI is required for command to work
 
       kill:
         enabled: true
@@ -1014,8 +975,6 @@ commands:
         usage: "/%label% <player>"
         tab-complete:
           1: [ONLINE_PLAYERS:20]
-        gui:
-          menu: "inventory/invsee"       # GUI is required for command to work
 
       endersee:
         enabled: true
@@ -1024,16 +983,12 @@ commands:
         usage: "/%label% <player>"
         tab-complete:
           1: [ONLINE_PLAYERS:20]
-        gui:
-          menu: "inventory/endersee"     # GUI is required for command to work
 
       enderchest:
         enabled: true
         name: "enderchest"
         aliases: [ec]
         usage: "/%label%"
-        gui:
-          menu: "inventory/enderchest"   # GUI is required for command to work
 
       compass:
         enabled: true

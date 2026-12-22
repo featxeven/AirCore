@@ -2,7 +2,7 @@ package com.ftxeven.aircore.module.announcements;
 
 import com.ftxeven.aircore.config.BaseFolderConfig;
 import com.ftxeven.aircore.config.MessageComponents;
-import com.ftxeven.aircore.config.YamlMaps;
+import com.ftxeven.aircore.config.MapLists;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -116,7 +116,7 @@ public final class AnnouncementsConfig extends BaseFolderConfig {
         List<AnnouncementEntry> entries = new ArrayList<>();
 
         for (Object item : raw) {
-            entries.add(readEntry(YamlMaps.toSection(item)));
+            entries.add(readEntry(MapLists.toSection(item)));
         }
 
         return List.copyOf(entries);

@@ -1,15 +1,10 @@
 # AirCore - kits/confirm_claim.yml
 # Docs: https://airdevelopment.gitbook.io/docs/
 
-# This is an example GUI. You can safely delete it and create your own;
-# to disable this GUI, remove its GUI entry from commands.yml
-
-# No 'role' here - this GUI is plain config (static items only), so rename or restructure
-# it however you like.
-
 settings:
   title: "<gradient:#5AD1F2:#736EFE><bold>Claim Kit</bold></gradient>"
-  rows: 3
+  inventory:
+    rows: 3
 
 # --------------------------------------------------
 # ITEMS

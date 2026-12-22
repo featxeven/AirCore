@@ -1,0 +1,31 @@
+# AirCore - utilities/invsee/invsee.yml
+# Docs: https://airdevelopment.gitbook.io/docs/
+
+settings:
+  title: "<gradient:#5AD1F2:#736EFE><bold>Viewing Inventory</bold></gradient> <dark_gray>- <white>%target%"
+  inventory:
+    rows: 6
+
+# --------------------------------------------------
+# LAYOUT
+# --------------------------------------------------
+layout:
+  # Slot where the previewed inventory is placed.
+  storage-slots: [18-44]
+  hotbar-slots: [45-53]
+  armor-slots: [4, 3, 2, 1]
+  offhand-slots: 6
+
+# --------------------------------------------------
+# ITEMS
+# Define the static items rendered in this GUI.
+# --------------------------------------------------
+items:
+  filler:
+    template: filler
+    slots: [0, 5, 7, 9-17]
+
+  target-head:
+    slots: 8
+    material: head-%target_realname%
+    display-name: "<white>%target%</white><gray>'s Inventory"

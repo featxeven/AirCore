@@ -1,16 +1,12 @@
 package com.ftxeven.aircore.core.gui.action;
 
-import com.ftxeven.aircore.core.action.ActionRegistry;
-import com.ftxeven.aircore.core.action.ActionTokens;
 import com.ftxeven.aircore.core.gui.GuiSession;
-import com.ftxeven.aircore.core.gui.nav.GuiContext;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
-public abstract class CyclerAction implements ActionRegistry.Handler<GuiActionContext> {
+public abstract class CyclerAction implements Action {
 
     private final String name;
 
@@ -19,80 +15,41 @@ public abstract class CyclerAction implements ActionRegistry.Handler<GuiActionCo
     }
 
     @Override
-    public final void execute(GuiActionContext context,
+    public final void execute(ActionContext context,
                               String args) {
-        Map<String, String> parsed = ActionTokens.parse(args);
-
-        Dimensions dimensions = dimensionsFor(context, parsed);
-        if (dimensions == null) {
-            return; // missing or unknown 'type:' - already warned
-        }
-
-        String verb = "[" + name + "] type:" + parsed.get("type");
-
-        String by = parsed.get("by");
+        Map<String, String> parsed = ActionArgs.parse(args);
+        String dimension = parsed.get("by");
         String to = parsed.get("to");
 
-        if (by == null || to == null) {
-            context.logger().warning(verb + " action on item '" + context.itemKey() + "' in GUI '" + context.guiId()
-                    + "' requires both 'by:' and 'to:' (got '" + args + "') - it will not do anything until this is fixed");
+        if (dimension == null || to == null) {
+            context.logger().warning("[" + name + "] action requires both 'by:' and 'to:' (got '" + args + "')");
             return;
         }
 
-        String dimension = by.toLowerCase(Locale.ROOT);
-        String attribute = dimensions.attribute(dimension);
-
+        String attribute = attributeFor(dimension);
         if (attribute == null) {
-            context.logger().warning(verb + " action on item '" + context.itemKey() + "' in GUI '" + context.guiId()
-                    + "' has unknown dimension 'by:" + by + "' - it will not do anything until this is fixed");
+            context.logger().warning("[" + name + "] action has unknown dimension 'by:" + dimension + "'");
             return;
         }
 
         GuiSession session = context.session();
-        List<String> keys = dimensions.options(session, dimension);
-
+        List<String> keys = optionsFor(session, dimension);
         if (keys == null || keys.isEmpty()) {
-            return; // this screen doesn't offer that dimension right now
+            return;
         }
 
         String current = session.attribute(attribute, String.class);
-        String next = Cycle.resolve(
-                keys,
-                current,
-                to,
-                context.logger(),
-                verb + " action (by:" + dimension + ")");
-
+        String next = ActionArgs.resolve(keys, current, to, context.logger(), "[" + name + "] action (by:" + dimension + ")");
         if (next == null) {
             return;
         }
 
         session.attribute(attribute, next);
-
-        GuiContext back = session.navBack();
-        if (back != null) {
-            context.manager().lockContextFields(
-                    context.viewer().getUniqueId(),
-                    back.screen(),
-                    null,
-                    Map.of(attribute, next));
-        }
-
         context.manager().refresh(context.viewer());
     }
 
-    // resolves 'type:' to the dimensions that type offers
+    protected abstract @Nullable String attributeFor(String dimension);
 
-    protected abstract @Nullable Dimensions dimensionsFor(GuiActionContext context,
-                                                          Map<String, String> args);
-
-    public interface Dimensions {
-
-        // the session attribute a dimension writes into
-        @Nullable String attribute(String dimension);
-
-        // ordered option keys
-        @Nullable List<String> options(GuiSession session,
-                                       String dimension);
-    }
+    protected abstract @Nullable List<String> optionsFor(GuiSession session,
+                                                         String dimension);
 }

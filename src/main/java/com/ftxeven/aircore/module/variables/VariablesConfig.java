@@ -2,7 +2,7 @@ package com.ftxeven.aircore.module.variables;
 
 import com.ftxeven.aircore.config.BaseFolderConfig;
 import com.ftxeven.aircore.config.MessageComponents;
-import com.ftxeven.aircore.config.YamlMaps;
+import com.ftxeven.aircore.config.MapLists;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.Nullable;
@@ -52,7 +52,7 @@ public final class VariablesConfig extends BaseFolderConfig {
         List<CaptureField> fields = new ArrayList<>();
 
         for (Object item : raw) {
-            ConfigurationSection fieldSec = YamlMaps.toSection(item);
+            ConfigurationSection fieldSec = MapLists.toSection(item);
 
             fields.add(new CaptureField(string(fieldSec, "name", ""), string(fieldSec, "method", "")));
         }
@@ -131,7 +131,7 @@ public final class VariablesConfig extends BaseFolderConfig {
         List<VariableHookEntry> entries = new ArrayList<>();
 
         for (Object item : raw) {
-            entries.add(readHookEntry(YamlMaps.toSection(item)));
+            entries.add(readHookEntry(MapLists.toSection(item)));
         }
 
         return List.copyOf(entries);

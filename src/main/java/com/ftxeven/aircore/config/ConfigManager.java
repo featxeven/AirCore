@@ -75,7 +75,7 @@ public final class ConfigManager {
     }
 
     public boolean load() {
-        boolean modulesFresh = new BundledDefaults(plugin).isFresh("modules", ".yml", Set.of());
+        boolean modulesFresh = new ResourceExtractor(plugin).isFresh("modules", ".yml", Set.of());
 
         announcements.useSharedFreshness(modulesFresh);
         placeholders.useSharedFreshness(modulesFresh);

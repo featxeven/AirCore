@@ -1,15 +1,10 @@
 # AirCore - economy/sell/confirm_selected.yml
 # Docs: https://airdevelopment.gitbook.io/docs/
 
-# This is an example GUI. You can safely delete it and create your own.
-
-# 'role' binds this file to the sell logic. Rename/relocate this file freely,
-# just keep the 'role:' line.
-role: sell-confirm
-
 settings:
   title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Selected</bold></gradient>"
-  rows: 3
+  inventory:
+    rows: 3
 
 # --------------------------------------------------
 # ITEMS

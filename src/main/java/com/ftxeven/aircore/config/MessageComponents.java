@@ -160,7 +160,7 @@ public final class MessageComponents {
             List<CommandRun> commands = new ArrayList<>();
 
             for (Object item : sec.getList(path)) {
-                CommandRun run = readCommandRun(YamlMaps.toSection(item));
+                CommandRun run = readCommandRun(MapLists.toSection(item));
                 if (run != null) {
                     commands.add(run);
                 }

@@ -8,15 +8,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+// 'dialog' is only set for a layer shown as a dialog
 public record GuiConfig(String id,
-                        @Nullable String role,
                         GuiSettings settings,
                         Map<String, ItemConfig> items,
                         @Nullable ConfigurationSection layout,
+                        @Nullable DialogConfig dialog,
                         Map<String, ContextOverride> contexts,
                         Map<Integer, PageOverride> pages
 ) {
-
     public GuiConfig {
         items = Collections.unmodifiableMap(new LinkedHashMap<>(items));
         contexts = Map.copyOf(contexts);
@@ -26,37 +26,32 @@ public record GuiConfig(String id,
     public record ContextOverride(GuiSettings settings,
                                   Map<String, ItemConfig> items,
                                   @Nullable ConfigurationSection layout,
+                                  @Nullable DialogConfig dialog,
                                   Map<Integer, PageOverride> pages
     ) {
-
         public ContextOverride {
             items = Map.copyOf(items);
             pages = Map.copyOf(pages);
         }
     }
 
+    // pages only exist for inventories
     public record PageOverride(GuiSettings settings,
                                Map<String, ItemConfig> items,
                                @Nullable ConfigurationSection layout
     ) {
-
         public PageOverride {
             items = Collections.unmodifiableMap(new LinkedHashMap<>(items));
         }
     }
 
-    // The version of this GUI to show on the given page
-
     public GuiConfig forPage(int page) {
         PageOverride override = pages.get(page);
-
         return override == null
                 ? this
-                : new GuiConfig(id, role, override.settings(), override.items(), override.layout(), Map.of(), Map.of());
+                : new GuiConfig(id, override.settings(), override.items(),
+                override.layout(), dialog, Map.of(), Map.of());
     }
-
-    // Resolves what this GUI should look like given the chain of screens the player navigated
-    // through to get here, oldest first, ending with the screen just left
 
     public GuiConfig effective(List<String> ancestorChain) {
         ContextOverride best = null;
@@ -73,7 +68,8 @@ public record GuiConfig(String id,
 
         return best == null
                 ? this
-                : new GuiConfig(id, role, best.settings(), best.items(), best.layout(), Map.of(), best.pages());
+                : new GuiConfig(id, best.settings(), best.items(),
+                best.layout(), best.dialog(), Map.of(), best.pages());
     }
 
     private static String[] parseContextPath(String key) {
@@ -87,6 +83,7 @@ public record GuiConfig(String id,
         }
 
         int offset = chain.size() - path.length;
+
         for (int i = 0; i < path.length; i++) {
             if (!chain.get(offset + i).equals(path[i])) {
                 return false;

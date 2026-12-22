@@ -4,8 +4,7 @@ import com.ftxeven.aircore.core.gui.GuiSession;
 
 import java.util.Map;
 
-public record ScreenState(int page,
-                          Map<String, String> attributes) {
+public record ScreenState(int page, Map<String, String> attributes) {
 
     public static final ScreenState DEFAULT = new ScreenState(1, Map.of());
 

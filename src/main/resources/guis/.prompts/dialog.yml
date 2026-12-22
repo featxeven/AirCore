@@ -1,0 +1,93 @@
+# AirCore - prompts/dialog.yml
+# Docs: https://airdevelopment.gitbook.io/docs/
+
+# This input type requires version 1.21.6+ to work.
+
+# -----------------------------------------------
+# DEFAULTS
+# Applies to all prompts unless overridden.
+# -----------------------------------------------
+defaults:
+  # BACK  = reopen the previous GUI
+  # CLOSE = just close the dialog
+  on-cancel: BACK
+
+  # Whether Esc cancels the prompt.
+  # false = Esc does nothing and the player must click a button.
+  can-close: true
+
+  external-title: "AirCore"
+  width: 200
+
+  input:
+    label-visible: true
+    width: 150
+    max-length: 32   # -1 = unlimited
+
+  buttons:
+    submit:
+      label: "<green>Submit"
+      width: 100
+    cancel:
+      label: "<red>Cancel"
+      width: 100
+
+# -----------------------------------------------
+# PROMPTS
+# -----------------------------------------------
+prompts:
+  homes:
+    search:
+      # on-cancel: CLOSE
+      title: "Search"
+      body:
+        info:
+          type: TEXT
+          text:
+            - "Type a query to search for homes."
+        # preview:
+        #   type: ITEM
+        #   material: COMPASS
+        #   description:
+        #     text: "<gray>e.g. MyHome"
+        #     width: 150
+        #   show-tooltip: true
+        #   width: 16
+        #   height: 16
+      input:
+        label: "Home name"
+        max-length: 16
+      buttons:
+        submit:
+          label: "<green>Search"
+
+  leaderboards:
+    search:
+      # on-cancel: CLOSE
+      title: "Search"
+      body:
+        info:
+          type: TEXT
+          text:
+            - "Type a query to search for a player."
+      input:
+        label: "Player name"
+        max-length: 16
+      buttons:
+        submit:
+          label: "<green>Search"
+
+  worth:
+    search:
+      # on-cancel: CLOSE
+      title: "Search"
+      body:
+        info:
+          type: TEXT
+          text:
+            - "Type a query to search for an item."
+      input:
+        label: "Item name"
+      buttons:
+        submit:
+          label: "<green>Search"

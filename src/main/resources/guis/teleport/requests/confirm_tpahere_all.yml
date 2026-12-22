@@ -1,0 +1,35 @@
+# AirCore - teleport/requests/confirm_tpahereall.yml
+# Docs: https://airdevelopment.gitbook.io/docs/
+
+settings:
+  # If disabled, it will fallback to chat confirmation
+  enabled: true
+  title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Request</bold></gradient>"
+  inventory:
+    rows: 3
+
+# --------------------------------------------------
+# ITEMS
+# Define the static items rendered in this GUI.
+# --------------------------------------------------
+items:
+  filler:
+    template: filler
+    slots: [0-8, 18-26]
+
+  confirm:
+    slots: 11
+    material: LIME_STAINED_GLASS_PANE
+    display-name: "<green><bold>Confirm</bold>"
+    lore:
+      - "<gray>Click to confirm and send a teleport-here"
+      - "<gray>request to <white>everyone</white>."
+    actions:
+      any:
+        - "[request] type:tpahere target:@a"
+        - "=is:online [sound] $success"
+        - "[close]"
+
+  close:
+    template: close-button
+    slots: 15

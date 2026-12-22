@@ -1,19 +1,14 @@
 # AirCore - homes/confirm_teleport.yml
 # Docs: https://airdevelopment.gitbook.io/docs/
 
-# This is an example GUI. You can safely delete it and create your own.
-
 # contexts:
 #   Override any combination of fields for a specific source GUI.
 #   Key = the GUI id that opened the search (e.g. homes/target).
 
-# 'role' binds this file to the home-browsing logic. Rename/relocate this file freely,
-# just keep the 'role:' line.
-role: homes-confirm
-
 settings:
   title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Teleport</bold></gradient>"
-  rows: 3
+  inventory:
+    rows: 3
 
 # --------------------------------------------------
 # LAYOUT

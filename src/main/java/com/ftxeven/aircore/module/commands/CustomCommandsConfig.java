@@ -2,7 +2,7 @@ package com.ftxeven.aircore.module.commands;
 
 import com.ftxeven.aircore.command.player.Selectors;
 import com.ftxeven.aircore.config.BaseFolderConfig;
-import com.ftxeven.aircore.config.YamlMaps;
+import com.ftxeven.aircore.config.MapLists;
 import com.ftxeven.aircore.module.economy.worth.MatchRules;
 import com.ftxeven.aircore.permission.Permissions;
 import org.bukkit.configuration.ConfigurationSection;
@@ -170,7 +170,7 @@ public final class CustomCommandsConfig extends BaseFolderConfig {
         boolean optionalSeen = false;
 
         for (int i = 0; i < raw.size(); i++) {
-            ArgDef arg = readArg(YamlMaps.toSection(raw.get(i)), i + 1, errors);
+            ArgDef arg = readArg(MapLists.toSection(raw.get(i)), i + 1, errors);
 
             if (arg == null) {
                 continue;
@@ -283,7 +283,7 @@ public final class CustomCommandsConfig extends BaseFolderConfig {
         List<Requirement> requirements = new ArrayList<>(raw.size());
 
         for (int i = 0; i < raw.size(); i++) {
-            Requirement requirement = readRequirement(YamlMaps.toSection(raw.get(i)), i + 1, errors);
+            Requirement requirement = readRequirement(MapLists.toSection(raw.get(i)), i + 1, errors);
 
             if (requirement != null) {
                 requirements.add(requirement);
@@ -348,7 +348,7 @@ public final class CustomCommandsConfig extends BaseFolderConfig {
         for (Object item : raw) {
             ItemRule rule = item instanceof String text
                     ? readItemShorthand(text, where, errors)
-                    : readItemMap(YamlMaps.toSection(item), where, errors);
+                    : readItemMap(MapLists.toSection(item), where, errors);
 
             if (rule != null) {
                 rules.add(rule);
@@ -444,7 +444,7 @@ public final class CustomCommandsConfig extends BaseFolderConfig {
             return null;
         }
 
-        ConfigurationSection sec = YamlMaps.toSection(item);
+        ConfigurationSection sec = MapLists.toSection(item);
 
         if (sec.isSet("each")) {
             String arg = String.valueOf(sec.get("each")).trim();
@@ -483,7 +483,7 @@ public final class CustomCommandsConfig extends BaseFolderConfig {
 
         if (raw != null) {
             for (Object item : raw) {
-                ConfigurationSection sec = YamlMaps.toSection(item);
+                ConfigurationSection sec = MapLists.toSection(item);
 
                 branches.add(new ActionNode.Branch(
                         sec.getInt("weight", 1),

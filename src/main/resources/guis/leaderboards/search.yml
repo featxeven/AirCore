@@ -1,18 +1,13 @@
 # AirCore - leaderboards/search.yml
 # Docs: https://airdevelopment.gitbook.io/docs/
 
-# This is an example GUI. You can safely delete it and create your own.
-
 # Searches the board of the GUI that opened it. One search screen can serve every leaderboard. To give a board
 # its own search screen, copy this file and point that board's [search] at it with 'gui:<id>'.
 
-# 'role' binds this file to the leaderboard logic. Rename/relocate this file freely,
-# just keep the 'role:' line.
-role: leaderboards-search
-
 settings:
   title: "<gradient:#5AD1F2:#736EFE><bold>Search</bold></gradient> <dark_gray>- <gray>%query% <dark_gray>- <gray>Page %page%/%pages%"
-  rows: 6
+  inventory:
+    rows: 6
 
 # --------------------------------------------------
 # LAYOUT

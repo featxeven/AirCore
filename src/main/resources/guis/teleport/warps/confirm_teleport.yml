@@ -1,0 +1,44 @@
+# AirCore - homes/warps/confirm_teleport.yml
+# Docs: https://airdevelopment.gitbook.io/docs/
+
+settings:
+  title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Teleport</bold></gradient>"
+  inventory:
+    rows: 3
+
+# --------------------------------------------------
+# ITEMS
+# Define the static items rendered in this GUI.
+# --------------------------------------------------
+items:
+  filler:
+    template: filler
+    slots: [0-8, 18-26]
+
+  confirm:
+    slots: 11
+    material: LIME_STAINED_GLASS_PANE
+    display-name: "<green><bold>Confirm</bold>"
+    lore:
+      - "<gray>Click to confirm and teleport to warp '%warp%'"
+    actions:
+      any:
+        - "[teleport] type:warp id:warp_id"
+        - "[sound] $success"
+        - "[close]"
+
+  close:
+    slots: 15
+    material: RED_STAINED_GLASS_PANE
+    display-name: "<white><bold>Back</bold>"
+    lore:
+      - "<gray>Return to the previous menu."
+    actions:
+      any:
+        - "[open] context:true"
+        - "[sound] $deny"
+    priority:
+      # No screen to return to when this GUI was opened directly (e.g. /warp <warp>)
+      - conditions:
+          - "%previous_gui% == null"
+        template: close-button

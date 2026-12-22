@@ -1,0 +1,24 @@
+# AirCore - utilities/invsee/enderchest.yml
+# Docs: https://airdevelopment.gitbook.io/docs/
+
+# Note:
+#   Keep the default configuration unchanged to match the vanilla Ender Chest GUI when opened.
+
+settings:
+  # MiniMessage <lang> tag: automatically uses the player's locale.
+  title: "<lang:block.minecraft.ender_chest>"
+  inventory:
+    rows: 3
+
+# --------------------------------------------------
+# LAYOUT
+# --------------------------------------------------
+layout:
+  # Slot where the player can place items.
+  enderchest-slots: [0-26]
+
+# --------------------------------------------------
+# ITEMS
+# Define the static items rendered in this GUI.
+# --------------------------------------------------
+items: []

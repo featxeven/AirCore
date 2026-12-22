@@ -2,7 +2,10 @@ package com.ftxeven.aircore.core.gui.render;
 
 import com.destroystokyo.paper.profile.PlayerProfile;
 import com.destroystokyo.paper.profile.ProfileProperty;
-import org.bukkit.*;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
@@ -34,11 +37,13 @@ public final class MaterialResolver {
         }
 
         ItemStack hookItem = resolveHookItem(value);
+
         if (hookItem != null) {
             return hookItem;
         }
 
         Material material = Material.matchMaterial(value);
+
         if (material == null) {
             logger.warning("Unknown material '" + value + "' in " + context);
             return null;
@@ -50,6 +55,7 @@ public final class MaterialResolver {
     public @Nullable Integer resolveCustomModelData(String value,
                                                     String context) {
         ItemStack hookItem = resolveHookItem(value);
+
         if (hookItem != null) {
             ItemMeta meta = hookItem.getItemMeta();
 
@@ -72,9 +78,12 @@ public final class MaterialResolver {
     public @Nullable NamespacedKey resolveItemModel(String value,
                                                     String context) {
         ItemStack hookItem = resolveHookItem(value);
+
         if (hookItem != null) {
             ItemMeta meta = hookItem.getItemMeta();
-            NamespacedKey model = meta != null ? meta.getItemModel() : null;
+            NamespacedKey model = meta != null
+                    ? meta.getItemModel()
+                    : null;
 
             if (model != null) {
                 return model;
@@ -96,6 +105,7 @@ public final class MaterialResolver {
         }
 
         UUID uuid = tryParseUuid(rest);
+
         if (uuid != null) {
             applyCachedHead(meta, heads.byUuid(uuid), uuid, null);
         } else if (rest.length() > 16) {
@@ -140,10 +150,12 @@ public final class MaterialResolver {
 
             if (head.hasTexture()) {
                 PlayerProfile profile = Bukkit.createProfile(head.uuid(), head.name());
+
                 profile.setProperty(new ProfileProperty(
                         "textures",
                         head.textureValue(),
-                        head.textureSignature()));
+                        head.textureSignature()
+                ));
 
                 meta.setPlayerProfile(profile);
             }
@@ -169,6 +181,7 @@ public final class MaterialResolver {
     public interface HeadResolver {
 
         HeadResolver NONE = new HeadResolver() {
+
             @Override
             public Optional<CachedHead> byUuid(UUID uuid) {
                 return Optional.empty();
@@ -188,7 +201,8 @@ public final class MaterialResolver {
     public record CachedHead(UUID uuid,
                              String name,
                              String textureValue,
-                             String textureSignature) {
+                             String textureSignature
+    ) {
 
         public boolean hasTexture() {
             return textureValue != null
