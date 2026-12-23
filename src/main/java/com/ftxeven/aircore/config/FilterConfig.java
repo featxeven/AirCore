@@ -1,30 +1,34 @@
 package com.ftxeven.aircore.config;
 
-import com.ftxeven.aircore.core.gui.config.AliasExpander;
-import com.ftxeven.aircore.core.gui.config.ItemConfig;
-import com.ftxeven.aircore.core.gui.config.ItemConfigReader;
+import com.ftxeven.aircore.core.gui.config.GuiSettings;
+import com.ftxeven.aircore.core.gui.config.Props;
+import com.ftxeven.aircore.core.gui.config.Schemas.ItemFields;
+import com.ftxeven.aircore.core.gui.config.SharedConfig;
+import com.ftxeven.aircore.core.gui.load.ConfigReader;
 import com.ftxeven.aircore.permission.Permissions;
-import com.ftxeven.aircore.util.Glob;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.permissions.Permissible;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 public final class FilterConfig extends BaseConfig {
 
     public static final String ALL_ID = "all";
 
-    private final ItemConfigReader itemReader;
-    private final AliasExpander expander;
+    // filter.yml stands on its own, without the aliases and templates GUIs share
+    private static final SharedConfig NO_SHARED = new SharedConfig(GuiSettings.DEFAULT, Map.of(), Map.of());
 
     private volatile Map<String, String> homeWorlds;
     private volatile Map<String, HomeIconFilter> homeIconFilters;
@@ -33,20 +37,19 @@ public final class FilterConfig extends BaseConfig {
 
     public FilterConfig(JavaPlugin plugin) {
         super(plugin, "data/filter.yml");
-
-        this.itemReader = new ItemConfigReader(plugin.getLogger());
-        this.expander = new AliasExpander(Map.of(), plugin.getLogger());
     }
 
     @Override
     protected void read(ConfigurationSection yaml) {
+        ConfigReader reader = new ConfigReader(plugin.getLogger(), NO_SHARED);
+
         ConfigurationSection homesSec = orEmpty(yaml.getConfigurationSection("homes"));
         homeWorlds = readLabelMap(homesSec.getConfigurationSection("worlds"));
 
         Map<String, HomeIconFilter> filters = new LinkedHashMap<>();
         Map<String, HomeIcon> icons = new LinkedHashMap<>();
 
-        readHomeIcons(homesSec.getConfigurationSection("icons"), filters, icons);
+        readHomeIcons(reader, homesSec.getConfigurationSection("icons"), filters, icons);
 
         homeIconFilters = Collections.unmodifiableMap(filters);
         homeIcons = Collections.unmodifiableMap(icons);
@@ -107,7 +110,8 @@ public final class FilterConfig extends BaseConfig {
 
     // Section readers
 
-    private void readHomeIcons(@Nullable ConfigurationSection sec,
+    private void readHomeIcons(ConfigReader reader,
+                               @Nullable ConfigurationSection sec,
                                Map<String, HomeIconFilter> filters,
                                Map<String, HomeIcon> icons) {
         if (sec == null) {
@@ -133,6 +137,7 @@ public final class FilterConfig extends BaseConfig {
                     }
 
                     HomeIcon icon = readHomeIcon(
+                            reader,
                             orEmpty(bundleSec.getConfigurationSection(iconKey)),
                             iconKey,
                             key
@@ -153,7 +158,7 @@ public final class FilterConfig extends BaseConfig {
                 continue;
             }
 
-            HomeIcon icon = readHomeIcon(entry, key, null);
+            HomeIcon icon = readHomeIcon(reader, entry, key, null);
             icons.put(key, icon);
             filters.put(key, new HomeIconFilter.Standalone(key, icon.label(), icon));
         }
@@ -189,29 +194,30 @@ public final class FilterConfig extends BaseConfig {
         return true;
     }
 
-    private HomeIcon readHomeIcon(ConfigurationSection sec,
+    private HomeIcon readHomeIcon(ConfigReader reader,
+                                  ConfigurationSection sec,
                                   String id,
                                   @Nullable String bundleId) {
         return new HomeIcon(
                 id,
                 sec.getString("label", id),
                 bundleId,
-                readItemFields(
-                        sec.getConfigurationSection("home"),
-                        "home icon '" + id + "' home"
-                ),
-                readItemFields(
-                        sec.getConfigurationSection("icon"),
-                        "home icon '" + id + "' icon"
-                )
+                readItem(reader, sec, "home", id),
+                readItem(reader, sec, "icon", id)
         );
     }
 
-    private @Nullable ItemConfig.Fields readItemFields(@Nullable ConfigurationSection sec,
-                                                       String context) {
-        return sec != null
-                ? itemReader.readFields(sec, expander, context)
-                : null;
+    // the item fields written under 'key'
+    private Props readItem(ConfigReader reader,
+                           ConfigurationSection sec,
+                           String key,
+                           String iconId) {
+        ConfigurationSection item = orEmpty(sec.getConfigurationSection(key));
+        String label = fileName() + " home icon '" + iconId + "' " + key;
+
+        reader.sections().warnUnknown(item, ItemFields.SCHEMA.keys(), label);
+
+        return reader.props(item, ItemFields.SCHEMA, label);
     }
 
     private Map<String, WorthCategory> readWorthCategories(@Nullable ConfigurationSection sec) {
@@ -235,8 +241,8 @@ public final class FilterConfig extends BaseConfig {
                     new WorthCategory.Group(
                             key,
                             label,
-                            readGlobs(entry, "materials"),
-                            readGlobs(entry, "exclude")
+                            readKeyMatcher(entry, "materials"),
+                            readKeyMatcher(entry, "exclude")
                     )
             );
         }
@@ -244,12 +250,22 @@ public final class FilterConfig extends BaseConfig {
         return Collections.unmodifiableMap(categories);
     }
 
-    private List<Glob> readGlobs(ConfigurationSection sec,
-                                 String path) {
+    // passes a key that any of the listed patterns covers, so none at all when nothing is listed
+    private Predicate<String> readKeyMatcher(ConfigurationSection sec,
+                                             String path) {
         return readStringOrList(sec, path).stream()
                 .filter(raw -> !raw.isBlank())
-                .map(Glob::compile)
-                .toList();
+                .map(FilterConfig::wildcard)
+                .reduce(key -> false, Predicate::or);
+    }
+
+    // the whole key, ignoring case, with '*' standing for any run of characters
+    private static Predicate<String> wildcard(String pattern) {
+        String regex = Arrays.stream(pattern.trim().split("\\*", -1))
+                .map(Pattern::quote)
+                .collect(Collectors.joining(".*"));
+
+        return Pattern.compile(regex, Pattern.CASE_INSENSITIVE).asMatchPredicate();
     }
 
     // Section types
@@ -298,11 +314,12 @@ public final class FilterConfig extends BaseConfig {
         }
     }
 
+    // 'home' and 'icon' are Props.EMPTY when not written
     public record HomeIcon(String id,
                            String label,
                            @Nullable String bundleId,
-                           @Nullable ItemConfig.Fields home,
-                           @Nullable ItemConfig.Fields icon
+                           Props home,
+                           Props icon
     ) {
 
         public boolean hasBundle() {
@@ -341,28 +358,13 @@ public final class FilterConfig extends BaseConfig {
 
         record Group(String id,
                      String label,
-                     List<Glob> include,
-                     List<Glob> exclude
+                     Predicate<String> include,
+                     Predicate<String> exclude
         ) implements WorthCategory {
-
-            public Group {
-                include = List.copyOf(include);
-                exclude = List.copyOf(exclude);
-            }
 
             @Override
             public boolean matches(String key) {
-                return anyMatch(include, key) && !anyMatch(exclude, key);
-            }
-
-            private static boolean anyMatch(List<Glob> globs, String key) {
-                for (Glob glob : globs) {
-                    if (glob.matches(key)) {
-                        return true;
-                    }
-                }
-
-                return false;
+                return include.test(key) && !exclude.test(key);
             }
         }
     }

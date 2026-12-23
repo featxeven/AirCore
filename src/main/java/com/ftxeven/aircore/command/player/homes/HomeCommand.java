@@ -4,8 +4,9 @@ import com.ftxeven.aircore.command.BaseCommand;
 import com.ftxeven.aircore.command.Screens.Screen;
 import com.ftxeven.aircore.core.command.argument.Targets.Target;
 import com.ftxeven.aircore.core.gui.GuiSession;
+import com.ftxeven.aircore.core.gui.render.Lines;
 import com.ftxeven.aircore.gui.GuiIds;
-import com.ftxeven.aircore.gui.render.GuiFlags;
+import com.ftxeven.aircore.gui.SessionKeys;
 import com.ftxeven.aircore.gui.render.GuiPlaceholders;
 import com.ftxeven.aircore.model.Home;
 import com.ftxeven.aircore.module.homes.HomeTeleporter;
@@ -112,13 +113,12 @@ public final class HomeCommand extends BaseCommand {
 
         Scheduler.continueOn(player, modules().homes().warm(owner), (ignored, error) -> {
             if (name == null) {
-                String guiId = screens().idIfEnabled(GuiIds.PLAYER_HOMES);
+                Screen list = new Screen(GuiIds.PLAYER_HOMES, Map.of(GuiSession.ATTR_TARGET, owner),
+                        Map.of(), Lines.NO_FLAGS);
 
-                if (guiId != null) {
+                if (screens().open(player, list)) {
                     completeCooldown(invocation);
                 }
-
-                guis().openForTarget(player, key(), guiId, owner, Map.of());
                 return;
             }
 
@@ -149,11 +149,10 @@ public final class HomeCommand extends BaseCommand {
         screens().confirm(player,
                 new Screen(
                         own ? GuiIds.CONFIRM_HOME : GuiIds.CONFIRM_PLAYER_HOME,
-                        own ? Map.of("id", home.name())
-                                : Map.of("id", home.name(), GuiSession.ATTR_TARGET, owner),
+                        own ? Map.of(SessionKeys.ID, home.name())
+                                : Map.of(SessionKeys.ID, home.name(), GuiSession.ATTR_TARGET, owner),
                         placeholders,
-                        GuiFlags.forHome(player, configs().filter(), owner, home,
-                                modules().homes().homeResolver(owner))
+                        Lines.NO_FLAGS // the screen sets its own
                 ),
                 () -> HomeTeleporter.to(messenger(), configs(), services(), modules()::homes, modules()::teleport,
                         player, home.position(), "homes.teleported." + variant, "homes.cancelled." + variant,

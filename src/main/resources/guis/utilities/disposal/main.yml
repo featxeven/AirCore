@@ -35,7 +35,7 @@ items:
       - "<gray>Click to dispose <white>%amount%</white> item(s)."
     actions:
       any:
-        - "[item] type:disposal scope:selected gui:inventory/disposal/confirm_selected"
+        - "[item] type:disposal scope:selected gui:utilities/disposal/confirm_selected"
         - "=can:dispose [sound] $click"
 
   confirm-all:
@@ -46,7 +46,7 @@ items:
       - "<gray>Click to dispose everything (<white>%amount_all%</white> items)."
     actions:
       any:
-        - "[item] type:disposal scope:all gui:inventory/disposal/confirm_all"
+        - "[item] type:disposal scope:all gui:utilities/disposal/confirm_all"
         - "=can:dispose_all [sound] $click"
 
   close:

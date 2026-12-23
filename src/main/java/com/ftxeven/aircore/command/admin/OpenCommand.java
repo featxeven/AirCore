@@ -6,7 +6,8 @@ import com.ftxeven.aircore.core.command.argument.Targets;
 import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.core.gui.OpenOptions;
 import com.ftxeven.aircore.core.gui.action.ActionArgs;
-import com.ftxeven.aircore.gui.action.ActionSupport;
+import com.ftxeven.aircore.gui.SessionKeys;
+import com.ftxeven.aircore.gui.action.GuiActions;
 import com.ftxeven.aircore.util.Scheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
@@ -34,7 +35,7 @@ final class OpenCommand extends Subcommand {
         String[] args = invocation.args();
         String guiId = args[0];
 
-        if (!ActionSupport.guiEnabled(plugin.guis().guis(), guiId)) {
+        if (!GuiActions.enabled(plugin.guis().guis(), guiId)) {
             feedback.send(sender, "errors.access.gui-not-found", Map.of("gui", guiId));
             return;
         }
@@ -67,7 +68,10 @@ final class OpenCommand extends Subcommand {
 
         if (args.length > tokensFrom) {
             String tokens = String.join(" ", Arrays.copyOfRange(args, tokensFrom, args.length));
-            attributes.putAll(ActionArgs.parse(tokens));
+
+            // 'id:' names the home, kit or warp the screen is about
+            ActionArgs.parse(tokens).forEach((key, value) ->
+                    attributes.put(key.equals("id") ? SessionKeys.ID : key, value));
         }
 
         // the viewer may not be the sender: open on the viewer's own thread

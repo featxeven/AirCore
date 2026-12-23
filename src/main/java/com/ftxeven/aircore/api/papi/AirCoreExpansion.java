@@ -90,7 +90,8 @@ public final class AirCoreExpansion extends PlaceholderExpansion {
                         plugin.modules().economy(),
                         plugin.services().players())::resolve);
 
-        GuiPlaceholders gui = new GuiPlaceholders(plugin.guis(), plugin.configs(), plugin.services().players());
+        SessionPlaceholders gui = new SessionPlaceholders(
+                plugin.guis(), plugin.configs(), plugin.services().players());
 
         sections.put(
                 "gui_",

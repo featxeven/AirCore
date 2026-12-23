@@ -1,58 +1,70 @@
 package com.ftxeven.aircore.gui;
 
-import com.ftxeven.aircore.command.Feedback;
-import com.ftxeven.aircore.command.Scopes;
-import com.ftxeven.aircore.command.player.PlayerLookup;
-import com.ftxeven.aircore.command.player.Selectors;
-import com.ftxeven.aircore.command.player.utilities.LiveActionRunner;
 import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.core.animation.AnimationManager;
 import com.ftxeven.aircore.core.gui.GuiManager;
 import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.core.gui.OpenOptions;
-import com.ftxeven.aircore.core.gui.input.InputRegistry;
-import com.ftxeven.aircore.core.gui.render.GuiRenderer;
 import com.ftxeven.aircore.core.hook.HookRegistry;
-import com.ftxeven.aircore.gui.action.*;
+import com.ftxeven.aircore.gui.action.GuiActions;
 import com.ftxeven.aircore.gui.config.LayoutConfig;
-import com.ftxeven.aircore.gui.impl.*;
-import com.ftxeven.aircore.gui.render.RemoteContainerRenderer;
+import com.ftxeven.aircore.gui.config.Layouts;
+import com.ftxeven.aircore.gui.container.RemoteContainer;
 import com.ftxeven.aircore.gui.render.PlayerHeadResolver;
+import com.ftxeven.aircore.gui.screen.ConfirmScreen;
+import com.ftxeven.aircore.gui.screen.GuiScreen;
+import com.ftxeven.aircore.gui.screen.HoldingScreen;
+import com.ftxeven.aircore.gui.screen.HomeScreen;
+import com.ftxeven.aircore.gui.screen.LeaderboardScreen;
+import com.ftxeven.aircore.gui.screen.LiveScreen;
+import com.ftxeven.aircore.gui.screen.MenuScreen;
+import com.ftxeven.aircore.gui.screen.PreviewScreen;
+import com.ftxeven.aircore.gui.screen.WorthScreen;
 import com.ftxeven.aircore.model.PlayerProfile;
 import com.ftxeven.aircore.module.ModuleManager;
 import com.ftxeven.aircore.service.ServiceManager;
 import com.ftxeven.aircore.service.inventory.InventoryHandle;
 import com.ftxeven.aircore.service.inventory.InventoryKind;
+import com.ftxeven.aircore.service.item.HoldingKind;
 import com.ftxeven.aircore.util.Messenger;
 import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.util.TimeFormatter;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.logging.Logger;
 
+// The GUI engine with this plugin's screens and actions on it
 public final class PluginGuiManager {
 
-    private static final Set<String> RESERVED_PATHS = Set.of(InputRegistry.INPUT_FOLDER);
-
-    private final Map<String, GuiRenderer.DynamicRenderer> builtinRoles = new HashMap<>();
-    private final Set<String> roleBoundIds = new HashSet<>();
-    private final Map<String, List<String>> idsByRole = new HashMap<>();
-
     private final GuiManager guis;
-    private final LayoutGuiRegistry layouts;
+    private final ConfigManager configs;
     private final ServiceManager services;
+    private final ModuleManager modules;
+    private final Messenger messenger;
     private final Logger logger;
+    private final Layouts layouts;
+    private final Map<String, GuiScreen> screens = new HashMap<>(); // the ones known by their GUI's id
 
     private PluginGuiManager(GuiManager guis,
-                             LayoutGuiRegistry layouts,
+                             ConfigManager configs,
                              ServiceManager services,
+                             ModuleManager modules,
+                             Messenger messenger,
                              Logger logger) {
         this.guis = guis;
-        this.layouts = layouts;
+        this.configs = configs;
         this.services = services;
+        this.modules = modules;
+        this.messenger = messenger;
         this.logger = logger;
+        this.layouts = new Layouts(guis);
     }
 
     public static @Nullable PluginGuiManager create(JavaPlugin plugin,
@@ -64,11 +76,13 @@ public final class PluginGuiManager {
                                                     AnimationManager animations) {
         GuiManager guis = GuiManager.builder(plugin, messenger, animations)
                 .hooks(hooks)
-                .titles(hooks.titles())
                 .heads(new PlayerHeadResolver(services.players()))
                 .players(name -> services.players().findByRealName(name).map(PlayerProfile::uuid).orElse(null))
-                .reservedPaths(RESERVED_PATHS)
-                .layoutReplaceKeys(LayoutConfig.TEMPLATE_KEYS)
+                .cooldownFormatter(seconds -> TimeFormatter.duration(
+                        Duration.ofSeconds(Math.max(1L, (long) Math.ceil(seconds))),
+                        configs.main().formatting(),
+                        configs.lang()))
+                .layoutReplaceKeys(LayoutConfig.TEMPLATE_BLOCKS)
                 .build();
 
         if (guis == null) {
@@ -78,229 +92,81 @@ public final class PluginGuiManager {
         guis.onStaleClick((viewer, session) ->
                 messenger.send(viewer, configs.lang().get("errors.general.stale-entry"), session.placeholders()));
 
-        LayoutGuiRegistry layouts = new LayoutGuiRegistry(plugin, guis);
-        layouts.load();
+        PluginGuiManager manager = new PluginGuiManager(
+                guis, configs, services, modules, messenger, plugin.getLogger());
 
-        PluginGuiManager manager = new PluginGuiManager(guis, layouts, services, plugin.getLogger());
-        manager.registerActions(configs, services, modules, messenger);
-        manager.registerGuis(services, configs, modules);
+        manager.layouts.load();
+        GuiActions.register(manager);
+        manager.registerScreens();
+        manager.bind();
+
         return manager;
     }
 
-    public GuiManager guis() {
-        return guis;
+    // Screens
+
+    private void registerScreens() {
+        screen(new HomeScreen(this, HomeScreen.Type.BROWSE), GuiIds.HOMES, GuiIds.PLAYER_HOMES);
+        screen(new HomeScreen(this, HomeScreen.Type.SEARCH), GuiIds.HOME_SEARCH);
+        screen(new HomeScreen(this, HomeScreen.Type.CONFIRM), GuiIds.CONFIRM_HOME, GuiIds.CONFIRM_DELETE_HOME);
+        screen(new HomeScreen(this, HomeScreen.Type.CUSTOMIZE), GuiIds.CUSTOMIZE_HOME);
+
+        screen(new PreviewScreen(this, PreviewScreen.Type.ITEM), GuiIds.PREVIEW_ITEM);
+        screen(new PreviewScreen(this, PreviewScreen.Type.INVENTORY), GuiIds.PREVIEW_INVENTORY);
+        screen(new PreviewScreen(this, PreviewScreen.Type.ENDERCHEST), GuiIds.PREVIEW_ENDERCHEST);
+        screen(new PreviewScreen(this, PreviewScreen.Type.SHULKER), GuiIds.PREVIEW_SHULKER);
+        screen(new PreviewScreen(this, PreviewScreen.Type.KIT), GuiIds.KIT_PREVIEW, GuiIds.CONFIRM_KIT);
+
+        screen(new ConfirmScreen(this, ConfirmScreen.Type.TARGET),
+                GuiIds.CONFIRM_TPA,
+                GuiIds.CONFIRM_TPAHERE,
+                GuiIds.CONFIRM_TPAHERE_ALL,
+                GuiIds.CONFIRM_CLEARINVENTORY,
+                GuiIds.CONFIRM_CLEARINVENTORY_ALL);
+        screen(new ConfirmScreen(this, ConfirmScreen.Type.PAY), GuiIds.CONFIRM_PAY);
+        screen(new ConfirmScreen(this, ConfirmScreen.Type.WARP), GuiIds.CONFIRM_WARP);
+        screen(new ConfirmScreen(this, ConfirmScreen.Type.BACK), GuiIds.CONFIRM_BACK);
+
+        screen(HoldingScreen.menu(this, HoldingKind.SELL), GuiIds.SELL);
+        screen(HoldingScreen.confirmation(this, HoldingKind.SELL),
+                GuiIds.CONFIRM_SELL, GuiIds.CONFIRM_SELL_ALL);
+        screen(HoldingScreen.menu(this, HoldingKind.DISPOSAL), GuiIds.DISPOSAL);
+        screen(HoldingScreen.confirmation(this, HoldingKind.DISPOSAL),
+                GuiIds.CONFIRM_DISPOSE, GuiIds.CONFIRM_DISPOSE_ALL);
+
+        screen(LiveScreen.inventory(this), GuiIds.INVSEE);
+        screen(LiveScreen.enderChest(this), GuiIds.ENDERSEE, GuiIds.ENDERCHEST);
+
+        screen(WorthScreen.list(this), GuiIds.WORTH);
+        screen(WorthScreen.search(this), GuiIds.WORTH_SEARCH);
+        screen(LeaderboardScreen.search(this), GuiIds.LEADERBOARD_SEARCH);
     }
 
-    public LayoutGuiRegistry layouts() {
-        return layouts;
+    private void screen(GuiScreen screen, String... ids) {
+        for (String id : ids) {
+            screens.put(id, screen);
+        }
     }
 
-    private void registerActions(ConfigManager configs,
-                                 ServiceManager services,
-                                 ModuleManager modules,
-                                 Messenger messenger) {
-        PlayerLookup resolver = new PlayerLookup(services.players(), configs::main);
-        Selectors selectors = new Selectors(() -> configs.commands().selectors());
-        Feedback feedback = new Feedback(configs, messenger, services);
-        Scopes scopes = new Scopes(configs, messenger, services, resolver, selectors, feedback);
-
-        ClaimAction claim = new ClaimAction(
-                configs,
-                modules::kits,
-                logger);
-        TeleportAction teleport = new TeleportAction(
-                configs,
-                modules::teleport,
-                modules::homes,
-                services,
-                logger);
-        RequestAction request = new RequestAction(
-                configs,
-                modules::teleport,
-                modules::economy,
-                resolver,
-                selectors,
-                services);
-        PreviewAction preview = new PreviewAction(
-                guis,
-                logger);
-        CustomizeAction customize = new CustomizeAction(
-                configs,
-                modules::homes,
-                guis,
-                logger);
-        FavoriteAction favorite = new FavoriteAction(
-                modules::homes,
-                logger);
-        DeleteAction delete = new DeleteAction(
-                configs,
-                modules::homes,
-                services,
-                logger);
-        FilterAction filter = new FilterAction(
-                configs,
-                this);
-        SortAction sort = new SortAction(
-                configs,
-                this);
-        SearchAction search = new SearchAction(
-                this);
-        ItemAction item = new ItemAction(
-                configs,
-                services,
-                modules::economy);
-        ClearAction clear = new ClearAction(
-                configs,
-                services,
-                scopes,
-                new LiveActionRunner(configs, messenger, feedback));
-
-        guis.actions().register("claim", claim.dispatcher(configs));
-        guis.actions().register("teleport", teleport.dispatcher(configs));
-        guis.actions().register("request", request.dispatcher(configs));
-        guis.actions().register("preview", preview);
-        guis.actions().register("customize", customize);
-        guis.actions().register("favorite", favorite);
-        guis.actions().register("delete", delete.dispatcher(configs));
-        guis.actions().register("filter", filter);
-        guis.actions().register("sort", sort);
-        guis.actions().register("search", search);
-        guis.actions().register("item", item.dispatcher(configs));
-        guis.actions().register("clear", clear);
-    }
-
-    private void registerGuis(ServiceManager services,
-                              ConfigManager configs,
-                              ModuleManager modules) {
-        builtinRoles.put(PreviewItemGui.ROLE, new PreviewItemGui(services.players(), layouts, configs::lang));
-        builtinRoles.put(PreviewInventoryGui.ROLE, new PreviewInventoryGui(services.players(), layouts));
-        builtinRoles.put(PreviewEnderchestGui.ROLE, new PreviewEnderchestGui(services.players(), layouts));
-        builtinRoles.put(PreviewShulkerGui.ROLE, new PreviewShulkerGui(services.players(), layouts, configs::lang));
-
-        builtinRoles.put(LiveInvseeGui.ROLE, new LiveInvseeGui(services.players(), layouts, logger));
-        builtinRoles.put(LiveEnderseeGui.ROLE, new LiveEnderseeGui(services.players(), layouts, logger));
-        builtinRoles.put(LiveEnderchestGui.ROLE, new LiveEnderchestGui(services.players(), layouts, logger));
-
-        builtinRoles.put(KitPreviewGui.ROLE, new KitPreviewGui(layouts, modules::kits, logger));
-
-        HomeBrowserGui homesBrowser = new HomeBrowserGui(configs, services, modules::homes, this);
-        builtinRoles.put(HomeBrowserGui.ROLE, homesBrowser);
-        builtinRoles.put(HomeSearchGui.ROLE, new HomeSearchGui(configs, services, modules::homes, this));
-        builtinRoles.put(HomeCustomizeGui.ROLE, new HomeCustomizeGui(configs, services, modules::homes, this));
-        builtinRoles.put(HomeConfirmGui.ROLE, new HomeConfirmGui(configs, services, modules::homes, this));
-
-        builtinRoles.put(LeaderboardBrowserGui.ROLE, new LeaderboardBrowserGui(configs, services, modules::economy, this, logger));
-        builtinRoles.put(LeaderboardSearchGui.ROLE, new LeaderboardSearchGui(configs, services, modules::economy, this, logger));
-
-        builtinRoles.put(DisposalGui.ROLE, DisposalGui.menu(services, this));
-        builtinRoles.put(DisposalGui.CONFIRM_ROLE, DisposalGui.confirmation(services, this));
-
-        builtinRoles.put(SellGui.ROLE, SellGui.menu(configs, services, modules::economy, this));
-        builtinRoles.put(SellGui.CONFIRM_ROLE, SellGui.confirmation(configs, services, modules::economy, this));
-        builtinRoles.put(WorthGui.ROLE, new WorthGui(configs, services, modules::economy, this));
-        builtinRoles.put(WorthSearchGui.ROLE, new WorthSearchGui(configs, services, modules::economy, this));
-
-        bindRoles();
-    }
-
-    // (re)attaches each built-in renderer to whichever currently-loaded GUI id(s) declare its role,
-    // and detaches any id that declared a role on a previous load but no longer does
-    private void bindRoles() {
-        Set<String> stillBound = new HashSet<>();
-        Map<String, List<String>> boundIdsByRole = new HashMap<>();
+    // every loaded GUI gets a screen: the one for its id, a board when its layout names one, otherwise a menu
+    private void bind() {
+        GuiScreen board = LeaderboardScreen.board(this);
+        GuiScreen menu = new MenuScreen(this);
 
         for (String id : guis.ids()) {
-            guis.definition(id).ifPresent(config -> {
-                String role = config.role();
-                if (role == null) {
-                    return;
-                }
-
-                GuiRenderer.DynamicRenderer renderer = builtinRoles.get(role);
-                if (renderer == null) {
-                    logger.warning("GUI '" + id + "' declares role '" + role + "', which isn't a recognized "
-                            + "role - it will render with only its own static items");
-                    return;
-                }
-
-                guis.dynamicRenderer(id, renderer);
-                stillBound.add(id);
-                boundIdsByRole.computeIfAbsent(role, key -> new ArrayList<>()).add(id);
-            });
+            guis.definition(id).ifPresent(config -> guis.dynamicRenderer(id, screens.getOrDefault(
+                    id, layouts.of(config).leaderboard() != null ? board : menu)));
         }
 
-        for (String previouslyBound : roleBoundIds) {
-            if (!stillBound.contains(previouslyBound)) {
-                guis.renderer().removeDynamicRenderer(previouslyBound);
-            }
-        }
-
-        roleBoundIds.clear();
-        roleBoundIds.addAll(stillBound);
-
-        idsByRole.clear();
-        idsByRole.putAll(boundIdsByRole);
+        screens.keySet().stream()
+                .filter(id -> guis.definition(id).isEmpty())
+                .forEach(id -> logger.warning("No GUI was loaded from guis/" + id + ".yml, check the file name"));
     }
 
-    public RoleResolution resolveRole(String role) {
-        List<String> ids = idsByRole.getOrDefault(role, List.of());
-        return switch (ids.size()) {
-            case 0 -> new RoleResolution.NotFound();
-            case 1 -> new RoleResolution.Found(ids.getFirst());
-            default -> new RoleResolution.Ambiguous(List.copyOf(ids));
-        };
-    }
-
-    // whether a loaded GUI declares the given role. Several GUIs may share one role, an explicit
-    // 'gui:' on an action is checked against this
-    public boolean declaresRole(String guiId, String role) {
-        return idsByRole.getOrDefault(role, List.of()).contains(guiId);
-    }
-
-    public sealed interface RoleResolution {
-
-        record Found(String guiId) implements RoleResolution {
-        }
-
-        record NotFound() implements RoleResolution {
-        }
-
-        record Ambiguous(List<String> guiIds) implements RoleResolution {
-        }
-    }
-
-    public void openForTarget(Player viewer,
-                              String commandName,
-                              @Nullable String guiId,
-                              UUID target,
-                              Map<String, ?> attributes) {
-        Map<String, Object> merged = new HashMap<>(attributes);
-        merged.put(GuiSession.ATTR_TARGET, target);
-
-        openMenu(viewer, commandName, guiId, merged);
-    }
+    // Live inventories
 
     public void openOwnEnderChest(Player player, @Nullable String guiId) {
-        if (!requireGui("enderchest", guiId)) {
-            return;
-        }
-
-        UUID uuid = player.getUniqueId();
-
-        services.inventories()
-                .open(uuid, uuid, InventoryKind.ENDER, true,
-                        change -> Scheduler.runEntity(player, () -> applyRemoteChange(player, change)))
-                .thenAccept(opened -> Scheduler.runEntity(player, () -> {
-                    Map<String, Object> attributes = new HashMap<>();
-                    attributes.put(GuiSession.ATTR_TARGET, uuid);
-                    attributes.put(LiveEnderchestGui.ATTR_HANDLE, opened.handle());
-                    attributes.put(LiveEnderchestGui.ATTR_INITIAL_CONTENTS, opened.initialContents());
-                    guis.open(player, guiId, new HashMap<>(), OpenOptions.entry(attributes, List.of()));
-                }))
-                .exceptionally(error -> {
-                    logger.warning("Could not open " + guiId + " for " + player.getName() + ": " + error.getMessage());
-                    return null;
-                });
+        openLiveInventory(player, player.getUniqueId(), InventoryKind.ENDER, true, guiId);
     }
 
     public void openLiveInventory(Player viewer,
@@ -308,80 +174,78 @@ public final class PluginGuiManager {
                                   InventoryKind kind,
                                   boolean canModify,
                                   @Nullable String guiId) {
-        String commandName = kind == InventoryKind.MAIN ? "invsee" : "endersee";
-        if (!requireGui(commandName, guiId)) {
+        if (guiId == null || !GuiActions.enabled(guis, guiId)) {
+            logger.warning("Can't show a live inventory to " + viewer.getName() + ": GUI '" + guiId
+                    + "' isn't loaded and enabled");
             return;
         }
-
-        String handleAttr = kind == InventoryKind.MAIN ? LiveInvseeGui.ATTR_HANDLE : LiveEnderseeGui.ATTR_HANDLE;
-        String contentsAttr = kind == InventoryKind.MAIN ? LiveInvseeGui.ATTR_INITIAL_CONTENTS : LiveEnderseeGui.ATTR_INITIAL_CONTENTS;
-        String modifyAttr = kind == InventoryKind.MAIN ? LiveInvseeGui.ATTR_CAN_MODIFY : LiveEnderseeGui.ATTR_CAN_MODIFY;
 
         services.inventories()
                 .open(viewer.getUniqueId(), target, kind, canModify,
                         change -> Scheduler.runEntity(viewer, () -> applyRemoteChange(viewer, change)))
-                .thenAccept(opened -> Scheduler.runEntity(viewer, () -> {
-                    Map<String, Object> attributes = new HashMap<>();
-                    attributes.put(GuiSession.ATTR_TARGET, target);
-                    attributes.put(handleAttr, opened.handle());
-                    attributes.put(contentsAttr, opened.initialContents());
-                    attributes.put(modifyAttr, canModify);
-                    guis.open(viewer, guiId, new HashMap<>(), OpenOptions.entry(attributes, List.of()));
-                }))
+                .thenAccept(opened -> Scheduler.runEntity(viewer, () -> guis.open(
+                        viewer,
+                        guiId,
+                        Map.of(),
+                        OpenOptions.entry(Map.of(
+                                GuiSession.ATTR_TARGET, target,
+                                SessionKeys.LIVE_HANDLE, opened.handle(),
+                                SessionKeys.LIVE_CONTENTS, opened.initialContents(),
+                                SessionKeys.LIVE_CAN_MODIFY, canModify), List.of()))))
                 .exceptionally(error -> {
                     logger.warning("Could not open " + guiId + " for " + viewer.getName() + ": " + error.getMessage());
                     return null;
                 });
     }
 
-    public void openMenu(Player viewer,
-                         String commandName,
-                         @Nullable String guiId) {
-        openMenu(viewer, commandName, guiId, Map.of());
-    }
-
-    public void openMenu(Player viewer,
-                         String commandName,
-                         @Nullable String guiId,
-                         Map<String, ?> attributes) {
-        if (!requireGui(commandName, guiId)) {
-            return;
-        }
-
-        guis.open(viewer, guiId, new HashMap<>(), OpenOptions.entry(new HashMap<>(attributes), List.of()));
-    }
-
-    private boolean requireGui(String commandName, @Nullable String guiId) {
-        if (guiId == null || guiId.isBlank()) {
-            logger.warning("Command '" + commandName + "' has no 'gui.menu' configured in commands.yml - "
-                    + "it will not do anything until this is fixed");
-            return false;
-        }
-
-        if (!ActionSupport.guiEnabled(guis, guiId)) {
-            logger.warning("Command '" + commandName + "' points at gui '" + guiId
-                    + "', which isn't a registered/enabled GUI - it will not do anything until this is fixed");
-            return false;
-        }
-
-        return true;
-    }
-
     private void applyRemoteChange(Player viewer, InventoryHandle.SlotChange change) {
         GuiSession session = guis.session(viewer);
-        if (session != null && session.liveContainer() instanceof RemoteContainerRenderer container) {
+
+        if (session != null && session.liveContainer() instanceof RemoteContainer container) {
             container.applyRemoteChange(session, change);
         }
     }
 
+    // Lifecycle
+
     public boolean reload() {
-        boolean ok = guis.reload();
+        boolean loaded = guis.reload();
         layouts.reload();
-        bindRoles();
-        return ok;
+        bind();
+        return loaded;
     }
 
     public void shutdown() {
         guis.shutdown();
+    }
+
+    // Accessors
+
+    public GuiManager guis() {
+        return guis;
+    }
+
+    public Layouts layouts() {
+        return layouts;
+    }
+
+    public ConfigManager configs() {
+        return configs;
+    }
+
+    public ServiceManager services() {
+        return services;
+    }
+
+    public ModuleManager modules() {
+        return modules;
+    }
+
+    public Messenger messenger() {
+        return messenger;
+    }
+
+    public Logger logger() {
+        return logger;
     }
 }

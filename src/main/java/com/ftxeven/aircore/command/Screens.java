@@ -4,7 +4,7 @@ import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.core.gui.OpenOptions;
 import com.ftxeven.aircore.core.gui.render.Lines;
 import com.ftxeven.aircore.gui.PluginGuiManager;
-import com.ftxeven.aircore.gui.action.ActionSupport;
+import com.ftxeven.aircore.gui.action.GuiActions;
 import com.ftxeven.aircore.service.ServiceManager;
 import com.ftxeven.aircore.util.TimeFormatter;
 import org.bukkit.entity.Player;
@@ -37,7 +37,7 @@ public final class Screens {
     }
 
     public boolean enabled(String guiId) {
-        return ActionSupport.guiEnabled(guis.guis(), guiId);
+        return GuiActions.enabled(guis.guis(), guiId);
     }
 
     // null when off, for openers that read that as "no layout"

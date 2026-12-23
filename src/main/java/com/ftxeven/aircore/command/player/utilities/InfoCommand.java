@@ -6,7 +6,6 @@ import com.ftxeven.aircore.core.command.argument.Targets.LiveTarget;
 import com.ftxeven.aircore.util.TimeFormatter;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
-import org.bukkit.entity.Player;
 
 import java.time.Duration;
 import java.time.Instant;

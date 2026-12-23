@@ -3,9 +3,9 @@ package com.ftxeven.aircore.command.player.economy;
 import com.ftxeven.aircore.command.BaseCommand;
 import com.ftxeven.aircore.command.Screens;
 import com.ftxeven.aircore.core.gui.GuiSession;
+import com.ftxeven.aircore.core.gui.render.Lines;
 import com.ftxeven.aircore.gui.GuiIds;
-import com.ftxeven.aircore.gui.action.RequestAction;
-import com.ftxeven.aircore.gui.render.GuiFlags;
+import com.ftxeven.aircore.gui.SessionKeys;
 import com.ftxeven.aircore.module.economy.EconomyModule;
 import com.ftxeven.aircore.module.economy.pay.PayHandler;
 import com.ftxeven.aircore.util.Scheduler;
@@ -92,9 +92,9 @@ public final class PayCommand extends BaseCommand {
                 ),
                 new Screens.Screen(
                         GuiIds.CONFIRM_PAY,
-                        Map.of(GuiSession.ATTR_TARGET, target, RequestAction.ATTR_AMOUNT, amount),
+                        Map.of(GuiSession.ATTR_TARGET, target, SessionKeys.PAY_AMOUNT, amount),
                         placeholders,
-                        GuiFlags.forPay(payer, economy, target, amount)
+                        Lines.NO_FLAGS // the screen sets its own
                 ),
                 () -> economy.pay().preview(payer, target, amount)
                         .map(verdict -> (Runnable) () -> respond(invocation, target, verdict)),

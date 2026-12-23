@@ -1,151 +1,70 @@
 package com.ftxeven.aircore.gui.config;
 
-import com.ftxeven.aircore.core.gui.config.ItemConfig;
+import com.ftxeven.aircore.core.gui.config.Tiered;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Collections;
-import java.util.LinkedHashSet;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
-public record LayoutConfig(@Nullable Cycler filters,
-                           @Nullable Cycler sorts,
-                           @Nullable Set<Integer> itemSlots,
-                           @Nullable Set<Integer> storageSlots,
-                           @Nullable Set<Integer> hotbarSlots,
-                           @Nullable Set<Integer> armorSlots,
-                           @Nullable Set<Integer> offhandSlots,
-                           @Nullable Set<Integer> enderchestSlots,
-                           @Nullable Set<Integer> shulkerSlots,
-                           @Nullable Set<Integer> previewSlots,
-                           @Nullable Set<Integer> homeSlots,
-                           @Nullable Set<Integer> iconSlots,
-                           @Nullable Set<Integer> entrySlots,
-                           @Nullable Set<Integer> disposalSlots,
-                           @Nullable Set<Integer> sellSlots,
-                           @Nullable Set<Integer> worthSlots,
-                           @Nullable ItemConfig.Template home,
-                           @Nullable ItemConfig.Template icon,
-                           @Nullable ItemConfig.Template entry,
-                           @Nullable ItemConfig.Template worth,
+// A GUI's 'layout' section: where its screen draws, and what it draws there
+public record LayoutConfig(Cycler filters,
+                           Cycler sorts,
+                           Map<Area, Set<Integer>> areas,
+                           Map<Template, Tiered> templates,
                            @Nullable String leaderboard,
-                           @Nullable AvailableSlots availableSlots
+                           AvailableSlots availableSlots
 ) {
+    // every '<name>-slots' key
+    public enum Area {
+        ITEM, STORAGE, HOTBAR, ARMOR, OFFHAND, ENDERCHEST, SHULKER,
+        PREVIEW, HOME, ICON, ENTRY, DISPOSAL, SELL, WORTH;
+
+        public String key() {
+            return name().toLowerCase(Locale.ROOT) + "-slots";
+        }
+    }
+
+    // every block that holds an item
+    public enum Template {
+        HOME, ICON, ENTRY, WORTH;
+
+        public String key() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
 
     public static final LayoutConfig EMPTY = new LayoutConfig(
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null);
+            Cycler.EMPTY, Cycler.EMPTY, Map.of(), Map.of(), null, AvailableSlots.DISABLED);
 
-    public static final Set<String> TEMPLATE_KEYS = Set.of("home", "icon", "entry", "worth");
+    // blocks that a context or page replaces as a whole instead of merging
+    public static final Set<String> TEMPLATE_BLOCKS = Arrays.stream(Template.values())
+            .map(Template::key)
+            .collect(Collectors.toUnmodifiableSet());
+
+    public static final Set<String> KEYS = Stream.of(
+                    Stream.of("filters", "sorts", "leaderboard", "available-slots"),
+                    Arrays.stream(Area.values()).map(Area::key),
+                    TEMPLATE_BLOCKS.stream())
+            .flatMap(Function.identity())
+            .collect(Collectors.toUnmodifiableSet());
 
     public LayoutConfig {
-        itemSlots = itemSlots != null ? orderedCopy(itemSlots) : null;
-        storageSlots = storageSlots != null ? orderedCopy(storageSlots) : null;
-        hotbarSlots = hotbarSlots != null ? orderedCopy(hotbarSlots) : null;
-        armorSlots = armorSlots != null ? orderedCopy(armorSlots) : null;
-        offhandSlots = offhandSlots != null ? orderedCopy(offhandSlots) : null;
-        enderchestSlots = enderchestSlots != null ? orderedCopy(enderchestSlots) : null;
-        shulkerSlots = shulkerSlots != null ? orderedCopy(shulkerSlots) : null;
-        previewSlots = previewSlots != null ? orderedCopy(previewSlots) : null;
-        homeSlots = homeSlots != null ? orderedCopy(homeSlots) : null;
-        iconSlots = iconSlots != null ? orderedCopy(iconSlots) : null;
-        entrySlots = entrySlots != null ? orderedCopy(entrySlots) : null;
-        disposalSlots = disposalSlots != null ? orderedCopy(disposalSlots) : null;
-        sellSlots = sellSlots != null ? orderedCopy(sellSlots) : null;
-        worthSlots = worthSlots != null ? orderedCopy(worthSlots) : null;
+        areas = Map.copyOf(areas);
+        templates = Map.copyOf(templates);
     }
 
-    private static Set<Integer> orderedCopy(Set<Integer> slots) {
-        return Collections.unmodifiableSet(new LinkedHashSet<>(slots));
+    public Set<Integer> slots(Area area) {
+        return areas.getOrDefault(area, Set.of());
     }
 
-    public Cycler filters() {
-        return filters != null ? filters : Cycler.EMPTY;
-    }
-
-    public Cycler sorts() {
-        return sorts != null ? sorts : Cycler.EMPTY;
-    }
-
-    public Set<Integer> itemSlots() {
-        return itemSlots != null ? itemSlots : Set.of();
-    }
-
-    public Set<Integer> storageSlots() {
-        return storageSlots != null ? storageSlots : Set.of();
-    }
-
-    public Set<Integer> hotbarSlots() {
-        return hotbarSlots != null ? hotbarSlots : Set.of();
-    }
-
-    public Set<Integer> armorSlots() {
-        return armorSlots != null ? armorSlots : Set.of();
-    }
-
-    public Set<Integer> offhandSlots() {
-        return offhandSlots != null ? offhandSlots : Set.of();
-    }
-
-    public Set<Integer> enderchestSlots() {
-        return enderchestSlots != null ? enderchestSlots : Set.of();
-    }
-
-    public Set<Integer> shulkerSlots() {
-        return shulkerSlots != null ? shulkerSlots : Set.of();
-    }
-
-    public Set<Integer> previewSlots() {
-        return previewSlots != null ? previewSlots : Set.of();
-    }
-
-    public Set<Integer> homeSlots() {
-        return homeSlots != null ? homeSlots : Set.of();
-    }
-
-    public Set<Integer> iconSlots() {
-        return iconSlots != null ? iconSlots : Set.of();
-    }
-
-    public Set<Integer> entrySlots() {
-        return entrySlots != null ? entrySlots : Set.of();
-    }
-
-    public Set<Integer> disposalSlots() {
-        return disposalSlots != null ? disposalSlots : Set.of();
-    }
-
-    public Set<Integer> sellSlots() {
-        return sellSlots != null ? sellSlots : Set.of();
-    }
-
-    public Set<Integer> worthSlots() {
-        return worthSlots != null ? worthSlots : Set.of();
-    }
-
-    public AvailableSlots availableSlots() {
-        return availableSlots != null ? availableSlots : AvailableSlots.DISABLED;
+    public @Nullable Tiered template(Template template) {
+        return templates.get(template);
     }
 
     public record Cycler(List<String> excluded,
@@ -180,10 +99,8 @@ public record LayoutConfig(@Nullable Cycler filters,
     }
 
     public record AvailableSlots(boolean enabled,
-                                 ItemConfig.Template template) {
+                                 Tiered template) {
 
-        public static final AvailableSlots DISABLED = new AvailableSlots(
-                false,
-                new ItemConfig.Template(ItemConfig.Fields.EMPTY, List.of()));
+        public static final AvailableSlots DISABLED = new AvailableSlots(false, Tiered.EMPTY);
     }
 }

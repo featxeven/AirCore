@@ -1,8 +1,9 @@
 package com.ftxeven.aircore.command.player.kits;
 
 import com.ftxeven.aircore.command.BaseCommand;
+import com.ftxeven.aircore.core.command.argument.FlagTokens;
+import com.ftxeven.aircore.core.command.argument.FlagTokens.Flag;
 import com.ftxeven.aircore.model.Kit;
-import com.ftxeven.aircore.module.kits.KitParams;
 import com.ftxeven.aircore.module.kits.KitsModule;
 import com.ftxeven.aircore.util.TimeFormatter;
 import org.bukkit.command.CommandSender;
@@ -11,12 +12,11 @@ import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.time.Duration;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-// "/createkit", "/editkit" and "/deletekit"
+// "/createkit <name> [flags]", "/editkit <name> [flags]" and "/deletekit <name>"
 public final class KitEditCommand extends BaseCommand {
 
     private enum Mode {
@@ -26,6 +26,14 @@ public final class KitEditCommand extends BaseCommand {
     }
 
     private final Mode mode;
+
+    private final Flag<Integer> cooldown = Flag.duration("cooldown", durations());
+    private final Flag<Boolean> oneTime = Flag.bool("one_time");
+    private final Flag<Boolean> dropOnFullInventory = Flag.bool("drop_on_full_inventory");
+    private final Flag<Boolean> exactSlots = Flag.bool("exact_slots");
+    private final Flag<Boolean> requiresPermission = Flag.bool("requires_permission");
+    private final List<Flag<?>> flags = List.of(
+            cooldown, oneTime, dropOnFullInventory, exactSlots, requiresPermission);
 
     private KitEditCommand(Context ctx,
                            String key,
@@ -63,7 +71,7 @@ public final class KitEditCommand extends BaseCommand {
             return super.tabComplete(sender, args);
         }
 
-        return KitParams.suggestTokens(Arrays.copyOfRange(args, 1, args.length - 1), args[args.length - 1]);
+        return FlagTokens.suggest(args, 1, flags);
     }
 
     @Override
@@ -89,38 +97,35 @@ public final class KitEditCommand extends BaseCommand {
                        String name,
                        @Nullable Kit existing) {
         Player player = invocation.player();
-        String[] params = Arrays.copyOfRange(invocation.args(), 1, invocation.args().length);
 
-        switch (KitParams.parse(params)) {
-            case KitParams.Result.UnknownParam(String token) -> feedback().send(player,
-                    "errors.access.invalid-param", Map.of("param", escapeUserInput(token)));
+        withFlags(invocation, 1, flags, values -> {
+            KitsModule.Overrides overrides = new KitsModule.Overrides(
+                    values.get(cooldown),
+                    values.get(oneTime),
+                    values.get(dropOnFullInventory),
+                    values.get(exactSlots),
+                    values.get(requiresPermission));
+            ItemStack[] items = KitsModule.captureItems(player);
+            Kit kit = existing == null
+                    ? kits().build(name, items, overrides, player.getUniqueId())
+                    : kits().applyEdits(existing, overrides, items);
 
-            case KitParams.Result.InvalidValue(String param, String value) -> feedback().send(player,
-                    "errors.access.invalid-param-value",
-                    Map.of("param", param, "value", escapeUserInput(value)));
+            kits().save(kit);
+            completeCooldown(invocation);
 
-            case KitParams.Result.Success(KitParams parsed) -> {
-                ItemStack[] items = KitsModule.captureItems(player);
-                Kit kit = existing == null
-                        ? kits().build(name, items, parsed, player.getUniqueId())
-                        : kits().applyEdits(existing, parsed, items);
-                kits().save(kit);
-                completeCooldown(invocation);
-
-                if (existing != null) {
-                    feedback().send(player, "kits.edited", Map.of("name", escapeUserInput(kit.name())));
-                    return;
-                }
-
-                feedback().send(player, "kits.created", Map.of(
-                        "name", escapeUserInput(kit.name()),
-                        "cooldown", TimeFormatter.duration(
-                                Duration.ofSeconds(kits().cooldownSeconds(kit)),
-                                configs().main().formatting(),
-                                configs().lang())
-                ));
+            if (existing != null) {
+                feedback().send(player, "kits.edited", Map.of("name", escapeUserInput(kit.name())));
+                return;
             }
-        }
+
+            feedback().send(player, "kits.created", Map.of(
+                    "name", escapeUserInput(kit.name()),
+                    "cooldown", TimeFormatter.duration(
+                            Duration.ofSeconds(kits().cooldownSeconds(kit)),
+                            configs().main().formatting(),
+                            configs().lang())
+            ));
+        });
     }
 
     private void remove(Invocation invocation,

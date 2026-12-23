@@ -1,6 +1,7 @@
 package com.ftxeven.aircore.command.player.utilities;
 
 import com.ftxeven.aircore.command.BaseCommand;
+import com.ftxeven.aircore.command.Screens;
 import com.ftxeven.aircore.gui.GuiIds;
 import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.util.ItemDisplay;
@@ -120,7 +121,7 @@ public final class SelfCommand extends BaseCommand {
 
     private boolean disposal(Player player) {
         String guiId = screens().idIfEnabled(GuiIds.DISPOSAL);
-        guis().openMenu(player, key(), guiId);
+        screens().open(player, Screens.Screen.of(guiId));
         return guiId != null;
     }
 

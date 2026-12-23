@@ -141,6 +141,13 @@ public final class KitsModule {
 
     // Building
 
+    // what a create or edit sets, null keeping the default or current value
+    public record Overrides(@Nullable Integer cooldownSeconds,
+                            @Nullable Boolean oneTime,
+                            @Nullable Boolean dropOnFullInventory,
+                            @Nullable Boolean exactSlots,
+                            @Nullable Boolean requiresPermission) {}
+
     public static ItemStack[] captureItems(Player player) {
         PlayerInventory inventory = player.getInventory();
         ItemStack[] items = new ItemStack[Kit.TOTAL_SLOTS];
@@ -159,62 +166,36 @@ public final class KitsModule {
 
     public Kit build(String name,
                      ItemStack[] items,
-                     KitParams params,
+                     Overrides overrides,
                      @Nullable UUID createdBy) {
         KitsConfig.Defaults defaults = configs.kits().defaults();
 
-        boolean oneTime = params.oneTime() != null
-                ? params.oneTime()
-                : defaults.oneTime();
-        boolean dropOnFullInventory = params.dropOnFullInventory() != null
-                ? params.dropOnFullInventory()
-                : defaults.dropOnFullInventory();
-        boolean exactSlots = params.exactSlots() != null
-                ? params.exactSlots()
-                : defaults.exactSlots();
-        boolean requiresPermission = params.requiresPermission() != null
-                ? params.requiresPermission()
-                : defaults.requiresPermission();
-
-        return new Kit(
+        // a new kit is an edit of one holding the defaults
+        Kit base = new Kit(
                 name,
                 items,
-                oneTime,
-                params.cooldownSeconds(),
-                dropOnFullInventory,
-                exactSlots,
-                requiresPermission,
+                defaults.oneTime(),
+                null, // follows the configured cooldown until one is set
+                defaults.dropOnFullInventory(),
+                defaults.exactSlots(),
+                defaults.requiresPermission(),
                 Instant.now(),
                 createdBy);
+
+        return applyEdits(base, overrides, items);
     }
 
     public Kit applyEdits(Kit existing,
-                          KitParams params,
+                          Overrides overrides,
                           ItemStack[] items) {
-        boolean oneTime = params.oneTime() != null
-                ? params.oneTime()
-                : existing.oneTime();
-        Integer cooldownSeconds = params.cooldownSeconds() != null
-                ? params.cooldownSeconds()
-                : existing.cooldownSeconds();
-        boolean dropOnFullInventory = params.dropOnFullInventory() != null
-                ? params.dropOnFullInventory()
-                : existing.dropOnFullInventory();
-        boolean exactSlots = params.exactSlots() != null
-                ? params.exactSlots()
-                : existing.exactSlots();
-        boolean requiresPermission = params.requiresPermission() != null
-                ? params.requiresPermission()
-                : existing.requiresPermission();
-
         return new Kit(
                 existing.name(),
                 items,
-                oneTime,
-                cooldownSeconds,
-                dropOnFullInventory,
-                exactSlots,
-                requiresPermission,
+                Objects.requireNonNullElse(overrides.oneTime(), existing.oneTime()),
+                overrides.cooldownSeconds() != null ? overrides.cooldownSeconds() : existing.cooldownSeconds(),
+                Objects.requireNonNullElse(overrides.dropOnFullInventory(), existing.dropOnFullInventory()),
+                Objects.requireNonNullElse(overrides.exactSlots(), existing.exactSlots()),
+                Objects.requireNonNullElse(overrides.requiresPermission(), existing.requiresPermission()),
                 existing.createdAt(),
                 existing.createdBy());
     }
@@ -256,7 +237,6 @@ public final class KitsModule {
                            boolean firstJoin) {
         if (!firstJoin) {
             return;
-
         }
 
         firstJoinKit().ifPresent(kit -> claims.give(player, kit));

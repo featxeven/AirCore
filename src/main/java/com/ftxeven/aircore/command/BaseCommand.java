@@ -4,6 +4,8 @@ import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.config.MainConfig;
 import com.ftxeven.aircore.core.command.ConfiguredCommand;
 import com.ftxeven.aircore.core.command.argument.DurationUnits;
+import com.ftxeven.aircore.core.command.argument.FlagTokens;
+import com.ftxeven.aircore.core.command.argument.FlagTokens.Flag;
 import com.ftxeven.aircore.core.command.argument.Targets;
 import com.ftxeven.aircore.core.command.argument.Targets.Access;
 import com.ftxeven.aircore.core.command.argument.Targets.Target;
@@ -156,6 +158,23 @@ public abstract class BaseCommand extends ConfiguredCommand {
             case INVALID_FORMAT, BLACKLISTED -> Map.of(field, shown);
             case PROFANITY -> Map.of();
         };
+    }
+
+    // the '-key:value' arguments from 'from' on. 'action' only runs when all are valid, else the sender is told why
+    protected final void withFlags(Invocation invocation,
+                                   int from,
+                                   List<Flag<?>> flags,
+                                   Consumer<FlagTokens.Values> action) {
+        CommandSender sender = invocation.sender();
+
+        switch (FlagTokens.parse(invocation.args(), from, flags)) {
+            case FlagTokens.Result.Parsed(FlagTokens.Values values) -> action.accept(values);
+            case FlagTokens.Result.Unknown(String raw) -> feedback().send(sender,
+                    "errors.access.invalid-param", Map.of("param", escapeUserInput(raw)));
+            case FlagTokens.Result.Invalid(String flag, String value) -> feedback().send(sender,
+                    "errors.access.invalid-param-value",
+                    Map.of("param", flag, "value", escapeUserInput(value)));
+        }
     }
 
     // Targets
