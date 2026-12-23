@@ -16,15 +16,16 @@ import com.ftxeven.aircore.module.variables.VariablesConfig;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 public final class ConfigManager {
 
+    // Folders of modules/ where nothing is looked up by file name: bundled files only fill them while they don't exist
+    private static final Set<String> SEEDED_FOLDERS = Set.of("announcements", "commands", "placeholders", "variables");
+
     private final JavaPlugin plugin;
-    private final List<LoadableConfig> configs = new ArrayList<>();
+    private final List<BaseConfig> configs = new ArrayList<>();
 
     private final MainConfig main;
     private final StorageConfig storage;
@@ -68,54 +69,28 @@ public final class ConfigManager {
         kits = register(new KitsConfig(plugin));
         events = register(new EventsConfig(plugin));
         afk = register(new AfkConfig(plugin));
-        announcements = register(new AnnouncementsConfig(plugin));
-        placeholders = register(new PlaceholdersConfig(plugin));
-        variables = register(new VariablesConfig(plugin));
-        customCommands = register(new CustomCommandsConfig(plugin));
+
+        announcements = new AnnouncementsConfig(plugin);
+        placeholders = new PlaceholdersConfig(plugin);
+        variables = new VariablesConfig(plugin);
+        customCommands = new CustomCommandsConfig(plugin);
     }
 
     public boolean load() {
-        boolean modulesFresh = new ResourceExtractor(plugin).isFresh("modules", ".yml", Set.of());
+        new ResourceExtractor(plugin).extract("modules/", SEEDED_FOLDERS);
 
-        announcements.useSharedFreshness(modulesFresh);
-        placeholders.useSharedFreshness(modulesFresh);
-        variables.useSharedFreshness(modulesFresh);
-        customCommands.useSharedFreshness(modulesFresh);
-
-        // Phase 1: parse everything
-        Map<LoadableConfig, Runnable> prepared = new LinkedHashMap<>();
-        boolean parsed = true;
-
-        for (LoadableConfig config : configs) {
-            try {
-                prepared.put(config, config.load());
-            } catch (Exception e) {
-                plugin.getLogger().severe(
-                        "Failed to load " + config.fileName() + ": " + e.getMessage()
-                );
-                parsed = false;
-            }
-        }
-
-        if (!parsed) {
-            plugin.getLogger().severe("Config load aborted, nothing was applied");
-            return false;
-        }
-
-        // Phase 2: swap in
         boolean ok = true;
 
-        for (Map.Entry<LoadableConfig, Runnable> entry : prepared.entrySet()) {
-            try {
-                entry.getValue().run();
-            } catch (Exception e) {
-                plugin.getLogger().severe(
-                        "Failed to apply " + entry.getKey().fileName() + ": " + e.getMessage()
-                );
-                ok = false;
-            }
+        for (BaseConfig config : configs) {
+            ok &= tryLoad(config.fileName(), config::load);
         }
 
+        ok &= tryLoad(AnnouncementsConfig.FOLDER, announcements::load);
+        ok &= tryLoad(PlaceholdersConfig.FOLDER, placeholders::load);
+        ok &= tryLoad(VariablesConfig.FOLDER, variables::load);
+        ok &= tryLoad(CustomCommandsConfig.FOLDER, customCommands::load);
+
+        // lang needs general.lang/items-lang out of config.yml, so it loads last
         if (main.general() == null) {
             plugin.getLogger().severe(
                     "Skipping lang load, " + main.fileName() + " never loaded successfully"
@@ -217,8 +192,18 @@ public final class ConfigManager {
         return customCommands;
     }
 
-    private <T extends LoadableConfig> T register(T config) {
+    private <T extends BaseConfig> T register(T config) {
         configs.add(config);
         return config;
+    }
+
+    private boolean tryLoad(String name, Runnable loader) {
+        try {
+            loader.run();
+            return true;
+        } catch (Exception e) {
+            plugin.getLogger().severe("Failed to load " + name + ": " + e.getMessage());
+            return false;
+        }
     }
 }

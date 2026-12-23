@@ -1,6 +1,6 @@
 package com.ftxeven.aircore.module.placeholders;
 
-import com.ftxeven.aircore.config.BaseFolderConfig;
+import com.ftxeven.aircore.config.ConfigFolder;
 import com.ftxeven.aircore.config.MapLists;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -10,17 +10,26 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-public final class PlaceholdersConfig extends BaseFolderConfig {
+import static com.ftxeven.aircore.config.SectionValues.integer;
+import static com.ftxeven.aircore.config.SectionValues.orEmpty;
+import static com.ftxeven.aircore.config.SectionValues.string;
+import static com.ftxeven.aircore.config.SectionValues.stringList;
 
-    private volatile Map<String, Placeholder> placeholders;
+public final class PlaceholdersConfig {
+
+    public static final String FOLDER = "modules/placeholders";
+
+    private final JavaPlugin plugin;
+
+    private volatile Map<String, Placeholder> placeholders = Map.of();
 
     public PlaceholdersConfig(JavaPlugin plugin) {
-        super(plugin, "modules/placeholders");
+        this.plugin = plugin;
     }
 
-    @Override
-    protected void read(List<Source> sources) {
-        placeholders = merge(sources, "placeholders", this::readPlaceholder);
+    public void load() {
+        placeholders = ConfigFolder.load(plugin, FOLDER)
+                .merge("placeholders", this::readPlaceholder);
     }
 
     public Map<String, Placeholder> placeholders() {

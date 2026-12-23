@@ -1,12 +1,11 @@
 package com.ftxeven.aircore.module.chat.displaytag;
 
 import com.ftxeven.aircore.config.ConfigManager;
+import com.ftxeven.aircore.core.gui.GuiSession;
+import com.ftxeven.aircore.core.gui.OpenOptions;
 import com.ftxeven.aircore.gui.PluginGuiManager;
-import com.ftxeven.aircore.gui.action.ActionSupport;
-import com.ftxeven.aircore.gui.impl.PreviewEnderchestGui;
-import com.ftxeven.aircore.gui.impl.PreviewInventoryGui;
-import com.ftxeven.aircore.gui.impl.PreviewItemGui;
-import com.ftxeven.aircore.gui.impl.PreviewShulkerGui;
+import com.ftxeven.aircore.gui.SessionKeys;
+import com.ftxeven.aircore.gui.action.GuiActions;
 import com.ftxeven.aircore.module.chat.ChatConfig;
 import com.ftxeven.aircore.module.chat.displaytag.DisplayTagClickRegistry.ClickResolution;
 import com.ftxeven.aircore.util.Messenger;
@@ -16,6 +15,7 @@ import net.kyori.adventure.key.Key;
 import org.bukkit.entity.Player;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -72,42 +72,39 @@ public final class DisplayTagClickHandler {
 
         if (tag == null
                 || !tag.hasGui()
-                || !ActionSupport.guiEnabled(guiManager.guis(), tag.gui())) {
+                || !GuiActions.enabled(guiManager.guis(), tag.gui())) {
             return;
         }
 
-        String guiId = tag.gui();
-        String commandName = "display-tag/" + tagKey;
+        Map<String, Object> attributes = previewAttributes(context);
+        attributes.put(GuiSession.ATTR_TARGET, ownerUuid);
+
+        guiManager.guis().open(viewer, tag.gui(), Map.of(), OpenOptions.entry(attributes, List.of()));
+    }
+
+    private static Map<String, Object> previewAttributes(DisplayTagClickContext context) {
+        Map<String, Object> attributes = new HashMap<>();
 
         switch (context) {
             case DisplayTagClickContext.ItemPreview preview ->
-                    guiManager.openForTarget(viewer, commandName, guiId, ownerUuid,
-                            Map.of(PreviewItemGui.ATTR_ITEM, preview.item()));
+                    attributes.put(SessionKeys.PREVIEW_ITEM, preview.item());
 
-            case DisplayTagClickContext.InventoryPreview preview ->
-                    guiManager.openForTarget(viewer, commandName, guiId, ownerUuid,
-                            inventoryAttributes(preview));
+            case DisplayTagClickContext.InventoryPreview preview -> {
+                attributes.put(SessionKeys.PREVIEW_CONTENTS, preview.contents());
+                attributes.put(SessionKeys.PREVIEW_ARMOR, preview.armor());
+
+                if (preview.offhand() != null) {
+                    attributes.put(SessionKeys.PREVIEW_OFFHAND, preview.offhand());
+                }
+            }
 
             case DisplayTagClickContext.EnderChestPreview preview ->
-                    guiManager.openForTarget(viewer, commandName, guiId, ownerUuid,
-                            Map.of(PreviewEnderchestGui.ATTR_CONTENTS, preview.contents()));
+                    attributes.put(SessionKeys.PREVIEW_CONTENTS, preview.contents());
 
-            case DisplayTagClickContext.ShulkerPreview preview ->
-                    guiManager.openForTarget(viewer, commandName, guiId, ownerUuid,
-                            Map.<String, Object>of(
-                                    PreviewShulkerGui.ATTR_SHULKER_ITEM, preview.shulkerItem(),
-                                    PreviewShulkerGui.ATTR_CONTENTS, preview.contents()));
-        }
-    }
-
-    private Map<String, Object> inventoryAttributes(DisplayTagClickContext.InventoryPreview preview) {
-        Map<String, Object> attributes = new HashMap<>();
-
-        attributes.put(PreviewInventoryGui.ATTR_CONTENTS, preview.contents());
-        attributes.put(PreviewInventoryGui.ATTR_ARMOR, preview.armor());
-
-        if (preview.offhand() != null) {
-            attributes.put(PreviewInventoryGui.ATTR_OFFHAND, preview.offhand());
+            case DisplayTagClickContext.ShulkerPreview preview -> {
+                attributes.put(SessionKeys.PREVIEW_ITEM, preview.shulkerItem());
+                attributes.put(SessionKeys.PREVIEW_CONTENTS, preview.contents());
+            }
         }
 
         return attributes;

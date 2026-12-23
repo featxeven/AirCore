@@ -1,7 +1,6 @@
 package com.ftxeven.aircore.module.chat;
 
 import com.ftxeven.aircore.config.ConfigManager;
-import com.ftxeven.aircore.core.gui.input.InputRegistry;
 import com.ftxeven.aircore.gui.PluginGuiManager;
 import com.ftxeven.aircore.module.GroupResolver;
 import com.ftxeven.aircore.module.afk.AfkModule;
@@ -53,7 +52,6 @@ public final class ChatModule implements Listener {
     private final JavaPlugin plugin;
     private final ConfigManager configs;
     private final Messenger messenger;
-    private final InputRegistry guiInput;
 
     private final GroupFormatResolver groupFormats;
     private final ChannelMembership channelMembership;
@@ -80,7 +78,6 @@ public final class ChatModule implements Listener {
         this.plugin = plugin;
         this.configs = configs;
         this.messenger = messenger;
-        this.guiInput = guiManager.guis().input();
 
         this.groupFormats = new GroupFormatResolver(configs::chat, groups, plugin);
         this.channelMembership = new ChannelMembership(configs, messenger, services.players());
@@ -212,10 +209,6 @@ public final class ChatModule implements Listener {
 
     private void onChatEvent(AsyncChatEvent event) {
         if (!enabled()) {
-            return;
-        }
-
-        if (guiInput.awaitingChat(event.getPlayer().getUniqueId())) {
             return;
         }
 

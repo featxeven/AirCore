@@ -2,7 +2,6 @@ package com.ftxeven.aircore.module.afk;
 
 import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.config.MainConfig;
-import com.ftxeven.aircore.core.command.DynamicCommand;
 import com.ftxeven.aircore.model.Position;
 import com.ftxeven.aircore.module.Activity;
 import com.ftxeven.aircore.module.Activity.Rules;
@@ -44,6 +43,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class AfkModule {
+
+    private static final String COMMAND_KEY = "afk";
 
     private final ConfigManager configs;
     private final Messenger messenger;
@@ -403,21 +404,9 @@ public final class AfkModule {
     }
 
     private boolean isAfkCommand(String rawMessage) {
-        String withoutSlash = rawMessage.startsWith("/") ? rawMessage.substring(1) : rawMessage;
-        int spaceIndex = withoutSlash.indexOf(' ');
-        String label = spaceIndex >= 0 ? withoutSlash.substring(0, spaceIndex) : withoutSlash;
-        DynamicCommand afkCommand = configs.commands().findCommandOrDisabled("afk");
+        String label = rawMessage.substring(rawMessage.startsWith("/") ? 1 : 0).split(" ", 2)[0];
 
-        if (label.equalsIgnoreCase(afkCommand.name())) {
-            return true;
-        }
-
-        for (String alias : afkCommand.aliases()) {
-            if (label.equalsIgnoreCase(alias)) {
-                return true;
-            }
-        }
-
-        return false;
+        // the namespaced form is the same command
+        return configs.commands().spec(COMMAND_KEY).matches(label.substring(label.indexOf(':') + 1));
     }
 }

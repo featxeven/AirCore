@@ -251,7 +251,7 @@ final class CommandActions {
         }
 
         if (!params.containsKey("target")) {
-            guis.openMenu(viewer, context.path(), gui, attributes);
+            guis.open(viewer, gui, null, attributes);
             return DONE;
         }
 
@@ -260,7 +260,7 @@ final class CommandActions {
         return target.isEmpty()
                 ? DONE
                 : withPlayer(context, "open", target, uuid -> {
-            guis.openForTarget(viewer, context.path(), gui, uuid, attributes);
+            guis.open(viewer, gui, uuid, attributes);
 
             return DONE;
         });

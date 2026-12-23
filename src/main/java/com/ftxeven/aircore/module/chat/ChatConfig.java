@@ -106,10 +106,20 @@ public final class ChatConfig extends BaseConfig {
     private General readGeneral(ConfigurationSection sec) {
         sec = orEmpty(sec);
 
+        EventPriority priority = enumOr(sec, "event-priority", EventPriority.class, EventPriority.HIGH);
+
+        // GUI chat prompts take their answer at LOWEST, so chat has to run after that
+        if (priority == EventPriority.LOWEST) {
+            plugin.getLogger().warning(
+                    "'event-priority' in " + fileName() + " (general) can't be LOWEST - using LOW");
+
+            priority = EventPriority.LOW;
+        }
+
         return new General(
                 getDouble(sec, "cooldown", 3),
                 getInt(sec, "radius", -1),
-                enumOr(sec, "event-priority", EventPriority.class, EventPriority.HIGH));
+                priority);
     }
 
     private Format readFormat(ConfigurationSection sec) {

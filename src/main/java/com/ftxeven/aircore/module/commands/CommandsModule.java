@@ -9,7 +9,7 @@ import com.ftxeven.aircore.core.command.argument.Targets;
 import com.ftxeven.aircore.core.command.tabcomplete.TabCompleteEngine;
 import com.ftxeven.aircore.core.condition.ConditionEvaluator;
 import com.ftxeven.aircore.gui.PluginGuiManager;
-import com.ftxeven.aircore.gui.action.ActionSupport;
+import com.ftxeven.aircore.gui.action.GuiActions;
 import com.ftxeven.aircore.module.announcements.AnnouncementsModule;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.CommandDef;
 import com.ftxeven.aircore.module.economy.EconomyModule;
@@ -187,6 +187,6 @@ public final class CommandsModule {
     // Environment
 
     private boolean guiEnabled(String id) {
-        return ActionSupport.guiEnabled(guis.guis(), id);
+        return GuiActions.enabled(guis.guis(), id);
     }
 }

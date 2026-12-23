@@ -163,6 +163,33 @@ public final class PluginGuiManager {
                 .forEach(id -> logger.warning("No GUI was loaded from guis/" + id + ".yml, check the file name"));
     }
 
+    // Entry
+
+    // From outside a GUI, such as a command: starts a new history. 'target' is whose data the screen shows
+    public void open(Player viewer,
+                     String guiId,
+                     @Nullable UUID target,
+                     Map<String, Object> attributes) {
+        if (!GuiActions.enabled(guis, guiId)) {
+            logger.warning("Can't open GUI '" + guiId + "' for " + viewer.getName() + ": it isn't loaded and enabled");
+            return;
+        }
+
+        if (screens.get(guiId) instanceof LiveScreen) {
+            logger.warning("Can't open GUI '" + guiId + "' for " + viewer.getName()
+                    + ": it shows a live inventory, which has to be loaded first");
+            return;
+        }
+
+        Map<String, Object> seeded = new HashMap<>(attributes);
+
+        if (target != null) {
+            seeded.put(GuiSession.ATTR_TARGET, target);
+        }
+
+        guis.open(viewer, guiId, Map.of(), OpenOptions.entry(seeded, List.of()));
+    }
+
     // Live inventories
 
     public void openOwnEnderChest(Player player, @Nullable String guiId) {

@@ -1,8 +1,8 @@
 package com.ftxeven.aircore.module.announcements;
 
-import com.ftxeven.aircore.config.BaseFolderConfig;
-import com.ftxeven.aircore.config.MessageComponents;
+import com.ftxeven.aircore.config.ConfigFolder;
 import com.ftxeven.aircore.config.MapLists;
+import com.ftxeven.aircore.config.MessageComponents;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -12,19 +12,29 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-public final class AnnouncementsConfig extends BaseFolderConfig {
+import static com.ftxeven.aircore.config.SectionValues.bool;
+import static com.ftxeven.aircore.config.SectionValues.enumOr;
+import static com.ftxeven.aircore.config.SectionValues.integer;
+import static com.ftxeven.aircore.config.SectionValues.orEmpty;
+import static com.ftxeven.aircore.config.SectionValues.stringList;
+
+public final class AnnouncementsConfig {
+
+    public static final String FOLDER = "modules/announcements";
+
+    private final JavaPlugin plugin;
 
     private volatile Snapshot snapshot = new Snapshot(Map.of(), Set.of());
 
     private record Snapshot(Map<String, Announcement> announcements, Set<String> disabledByFile) {}
 
     public AnnouncementsConfig(JavaPlugin plugin) {
-        super(plugin, "modules/announcements");
+        this.plugin = plugin;
     }
 
-    @Override
-    protected void read(List<Source> sources) {
-        Merged<Announcement> merged = mergeTracked(sources, "announcements", this::readAnnouncement);
+    public void load() {
+        ConfigFolder.Merged<Announcement> merged = ConfigFolder.load(plugin, FOLDER)
+                .mergeTracked("announcements", this::readAnnouncement);
 
         snapshot = new Snapshot(merged.values(), merged.disabledByFile());
     }

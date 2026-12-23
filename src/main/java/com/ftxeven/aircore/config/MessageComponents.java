@@ -7,6 +7,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.UnaryOperator;
 
+import static com.ftxeven.aircore.config.SectionValues.decimal;
+import static com.ftxeven.aircore.config.SectionValues.integer;
+import static com.ftxeven.aircore.config.SectionValues.stringOrList;
+
 public final class MessageComponents {
 
     private MessageComponents() {}
@@ -93,7 +97,7 @@ public final class MessageComponents {
 
     public static Bundle read(ConfigurationSection sec) {
         return new Bundle(
-                BaseFolderConfig.stringOrList(sec, "chat"),
+                stringOrList(sec, "chat"),
                 readTitle(sec.getConfigurationSection("title")),
                 sec.getString("subtitle", null),
                 sec.getString("actionbar", null),
@@ -109,9 +113,9 @@ public final class MessageComponents {
 
         return new Timed(
                 sec.getString("text", ""),
-                BaseFolderConfig.integer(sec, "fade-in", 10),
-                BaseFolderConfig.integer(sec, "stay", 40),
-                BaseFolderConfig.integer(sec, "fade-out", 10)
+                integer(sec, "fade-in", 10),
+                integer(sec, "stay", 40),
+                integer(sec, "fade-out", 10)
         );
     }
 
@@ -122,8 +126,8 @@ public final class MessageComponents {
 
         return new Sound(
                 sec.getString("key", ""),
-                BaseFolderConfig.decimal(sec, "volume", 1.0),
-                BaseFolderConfig.decimal(sec, "pitch", 1.0)
+                decimal(sec, "volume", 1.0),
+                decimal(sec, "pitch", 1.0)
         );
     }
 
@@ -140,11 +144,11 @@ public final class MessageComponents {
 
         return new BossbarAction.Show(
                 sec.getString("text", ""),
-                BaseFolderConfig.integer(sec, "duration", 5),
+                integer(sec, "duration", 5),
                 sec.getString("color", "WHITE"),
                 sec.getString("overlay", "PROGRESS"),
                 sec.getBoolean("countdown", false),
-                BaseFolderConfig.decimal(sec, "progress", 1.0),
+                decimal(sec, "progress", 1.0),
                 persist,
                 sec.getBoolean("on-join", persist)
         );

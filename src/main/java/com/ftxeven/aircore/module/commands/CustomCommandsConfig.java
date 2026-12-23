@@ -1,6 +1,6 @@
 package com.ftxeven.aircore.module.commands;
 
-import com.ftxeven.aircore.config.BaseFolderConfig;
+import com.ftxeven.aircore.config.ConfigFolder;
 import com.ftxeven.aircore.config.MapLists;
 import com.ftxeven.aircore.core.command.argument.Targets.Selector;
 import com.ftxeven.aircore.module.economy.worth.MatchRules;
@@ -19,19 +19,25 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-public final class CustomCommandsConfig extends BaseFolderConfig {
+import static com.ftxeven.aircore.config.SectionValues.orEmpty;
+
+public final class CustomCommandsConfig {
+
+    public static final String FOLDER = "modules/commands";
 
     private static final Pattern ARG_NAME = Pattern.compile("[A-Za-z0-9_]+");
 
-    private volatile Map<String, CommandDef> commands;
+    private final JavaPlugin plugin;
+
+    private volatile Map<String, CommandDef> commands = Map.of();
 
     public CustomCommandsConfig(JavaPlugin plugin) {
-        super(plugin, "modules/commands");
+        this.plugin = plugin;
     }
 
-    @Override
-    protected void read(List<Source> sources) {
-        commands = merge(sources, "commands", this::readRoot);
+    public void load() {
+        commands = ConfigFolder.load(plugin, FOLDER)
+                .merge("commands", this::readRoot);
     }
 
     public Map<String, CommandDef> commands() {

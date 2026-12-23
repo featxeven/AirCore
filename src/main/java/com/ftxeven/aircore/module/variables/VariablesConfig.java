@@ -1,8 +1,8 @@
 package com.ftxeven.aircore.module.variables;
 
-import com.ftxeven.aircore.config.BaseFolderConfig;
-import com.ftxeven.aircore.config.MessageComponents;
+import com.ftxeven.aircore.config.ConfigFolder;
 import com.ftxeven.aircore.config.MapLists;
+import com.ftxeven.aircore.config.MessageComponents;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.Nullable;
@@ -11,21 +11,34 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-public final class VariablesConfig extends BaseFolderConfig {
+import static com.ftxeven.aircore.config.SectionValues.bool;
+import static com.ftxeven.aircore.config.SectionValues.enumOr;
+import static com.ftxeven.aircore.config.SectionValues.integer;
+import static com.ftxeven.aircore.config.SectionValues.orEmpty;
+import static com.ftxeven.aircore.config.SectionValues.string;
+import static com.ftxeven.aircore.config.SectionValues.stringList;
+import static com.ftxeven.aircore.config.SectionValues.stringOrList;
+
+public final class VariablesConfig {
+
+    public static final String FOLDER = "modules/variables";
+
+    private final JavaPlugin plugin;
 
     private volatile boolean orphanCheck;
-    private volatile Map<String, CustomEvent> customEvents;
-    private volatile Map<String, VariableDefinition> variables;
+    private volatile Map<String, CustomEvent> customEvents = Map.of();
+    private volatile Map<String, VariableDefinition> variables = Map.of();
 
     public VariablesConfig(JavaPlugin plugin) {
-        super(plugin, "modules/variables");
+        this.plugin = plugin;
     }
 
-    @Override
-    protected void read(List<Source> sources) {
-        orphanCheck = firstBoolean(sources, "orphan-check", true);
-        customEvents = merge(sources, "custom-events", this::readCustomEvent);
-        variables = merge(sources, "variables", this::readVariable);
+    public void load() {
+        ConfigFolder folder = ConfigFolder.load(plugin, FOLDER);
+
+        orphanCheck = folder.firstBoolean("orphan-check", true);
+        customEvents = folder.merge("custom-events", this::readCustomEvent);
+        variables = folder.merge("variables", this::readVariable);
     }
 
     public boolean orphanCheck() { return orphanCheck; }

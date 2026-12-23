@@ -18,7 +18,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
-public abstract class BaseConfig implements LoadableConfig {
+public abstract class BaseConfig {
 
     protected final JavaPlugin plugin;
 
@@ -29,8 +29,7 @@ public abstract class BaseConfig implements LoadableConfig {
         this.fileName = fileName;
     }
 
-    @Override
-    public final Runnable load() {
+    public final void load() {
         File file = new File(plugin.getDataFolder(), fileName);
 
         if (!file.exists()) {
@@ -47,10 +46,9 @@ public abstract class BaseConfig implements LoadableConfig {
             throw new RuntimeException("Malformed YAML: " + e.getMessage(), e);
         }
 
-        return () -> read(yaml);
+        read(yaml);
     }
 
-    @Override
     public final String fileName() {
         return fileName;
     }
@@ -60,7 +58,7 @@ public abstract class BaseConfig implements LoadableConfig {
     // Parsing helpers
 
     protected static ConfigurationSection orEmpty(ConfigurationSection section) {
-        return section != null ? section : new YamlConfiguration();
+        return SectionValues.orEmpty(section);
     }
 
     protected static Map<String, String> readLabelMap(ConfigurationSection section) {
@@ -107,19 +105,7 @@ public abstract class BaseConfig implements LoadableConfig {
 
     protected List<String> readStringOrList(ConfigurationSection section,
                                             String path) {
-        if (section == null || !section.isSet(path)) {
-            return List.of();
-        }
-
-        if (section.isList(path)) {
-            return List.copyOf(section.getStringList(path));
-        }
-
-        if (section.isString(path)) {
-            return List.of(section.getString(path, ""));
-        }
-
-        return List.of();
+        return section != null ? SectionValues.stringOrList(section, path) : List.of();
     }
 
     protected String getString(ConfigurationSection section,
