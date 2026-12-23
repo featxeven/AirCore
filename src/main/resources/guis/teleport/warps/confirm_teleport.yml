@@ -35,7 +35,7 @@ items:
       - "<gray>Return to the previous menu."
     actions:
       any:
-        - "[open] context:true"
+        - "[back]"
         - "[sound] $deny"
     priority:
       # No screen to return to when this GUI was opened directly (e.g. /warp <warp>)

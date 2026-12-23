@@ -1,75 +1,99 @@
 package com.ftxeven.aircore.command.player.economy;
 
 import com.ftxeven.aircore.command.BaseCommand;
-import com.ftxeven.aircore.command.Scopes.Scope;
-import com.ftxeven.aircore.command.Scopes.ScopeAccess;
-import com.ftxeven.aircore.core.command.CommandDispatch;
-import com.ftxeven.aircore.core.command.CommandDispatch.Availability;
-import com.ftxeven.aircore.module.economy.EconomyModule;
-import com.ftxeven.aircore.permission.Permissions;
+import com.ftxeven.aircore.command.Screens.Screen;
+import com.ftxeven.aircore.core.command.argument.Targets.Access;
+import com.ftxeven.aircore.database.repository.PlayerRepository;
+import com.ftxeven.aircore.gui.GuiIds;
+import com.ftxeven.aircore.module.economy.EconomyConfig;
+import com.ftxeven.aircore.util.Scheduler;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.function.Supplier;
+import java.util.stream.IntStream;
 
+// "/balance [player]" and "/baltop"
 public final class BalanceCommand extends BaseCommand {
 
-    private static final String KEY = "balance";
-    private static final ScopeAccess ACCESS = ScopeAccess.othersOnly(KEY);
+    private final boolean ranked;
 
-    private final Supplier<EconomyModule> economyModule;
+    private BalanceCommand(Context ctx,
+                           String key,
+                           Access access,
+                           boolean ranked) {
+        super(ctx, key, access);
+        this.ranked = ranked;
+    }
 
-    public BalanceCommand(Context ctx,
-                          Supplier<EconomyModule> economyModule) {
-        super(ctx, KEY);
-        this.economyModule = economyModule;
+    public static BalanceCommand own(Context ctx) {
+        return new BalanceCommand(ctx, "balance", othersAccess("balance"), false);
+    }
+
+    public static BalanceCommand top(Context ctx) {
+        return new BalanceCommand(ctx, "baltop", Access.ANY_PLAYER, true);
     }
 
     @Override
-    public String permission() {
-        return Permissions.Command.of(KEY);
+    public Arity arity(CommandSender sender) {
+        return ranked ? Arity.NONE : arityWithTarget(sender, 0);
     }
 
     @Override
-    public int minArgs(CommandSender sender) {
-        return sender instanceof Player ? 0 : 1;
+    public void execute(Invocation invocation) {
+        if (ranked) {
+            showTop(invocation);
+        } else {
+            showBalance(invocation);
+        }
     }
 
-    @Override
-    public int maxArgs(CommandSender sender) {
-        return CommandDispatch.maxArgs(0, Availability.ofPermission(sender, ACCESS.others()));
-    }
+    private void showBalance(Invocation invocation) {
+        CommandSender sender = invocation.sender();
 
-    @Override
-    public String usage(CommandSender sender) {
-        return CommandDispatch.usage(config(), sender.hasPermission(ACCESS.others()));
-    }
+        withPlayer(sender, invocation.arg(0), access(), (target, profile) -> {
+            completeCooldown(invocation);
 
-    @Override
-    public void execute(CommandSender sender,
-                        String label,
-                        String subLabel,
-                        String[] args) {
-        String typed = args.length > 0 ? args[0] : null;
-        resolveScope(sender, typed, ACCESS, scope -> {
-            if (scope instanceof Scope.Single single) {
-                completeCooldown(sender, args);
-                sendBalance(sender, single);
-            }
+            Map<String, String> placeholders = target.self()
+                    ? new LinkedHashMap<>()
+                    : feedback().targetPlaceholders(target.uuid());
+            modules().economy().formatter().formatInto(placeholders, "balance", profile.balance());
+
+            feedback().send(sender, "economy.balance." + (target.self() ? "self" : "other"), placeholders);
         });
     }
 
-    private void sendBalance(CommandSender sender,
-                             Scope.Single target) {
-        Map<String, String> placeholders = new LinkedHashMap<>();
-        if (!target.self()) {
-            services().players().formatDisplayName(placeholders, "target", target.uuid());
+    private void showTop(Invocation invocation) {
+        CommandSender sender = invocation.sender();
+        completeCooldown(invocation);
+
+        if (sender instanceof Player player && screens().open(player, Screen.of(GuiIds.BALTOP))) {
+            return;
         }
-        economyModule.get().formatter().formatInto(placeholders, "balance", target.profile().balance());
-        messenger().send(sender,
-                configs().lang().get(target.self() ? "economy.balance.self" : "economy.balance.other"),
-                placeholders);
+
+        EconomyConfig.Baltop settings = configs().economy().baltop();
+
+        Scheduler.runAsync(() -> {
+            List<PlayerRepository.BalanceEntry> top = services().players()
+                    .topBalances(true, settings.maxEntries(), settings.minBalance());
+            Scheduler.runTargetAware(sender, () -> sendTop(sender, top));
+        });
+    }
+
+    private void sendTop(CommandSender sender,
+                         List<PlayerRepository.BalanceEntry> top) {
+        List<Integer> indexes = IntStream.range(0, top.size()).boxed().toList();
+
+        feedback().sendList(sender, "economy.baltop.list", "entries", indexes, index -> {
+            PlayerRepository.BalanceEntry entry = top.get(index);
+            Map<String, String> placeholders = new LinkedHashMap<>();
+            services().players().formatDisplayName(placeholders, "player", entry.holder());
+            placeholders.put("rank", String.valueOf(index + 1));
+            placeholders.put("balance", modules().economy().formatter().format(entry.balance()));
+
+            return feedback().render(sender, "economy.baltop.list.entry", placeholders);
+        });
     }
 }

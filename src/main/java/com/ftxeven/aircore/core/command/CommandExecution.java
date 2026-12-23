@@ -9,10 +9,12 @@ import java.util.concurrent.CompletableFuture;
 
 public final class CommandExecution {
 
-    private CommandExecution() {}
+    private CommandExecution() {
+    }
 
     public static CompletableFuture<Void> asConsole(String command) {
         CompletableFuture<Void> done = new CompletableFuture<>();
+
         Scheduler.runGlobal(() -> dispatch(Bukkit.getConsoleSender(), command, done));
 
         return done;
@@ -21,6 +23,7 @@ public final class CommandExecution {
     public static CompletableFuture<Void> asPlayer(Player player,
                                                    String command) {
         CompletableFuture<Void> done = new CompletableFuture<>();
+
         Scheduler.runTargetAware(player, () -> dispatch(player, command, done));
 
         return done;

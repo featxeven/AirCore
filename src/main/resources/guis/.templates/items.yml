@@ -30,7 +30,7 @@ item-templates:
       - "<gray>Click to cancel this action."
     actions:
       any:
-        - "[open] context:true"
+        - "[back]"
         - "[sound] $deny"
 
   back-button:
@@ -41,7 +41,7 @@ item-templates:
     actions:
       any:
         - "[sound] $click"
-        - "[open] context:true"
+        - "[back]"
 
   target-head:
     material: head-%target_realname%

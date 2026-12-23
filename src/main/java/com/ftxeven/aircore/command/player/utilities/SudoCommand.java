@@ -1,79 +1,63 @@
 package com.ftxeven.aircore.command.player.utilities;
 
 import com.ftxeven.aircore.command.BaseCommand;
-import com.ftxeven.aircore.permission.Permissions;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.command.CommandExecution;
+import com.ftxeven.aircore.core.command.argument.Targets.LiveTarget;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Optional;
+import java.util.logging.Level;
 
+// "/sudo <player|@a> <command>"
 public final class SudoCommand extends BaseCommand {
 
-    private static final String KEY = "sudo";
-    private static final String ALL_PERMISSION = Permissions.Command.all(KEY);
+    private static final String LANG = "utilities.sudo.";
 
     public SudoCommand(Context ctx) {
-        super(ctx, KEY);
+        super(ctx, "sudo", allAccess("sudo"));
     }
 
     @Override
-    public String permission() {
-        return Permissions.Command.of(KEY);
+    public Arity arity(CommandSender sender) {
+        return Arity.atLeast(2);
     }
 
     @Override
-    public int minArgs() {
-        return 2;
-    }
+    public void execute(Invocation invocation) {
+        String command = joinArgs(invocation.args(), 1);
 
-    @Override
-    public int maxArgs() {
-        return -1;
-    }
-
-    @Override
-    public void execute(CommandSender sender,
-                        String label,
-                        String subLabel,
-                        String[] args) {
-        String targetToken = args[0];
-        String command = String.join(" ", Arrays.copyOfRange(args, 1, args.length));
-
-        if (selectors().isAll(targetToken)) {
-            if (!checkPermission(sender, ALL_PERMISSION)) return;
-            for (Player online : Bukkit.getOnlinePlayers()) {
-                runAsPlayer(online, command);
+        targets().resolveLive(invocation.sender(), invocation.args()[0], access(), target -> {
+            switch (target) {
+                case LiveTarget.Single single -> {
+                    run(single.player(), command);
+                    report(invocation, "executed", feedback().targetPlaceholders(single.player()), command);
+                }
+                case LiveTarget.Online online -> {
+                    online.players().forEach(player -> run(player, command));
+                    report(invocation, "executed-all", new LinkedHashMap<>(), command);
+                }
             }
-            completeCooldown(sender, args);
-            messenger().send(sender, configs().lang().get("utilities.sudo.executed-all"),
-                    Map.of("command", command));
-            return;
-        }
-
-        Optional<Player> target = requireFound(resolver().onlinePlayer(targetToken), sender, targetToken);
-        if (target.isEmpty()) return;
-
-        runAsPlayer(target.get(), command);
-        completeCooldown(sender, args);
-        announceExecuted(sender, target.get(), command);
+        });
     }
 
-    private void runAsPlayer(Player player,
-                             String command) {
-        Scheduler.runEntity(player, () -> player.performCommand(command));
+    private void run(Player player,
+                     String command) {
+        CommandExecution.asPlayer(player, command).exceptionally(failure -> {
+            Bukkit.getLogger().log(Level.WARNING,
+                    "/sudo failed running '" + command + "' as " + player.getName(), failure);
+            return null;
+        });
     }
 
-    private void announceExecuted(CommandSender sender,
-                                  Player target,
-                                  String command) {
-        Map<String, String> placeholders = new LinkedHashMap<>();
-        services().players().formatDisplayName(placeholders, "target", target.getUniqueId());
-        placeholders.put("command", command);
-        messenger().send(sender, configs().lang().get("utilities.sudo.executed"), placeholders);
+    private void report(Invocation invocation,
+                        String result,
+                        Map<String, String> placeholders,
+                        String command) {
+        placeholders.put("command", escapeUserInput(command));
+        completeCooldown(invocation);
+        feedback().send(invocation.sender(), LANG + result, placeholders);
     }
 }

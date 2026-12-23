@@ -1,19 +1,13 @@
 package com.ftxeven.aircore.module.commands;
 
-import com.ftxeven.aircore.command.CommandDispatcher;
 import com.ftxeven.aircore.command.Feedback;
-import com.ftxeven.aircore.command.player.PlayerTargetResolver;
-import com.ftxeven.aircore.command.player.Selectors;
-import com.ftxeven.aircore.config.CommandsConfig;
+import com.ftxeven.aircore.command.player.PlayerLookup;
 import com.ftxeven.aircore.config.ConfigManager;
-import com.ftxeven.aircore.core.action.ActionDispatcher;
-import com.ftxeven.aircore.core.action.ActionParser;
-import com.ftxeven.aircore.core.command.DurationUnits;
-import com.ftxeven.aircore.core.command.DynamicCommand;
-import com.ftxeven.aircore.core.command.DynamicCommandRegistry;
+import com.ftxeven.aircore.core.command.CommandRegistrar;
+import com.ftxeven.aircore.core.command.argument.DurationUnits;
+import com.ftxeven.aircore.core.command.argument.Targets;
 import com.ftxeven.aircore.core.command.tabcomplete.TabCompleteEngine;
 import com.ftxeven.aircore.core.condition.ConditionEvaluator;
-import com.ftxeven.aircore.core.condition.FlagGate;
 import com.ftxeven.aircore.gui.PluginGuiManager;
 import com.ftxeven.aircore.gui.action.ActionSupport;
 import com.ftxeven.aircore.module.announcements.AnnouncementsModule;
@@ -23,19 +17,11 @@ import com.ftxeven.aircore.module.variables.VariableFeedback;
 import com.ftxeven.aircore.module.variables.VariablesModule;
 import com.ftxeven.aircore.service.ServiceManager;
 import com.ftxeven.aircore.util.Messenger;
-import org.bukkit.command.Command;
-import org.bukkit.command.CommandExecutor;
-import org.bukkit.command.CommandSender;
-import org.bukkit.command.TabCompleter;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.util.HashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 public final class CommandsModule {
 
@@ -49,15 +35,14 @@ public final class CommandsModule {
     private final EconomyModule economy;
     private final CommandPermissions permissions = new CommandPermissions();
     private final DurationUnits durations;
-    private final Selectors selectors;
     private final ArgParser parser;
     private final CommandActions actions;
-    private final CommandActionRunner runner;
     private final CommandRequirements requirements;
 
     private volatile CommandCatalog catalog = CommandCatalog.EMPTY;
-
-    // root path -> the labels it was registered under; null until register()
+    // the labels built-in commands hold, which a custom one can't take
+    private volatile Map<String, String> reserved = Map.of();
+    // root path -> the labels it was registered under, null until register()
     private volatile Map<String, Set<String>> registered;
 
     public CommandsModule(JavaPlugin plugin,
@@ -78,31 +63,21 @@ public final class CommandsModule {
         this.economy = economy;
         this.durations = new DurationUnits(() -> configs.commands().durationUnits());
 
-        this.selectors = new Selectors(() -> configs.commands().selectors());
         ConditionEvaluator conditions = new ConditionEvaluator(plugin.getLogger()::warning);
+        PlayerLookup resolver = new PlayerLookup(services.players(), configs::main);
+        Feedback feedback = new Feedback(configs, messenger, services);
+        Targets targets = new Targets(resolver, () -> configs.commands().selectors(), feedback);
 
-        this.parser = new ArgParser(
-                configs,
-                services.players(),
-                new PlayerTargetResolver(services.players(), configs::main),
-                selectors,
-                durations);
-
+        this.parser = new ArgParser(configs, services.players(), resolver, targets, durations);
         this.actions = new CommandActions(
+                conditions,
                 guis,
                 services.players(),
-                selectors,
+                targets,
                 variables,
-                new VariableFeedback(configs, new Feedback(configs, messenger, services)),
-                announcements);
-
-        this.runner = new CommandActionRunner(
-                new ActionDispatcher<>(actions.registry(), new ActionParser(plugin.getLogger()), conditions, new FlagGate()),
-                conditions,
-                messenger,
-                services.players(),
+                new VariableFeedback(configs, feedback),
+                announcements,
                 plugin.getLogger());
-
         this.requirements = new CommandRequirements(
                 configs,
                 conditions,
@@ -114,7 +89,7 @@ public final class CommandsModule {
     // Lifecycle
 
     public void start() {
-        load();
+        // loading waits for register(), the first moment the built-in labels are known
     }
 
     public void reload() {
@@ -127,7 +102,7 @@ public final class CommandsModule {
 
     private void load() {
         CommandValidator.Environment environment = new CommandValidator.Environment(
-                builtinLabels(),
+                reserved,
                 durations,
                 actions::knows,
                 this::guiEnabled,
@@ -145,26 +120,28 @@ public final class CommandsModule {
         warnLate(built);
     }
 
-    // Registers the root commands that loaded, once, at startup (CommandManager). A label can't be added later, but
-    // everything else in the files applies on reload: the executors read the catalog on every run
-    public void register(DynamicCommandRegistry registry,
-                         TabCompleteEngine tabs,
-                         CommandDispatcher dispatcher) {
+    // Once, at startup and after the built-in commands (CommandManager). A root label can't be added later, but
+    // everything else in the files applies on reload
+    public void register(CommandRegistrar registrar,
+                         TabCompleteEngine completer) {
+        reserved = registrar.labels().stream()
+                .collect(Collectors.toUnmodifiableMap(Function.identity(), label -> "a built-in command"));
+        load();
+
         CommandInvoker invoker = new CommandInvoker(
                 configs,
                 messenger,
                 services,
                 parser,
-                runner,
                 requirements,
-                dispatcher,
-                tabs,
-                selectors,
+                actions,
+                completer,
+                () -> catalog,
                 plugin.getLogger());
         Map<String, Set<String>> labels = new HashMap<>();
 
         for (CommandDef root : catalog.roots()) {
-            registry.register(root.name(), root.aliases(), root.permission(), new Executor(root.path(), invoker));
+            registrar.register(invoker.handler(root));
             labels.put(root.path(), labelsOf(root));
         }
 
@@ -180,8 +157,8 @@ public final class CommandsModule {
 
         for (CommandDef root : built.roots()) {
             if (!labelsOf(root).equals(known.get(root.path()))) {
-                plugin.getLogger().warning("Custom command '" + root.path() + "' was added or has new labels since startup - "
-                        + "they will not work until the server restarts");
+                plugin.getLogger().warning("Custom command '" + root.path() + "' was added or has new labels since "
+                        + "startup - they will not work until the server restarts");
             }
         }
     }
@@ -211,82 +188,5 @@ public final class CommandsModule {
 
     private boolean guiEnabled(String id) {
         return ActionSupport.guiEnabled(guis.guis(), id);
-    }
-
-    // every label AirCore's own commands.yml registers, so a custom command can't take one
-    private Map<String, String> builtinLabels() {
-        Map<String, String> labels = new HashMap<>();
-
-        labels.put("aircore", "the /aircore command");
-
-        for (CommandsConfig.Bundle bundle : configs.commands().bundles().values()) {
-            if (!bundle.enabled()) {
-                continue;
-            }
-
-            for (DynamicCommand command : bundle.commands().values()) {
-                if (!command.enabled()) {
-                    continue;
-                }
-
-                String owner = "the built-in command '" + command.name() + "'";
-
-                claim(labels, command.name(), owner);
-                command.aliases().forEach(alias -> claim(labels, alias, owner));
-            }
-        }
-
-        configs.commands().shortcuts().forEach((key, shortcut) -> {
-            String owner = "the shortcut '" + key + "'";
-
-            claim(labels, key, owner);
-            shortcut.aliases().forEach(alias -> claim(labels, alias, owner));
-        });
-
-        return labels;
-    }
-
-    private static void claim(Map<String, String> labels,
-                              String label,
-                              String owner) {
-        labels.putIfAbsent(label.toLowerCase(Locale.ROOT), owner);
-    }
-
-    private final class Executor implements CommandExecutor, TabCompleter {
-
-        private final String path;
-        private final CommandInvoker invoker;
-
-        private Executor(String path,
-                         CommandInvoker invoker) {
-            this.path = path;
-            this.invoker = invoker;
-        }
-
-        @Override
-        public boolean onCommand(CommandSender sender,
-                                 Command command,
-                                 String label,
-                                 String[] args) {
-            CommandDef def = catalog.find(path);
-
-            if (def != null) {
-                invoker.run(def, sender, label, args);
-            }
-
-            return true;
-        }
-
-        @Override
-        public List<String> onTabComplete(CommandSender sender,
-                                          Command command,
-                                          String label,
-                                          String[] args) {
-            CommandDef def = catalog.find(path);
-
-            return def != null
-                    ? invoker.complete(def, sender, args)
-                    : List.of();
-        }
     }
 }

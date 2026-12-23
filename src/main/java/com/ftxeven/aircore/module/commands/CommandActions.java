@@ -1,13 +1,19 @@
 package com.ftxeven.aircore.module.commands;
 
-import com.ftxeven.aircore.command.player.Selectors;
-import com.ftxeven.aircore.core.action.ActionRegistry;
-import com.ftxeven.aircore.core.action.ActionTokens;
+import com.ftxeven.aircore.core.action.ActionEngine;
+import com.ftxeven.aircore.core.action.ActionHandler;
+import com.ftxeven.aircore.core.action.ActionScope;
 import com.ftxeven.aircore.core.action.CommonActions;
+import com.ftxeven.aircore.core.command.argument.Targets;
+import com.ftxeven.aircore.core.condition.ConditionEvaluator;
 import com.ftxeven.aircore.core.condition.ExprEvaluator;
 import com.ftxeven.aircore.core.gui.GuiSession;
+import com.ftxeven.aircore.core.gui.action.ActionArgs;
+import com.ftxeven.aircore.database.repository.PlayerRepository;
 import com.ftxeven.aircore.gui.PluginGuiManager;
+import com.ftxeven.aircore.module.WeightedRandom;
 import com.ftxeven.aircore.module.announcements.AnnouncementsModule;
+import com.ftxeven.aircore.module.commands.CustomCommandsConfig.ActionNode;
 import com.ftxeven.aircore.module.variables.VariableFeedback;
 import com.ftxeven.aircore.module.variables.VariableWrite;
 import com.ftxeven.aircore.module.variables.VariablesConfig.VariableDefinition;
@@ -19,98 +25,198 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
+import java.util.logging.Logger;
 
-// The actions a custom command can run
+// What a custom command can do, and how its tree of actions runs: a line goes through the engine, a block
+// (conditions, each, random) is walked here. Each step waits for the one before it
 final class CommandActions {
 
+    // players an 'each' block gets through per round, so a SERVER selector is spread over several ticks
+    private static final int EACH_CHUNK = 100;
     private static final CompletableFuture<Void> DONE = CompletableFuture.completedFuture(null);
+    private static final CompletableFuture<Boolean> PROCEED = CompletableFuture.completedFuture(true);
     private static final String TO = "to:";
     private static final String ID = "id:";
-    private static final List<String> ADDRESSED = List.of(
-            "message",
-            "sound",
-            "actionbar",
-            "subtitle",
-            "title",
-            "bossbar");
 
-    // run by the dispatcher itself, so they aren't in the registry
-    private static final Set<String> BUILT_IN = Set.of("requirement", "delay");
-
-    private final ActionRegistry<CommandActionContext> registry = new ActionRegistry<>();
+    private final ActionEngine<CommandActionContext> engine;
+    private final ConditionEvaluator conditions;
     private final PluginGuiManager guis;
     private final PlayerService players;
-    private final Selectors selectors;
+    private final Targets targets;
     private final VariablesModule variables;
     private final VariableFeedback variableFeedback;
     private final AnnouncementsModule announcements;
 
-    CommandActions(PluginGuiManager guis,
+    CommandActions(ConditionEvaluator conditions,
+                   PluginGuiManager guis,
                    PlayerService players,
-                   Selectors selectors,
+                   Targets targets,
                    VariablesModule variables,
                    VariableFeedback variableFeedback,
-                   AnnouncementsModule announcements) {
+                   AnnouncementsModule announcements,
+                   Logger logger) {
+        this.engine = new ActionEngine<>(conditions, logger);
+        this.conditions = conditions;
         this.guis = guis;
         this.players = players;
-        this.selectors = selectors;
+        this.targets = targets;
         this.variables = variables;
         this.variableFeedback = variableFeedback;
         this.announcements = announcements;
 
-        CommonActions.register(registry);
-
-        ADDRESSED.forEach(key -> registry.register(key, addressed(registry.get(key))));
-        registry.register("broadcast", expanded(registry.get("broadcast")));
-        registry.registerAwaited("open", this::open);
-        registry.registerAwaited("variable", this::variable);
-        registry.register("announce", this::announce);
-    }
-
-    ActionRegistry<CommandActionContext> registry() {
-        return registry;
+        CommonActions.ALL.forEach((key, action) -> engine.register(key, adapt(key, action)));
+        engine.register("open", ActionHandler.awaited(this::open));
+        engine.register("variable", ActionHandler.awaited(this::variable));
+        engine.register("announce", this::announce);
     }
 
     // whether a line can start with [key]
     boolean knows(String key) {
-        return BUILT_IN.contains(key) || registry.get(key) != null;
+        return engine.knows(key);
     }
 
-    // Wrappers
+    // Running
 
-    // %arg_x:papi% is read first, and times are read in seconds. "to:<real name|all selector> ..." shows it to someone
-    // else instead of the sender, only to players online. A 'to:' that is empty shows it to nobody: it never falls
-    // back to the sender
-    private ActionRegistry.Handler<CommandActionContext> addressed(ActionRegistry.Handler<? super CommandActionContext> handler) {
+    // [requirement] skips the rest of the list it is written in, which inside a block is that block's list
+    CompletableFuture<Void> run(List<ActionNode> nodes,
+                                CommandActionContext context) {
+        return from(nodes, 0, context);
+    }
+
+    private CompletableFuture<Void> from(List<ActionNode> nodes,
+                                         int index,
+                                         CommandActionContext context) {
+        if (index >= nodes.size()) {
+            return DONE;
+        }
+
+        return step(nodes.get(index), context)
+                .thenCompose(proceed -> proceed ? from(nodes, index + 1, context) : DONE);
+    }
+
+    // completes with false when the rest of the list is to be skipped
+    private CompletableFuture<Boolean> step(ActionNode node,
+                                            CommandActionContext context) {
+        return switch (node) {
+            case ActionNode.Line line -> engine.step(line.raw(), context);
+            case ActionNode.Conditional conditional -> {
+                boolean passed = conditions.evaluate(conditional.conditions(), context.placeholderResolver());
+
+                yield proceed(run(passed ? conditional.actions() : conditional.orElse(), context));
+            }
+            case ActionNode.Random random -> {
+                Function<String, String> resolver = context.placeholderResolver();
+                List<ActionNode.Branch> eligible = random.branches().stream()
+                        .filter(branch -> conditions.evaluate(branch.conditions(), resolver))
+                        .toList();
+
+                yield eligible.isEmpty()
+                        ? PROCEED
+                        : proceed(run(WeightedRandom.pick(eligible, ActionNode.Branch::weight).actions(), context));
+            }
+            case ActionNode.Each each -> {
+                CompletableFuture<Void> finished = new CompletableFuture<>();
+
+                eachFrom(each, context.args().players(each.arg()), 0, context, finished);
+
+                yield proceed(finished);
+            }
+        };
+    }
+
+    private static CompletableFuture<Boolean> proceed(CompletableFuture<Void> run) {
+        return run.thenApply(ignored -> true);
+    }
+
+    // one chunk per round: names are loaded off-thread, actions then run on the sender's own thread
+    private void eachFrom(ActionNode.Each each,
+                          List<UUID> members,
+                          int from,
+                          CommandActionContext context,
+                          CompletableFuture<Void> finished) {
+        if (from >= members.size()) {
+            finished.complete(null);
+            return;
+        }
+
+        List<UUID> chunk = members.subList(from, Math.min(members.size(), from + EACH_CHUNK));
+
+        Scheduler.runAsync(() -> {
+            Map<UUID, PlayerRepository.Identity> identities;
+
+            try {
+                identities = players.identities(chunk);
+            } catch (RuntimeException e) {
+                finished.completeExceptionally(e);
+                return;
+            }
+
+            Scheduler.runTargetAware(context.sender(), () -> member(each, chunk, identities, 0, context)
+                    .whenComplete((ignored, error) -> {
+                        if (error != null) {
+                            finished.completeExceptionally(error);
+                        } else {
+                            eachFrom(each, members, from + chunk.size(), context, finished);
+                        }
+                    }));
+        });
+    }
+
+    private CompletableFuture<Void> member(ActionNode.Each each,
+                                           List<UUID> chunk,
+                                           Map<UUID, PlayerRepository.Identity> identities,
+                                           int index,
+                                           CommandActionContext context) {
+        if (index >= chunk.size()) {
+            return DONE;
+        }
+
+        PlayerRepository.Identity identity = identities.get(chunk.get(index));
+        CompletableFuture<Void> round = DONE;
+
+        if (identity != null) {
+            Map<String, String> names = new LinkedHashMap<>();
+
+            players.formatDisplayName(names, "target", identity);
+            round = run(each.actions(), context.with(names));
+        }
+
+        return round.thenCompose(ignored -> member(each, chunk, identities, index + 1, context));
+    }
+
+    // Common actions, as custom commands run them
+
+    private ActionHandler<CommandActionContext> adapt(String key,
+                                                      ActionHandler<ActionScope> action) {
+        return switch (key) {
+            case "message", "sound", "actionbar", "subtitle", "title", "bossbar" -> addressed(action);
+            case "broadcast" -> (context, args) -> action.execute(context, context.expand(args));
+            default -> ActionHandler.awaited(action::start);
+        };
+    }
+
+    // times are read in seconds. "to:<real name|all selector> ..." shows it to someone else instead of the sender,
+    // only to players online. A 'to:' that is empty shows it to nobody
+    private ActionHandler<CommandActionContext> addressed(ActionHandler<ActionScope> action) {
         return (context, args) -> {
             CommandActionContext timed = context.inSeconds();
             int space = args.indexOf(' ');
             String first = space < 0 ? args : args.substring(0, space);
 
             if (!first.regionMatches(true, 0, TO, 0, TO.length())) {
-                handler.execute(timed, timed.expand(args));
+                action.execute(timed, timed.expand(args));
                 return;
             }
 
             String text = space < 0 ? "" : timed.expand(args.substring(space + 1).stripLeading());
 
             for (Player recipient : recipients(timed.resolve(first.substring(TO.length())).trim())) {
-                handler.execute(timed.to(recipient), text);
+                action.execute(timed.to(recipient), text);
             }
         };
-    }
-
-    private static ActionRegistry.Handler<CommandActionContext> expanded(ActionRegistry.Handler<? super CommandActionContext> handler) {
-        return (context, args) -> handler.execute(context, context.expand(args));
     }
 
     private List<Player> recipients(String typed) {
@@ -118,7 +224,7 @@ final class CommandActions {
             return List.of();
         }
 
-        if (selectors.isAll(typed)) {
+        if (targets.matches(Targets.Selector.ALL, typed)) {
             return List.copyOf(Bukkit.getOnlinePlayers());
         }
 
@@ -127,14 +233,16 @@ final class CommandActions {
         return online != null ? List.of(online) : List.of();
     }
 
-    // [open] gui:<id> [page:N] [target:<real name>]  -  opens a GUI for the sender, target being who it is about
+    // Own actions
+
+    // [open] gui:<id> [page:N] [target:<real name>]
     private CompletableFuture<Void> open(CommandActionContext context,
                                          String args) {
         if (!(context.sender() instanceof Player viewer)) {
             return DONE;
         }
 
-        Map<String, String> params = ActionTokens.parse(args);
+        Map<String, String> params = ActionArgs.parse(args);
         String gui = context.resolve(params.getOrDefault("gui", "")).trim();
         Map<String, Object> attributes = new HashMap<>();
 
@@ -172,12 +280,11 @@ final class CommandActions {
         }
     }
 
-    // [variable] key:<variable> set:<value> | add:<n> | subtract:<n> | reset:true | toggle:true [target:<real name>] [silent:true]
-    // A player variable belongs to the target, or to the sender without one. A target who is online and isn't the
-    // sender is told with the lines of /aircore variable, unless it is silent (the -s of that command)
+    // [variable] key:<variable> set:<value> | add:<n> | subtract:<n> | reset:true | toggle:true
+    //            [target:<real name>] [silent:true]
     private CompletableFuture<Void> variable(CommandActionContext context,
                                              String args) {
-        Map<String, String> params = ActionTokens.parse(args);
+        Map<String, String> params = ActionArgs.parse(args);
         String key = context.resolve(params.getOrDefault("key", "")).trim();
         Optional<VariableDefinition> definition = variables.definition(key);
 
@@ -196,7 +303,8 @@ final class CommandActions {
 
         if (write == null) {
             context.logger().warning("[variable] action on " + context.origin() + " requires 'set:', 'add:', "
-                    + "'subtract:', 'reset:true' or 'toggle:true', got '" + args + "' - it will not do anything until this is fixed");
+                    + "'subtract:', 'reset:true' or 'toggle:true', got '" + args
+                    + "' - it will not do anything until this is fixed");
             return DONE;
         }
 
@@ -211,8 +319,8 @@ final class CommandActions {
                 return apply(context, key, player.getUniqueId(), write, silent);
             }
 
-            context.logger().warning("[variable] action on " + context.origin() + " tried to write player-scoped variable '"
-                    + key + "' outside of a player context - it will not do anything until this is fixed");
+            context.logger().warning("[variable] action on " + context.origin() + " tried to write player-scoped "
+                    + "variable '" + key + "' outside of a player context - it will not do anything until this is fixed");
             return DONE;
         }
 
@@ -236,7 +344,7 @@ final class CommandActions {
         return params.containsKey(name) && Boolean.parseBoolean(context.resolve(params.get(name)).trim());
     }
 
-    // writes, then (on the sender's thread) tells the owner. A refused write is already logged by the engine
+    // writes, then (on the sender's thread) tells the owner
     private CompletableFuture<Void> apply(CommandActionContext context,
                                           String key,
                                           @Nullable UUID owner,
@@ -260,12 +368,11 @@ final class CommandActions {
         return finished;
     }
 
-    // [announce] id:<announcement> "arg" "arg"  -  the quoted texts are the arguments, read like /aircore announcement
-    // trigger does. The template is read before its placeholders are filled in, so typed text can't add or replace
-    // the id. It is shown like any message, so typed tags are escaped
+    // [announce] id:<announcement> "arg" "arg". The template is read before its placeholders are filled in, so typed
+    // text can't add or replace the id
     private void announce(CommandActionContext context,
                           String args) {
-        List<String> tokens = new ArrayList<>(ActionTokens.split(args));
+        List<String> tokens = new ArrayList<>(ActionArgs.split(args));
         String id = tokens.stream()
                 .filter(token -> token.startsWith(ID))
                 .findFirst()
@@ -274,16 +381,13 @@ final class CommandActions {
         tokens.remove(id);
 
         announcements.trigger(
-                context.resolve(ActionTokens.unquote(id.substring(ID.length()))).trim(),
+                context.resolve(ActionArgs.unquote(id.substring(ID.length()))).trim(),
                 AnnouncementsModule.parseArgs(tokens.toArray(String[]::new), 0).stream()
-                        .map(context::display)
+                        .map(context::render)
                         .toList());
     }
 
-    // Players
-
-    // runs 'then' on the sender's thread with the uuid of the player a real name belongs to. Nobody by that name
-    // does nothing
+    // runs 'then' on the sender's thread with the uuid of the player a real name belongs to
     private CompletableFuture<Void> withPlayer(CommandActionContext context,
                                                String action,
                                                String realName,

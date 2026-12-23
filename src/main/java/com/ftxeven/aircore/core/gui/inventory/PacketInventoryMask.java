@@ -13,14 +13,20 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSe
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSetSlot;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerWindowItems;
 import io.github.retrooper.packetevents.util.SpigotConversionUtil;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
-// rewrites every packet that would show the client its inventory
+// rewrites every packet that would show the client its inventory, and renames open windows
 final class PacketInventoryMask extends PacketListenerAbstract implements PlayerInventoryMask {
 
     private static final int STORAGE = 36;
@@ -35,9 +41,11 @@ final class PacketInventoryMask extends PacketListenerAbstract implements Player
         private @Nullable Mask pending; // for the window about to open
         private @Nullable Mask active;  // of the window that is open
         private int windowId;
+        private int windowType;
     }
 
     private final Map<UUID, View> views = new ConcurrentHashMap<>();
+    private volatile boolean retitleFailed;
 
     PacketInventoryMask() {
         super(PacketListenerPriority.HIGH);
@@ -79,6 +87,27 @@ final class PacketInventoryMask extends PacketListenerAbstract implements Player
     }
 
     @Override
+    public boolean retitle(Player viewer, Component title) {
+        if (retitleFailed || !views.containsKey(viewer.getUniqueId())) {
+            return false;
+        }
+
+        // on the event loop, behind the packet that opened the window, so the id and type are that window's
+        onEventLoop(viewer, view -> {
+            try {
+                PacketEvents.getAPI().getPlayerManager().sendPacketSilently(
+                        viewer, new WrapperPlayServerOpenWindow(view.windowId, view.windowType, title));
+            } catch (RuntimeException | LinkageError e) {
+                retitleFailed = true;
+                Bukkit.getLogger().warning("Could not update a GUI title, GUIs will be reopened instead: " + e);
+            }
+        });
+
+        viewer.updateInventory(); // the client empties the window on a new screen
+        return true;
+    }
+
+    @Override
     public void shutdown() {
         PacketEvents.getAPI().getEventManager().unregisterListener(this);
         views.clear();
@@ -92,18 +121,24 @@ final class PacketInventoryMask extends PacketListenerAbstract implements Player
             return;
         }
 
-        View view = views.get(event.getUser().getUUID());
+        UUID id = event.getUser().getUUID();
+
+        if (id == null) {
+            return;
+        }
+
+        if (type == PacketType.Play.Server.OPEN_WINDOW) {
+            opened(event, views.computeIfAbsent(id, key -> new View()));
+            return;
+        }
+
+        View view = views.get(id);
 
         if (view == null) {
             return;
         }
 
         switch (type) {
-            case OPEN_WINDOW -> {
-                view.windowId = new WrapperPlayServerOpenWindow(event).getContainerId();
-                view.active = view.pending;
-                view.pending = null;
-            }
             case WINDOW_ITEMS -> maskWindow(event, view);
             case SET_SLOT -> maskSlot(event, view);
             case SET_PLAYER_INVENTORY -> maskPlayerSlot(event, view);
@@ -119,6 +154,15 @@ final class PacketInventoryMask extends PacketListenerAbstract implements Player
         if (id != null) {
             views.remove(id);
         }
+    }
+
+    private void opened(PacketSendEvent event, View view) {
+        WrapperPlayServerOpenWindow packet = new WrapperPlayServerOpenWindow(event);
+
+        view.windowId = packet.getContainerId();
+        view.windowType = packet.getType();
+        view.active = view.pending;
+        view.pending = null;
     }
 
     private void maskWindow(PacketSendEvent event, View view) {

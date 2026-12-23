@@ -28,7 +28,7 @@ items:
       any:
         - "[item] type:sell scope:selected"
         - "=can:sell [sound] $success"
-        - "[open] context:true"
+        - "[back]"
 
   cancel:
     template: cancel-button

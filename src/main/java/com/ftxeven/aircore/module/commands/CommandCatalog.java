@@ -1,36 +1,35 @@
 package com.ftxeven.aircore.module.commands;
 
+import com.ftxeven.aircore.core.command.CommandSpec;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.ArgDef;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.CommandDef;
-import com.ftxeven.aircore.module.commands.CustomCommandsConfig.SelectorKind;
-import com.ftxeven.aircore.permission.Permissions;
+import com.ftxeven.aircore.module.commands.CustomCommandsConfig.Requirement;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 // the commands that passed validation: broken nodes (and what's under them) are already gone
 final class CommandCatalog {
 
     static final CommandCatalog EMPTY = new CommandCatalog(List.of());
 
+    // 'requirements' holds the parents' first, then its own
+    private record Entry(CommandDef def,
+                         CommandSpec spec,
+                         List<Requirement> requirements) {}
+
     private final List<CommandDef> roots;
-    private final Map<String, CommandDef> byPath;
+    private final Map<String, Entry> byPath;
     private final Set<String> permissions;
 
     private CommandCatalog(List<CommandDef> roots) {
-        Map<String, CommandDef> index = new LinkedHashMap<>();
+        Map<String, Entry> index = new LinkedHashMap<>();
         Set<String> nodes = new LinkedHashSet<>();
 
         for (CommandDef root : roots) {
-            register(root, index, nodes);
+            register(root, List.of(), index, nodes);
         }
 
         this.roots = roots;
@@ -44,7 +43,21 @@ final class CommandCatalog {
 
     // by path: "event" or "event.start"
     @Nullable CommandDef find(String path) {
-        return byPath.get(path.toLowerCase(Locale.ROOT));
+        Entry entry = byPath.get(path.toLowerCase(Locale.ROOT));
+
+        return entry != null ? entry.def() : null;
+    }
+
+    CommandSpec spec(String path) {
+        Entry entry = byPath.get(path);
+
+        return entry != null ? entry.spec() : CommandSpec.disabled(path);
+    }
+
+    List<Requirement> requirements(String path) {
+        Entry entry = byPath.get(path);
+
+        return entry != null ? entry.requirements() : List.of();
     }
 
     // every node the commands need, to register
@@ -117,32 +130,24 @@ final class CommandCatalog {
     }
 
     private static void register(CommandDef def,
-                                 Map<String, CommandDef> index,
+                                 List<Requirement> inherited,
+                                 Map<String, Entry> index,
                                  Set<String> nodes) {
-        index.put(def.path(), def);
+        List<Requirement> required = Stream.concat(inherited.stream(), def.requirements().stream()).toList();
+        index.put(def.path(), new Entry(def, CommandSyntax.spec(def), required));
 
-        String permission = def.permission();
-
-        if (permission != null) {
-            nodes.add(permission.toLowerCase(Locale.ROOT));
+        if (def.permission() != null) {
+            nodes.add(def.permission().toLowerCase(Locale.ROOT));
         }
 
         for (ArgDef arg : def.args()) {
-            String argPermission = arg.permission();
-
-            if (argPermission != null) {
-                nodes.add(argPermission.toLowerCase(Locale.ROOT));
+            if (arg.permission() != null) {
+                nodes.add(arg.permission().toLowerCase(Locale.ROOT));
             }
 
-            if (arg.selectors().contains(SelectorKind.ALL)) {
-                nodes.add(Permissions.Command.all(def.path()));
-            }
-
-            if (arg.selectors().contains(SelectorKind.SERVER)) {
-                nodes.add(Permissions.Command.server(def.path()));
-            }
+            arg.selectors().forEach(selector -> nodes.add(CommandSyntax.permission(def, selector)));
         }
 
-        def.subcommands().values().forEach(sub -> register(sub, index, nodes));
+        def.subcommands().values().forEach(sub -> register(sub, required, index, nodes));
     }
 }

@@ -1,16 +1,15 @@
 package com.ftxeven.aircore.module.commands;
 
-import com.ftxeven.aircore.command.player.PlayerTargetResolver;
-import com.ftxeven.aircore.command.player.Selectors;
 import com.ftxeven.aircore.config.ConfigManager;
-import com.ftxeven.aircore.core.command.DurationUnits;
+import com.ftxeven.aircore.core.command.CommandHandler.Arity;
+import com.ftxeven.aircore.core.command.argument.DurationUnits;
+import com.ftxeven.aircore.core.command.argument.Targets;
+import com.ftxeven.aircore.core.command.argument.Targets.Selector;
 import com.ftxeven.aircore.core.condition.ExprEvaluator;
 import com.ftxeven.aircore.model.PlayerProfile;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.ArgDef;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.ArgType;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.CommandDef;
-import com.ftxeven.aircore.module.commands.CustomCommandsConfig.SelectorKind;
-import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.service.PlayerService;
 import com.ftxeven.aircore.util.MiniText;
 import com.ftxeven.aircore.util.Placeholders;
@@ -22,16 +21,7 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.OptionalLong;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
@@ -44,7 +34,7 @@ final class ArgParser {
     private static final Pattern DECIMAL = Pattern.compile("[+-]?(\\d+(\\.\\d+)?|\\.\\d+)");
     private static final Done UNSET = new Done(null);
 
-    // everything but Parsed is a reason to stop; the executor turns it into a message
+    // everything but Parsed is a reason to stop
     sealed interface Result {
 
         // placeholders: every %arg_*% value for messages (typed text has its tags escaped)
@@ -66,9 +56,8 @@ final class ArgParser {
             }
         }
 
+        // a required arg was left blank
         record TooFew() implements Result {}
-
-        record TooMany() implements Result {}
 
         record NoPermission(String permission) implements Result {}
 
@@ -79,11 +68,13 @@ final class ArgParser {
 
     sealed interface Value {
 
-        // text covers every type that isn't a player; ticks only for DURATION
+        // text covers every type that isn't a player, ticks only for DURATION
         record Text(String text,
                     @Nullable Long ticks) implements Value {}
 
-        record Single(PlayerTargetResolver.Target target) implements Value {}
+        record Single(UUID uuid,
+                      String display,
+                      String name) implements Value {}
 
         // an ALL or SERVER match
         record Group(String token,
@@ -115,19 +106,19 @@ final class ArgParser {
 
     private final ConfigManager configs;
     private final PlayerService players;
-    private final PlayerTargetResolver resolver;
-    private final Selectors selectors;
+    private final Targets.Lookup lookup;
+    private final Targets targets;
     private final DurationUnits durations;
 
     ArgParser(ConfigManager configs,
               PlayerService players,
-              PlayerTargetResolver resolver,
-              Selectors selectors,
+              Targets.Lookup lookup,
+              Targets targets,
               DurationUnits durations) {
         this.configs = configs;
         this.players = players;
-        this.resolver = resolver;
-        this.selectors = selectors;
+        this.lookup = lookup;
+        this.targets = targets;
         this.durations = durations;
     }
 
@@ -138,15 +129,6 @@ final class ArgParser {
                                     String[] typed,
                                     Map<String, String> placeholders) {
         List<ArgDef> defs = def.args();
-
-        if (typed.length < minArgs(defs, sender)) {
-            return done(new Result.TooFew());
-        }
-
-        if (typed.length > defs.size() && !endsWithText(defs) && configs.main().general().strictArgs()) {
-            return done(new Result.TooMany());
-        }
-
         List<Slot> slots = new ArrayList<>(defs.size());
 
         for (int i = 0; i < defs.size(); i++) {
@@ -164,10 +146,14 @@ final class ArgParser {
             Slot slot = input != null
                     ? new Slot(arg, input, false)
                     : defaultSlot(arg, sender, placeholders);
-            Result denied = selectorAccess(def, slot, sender);
+            Selector selector = selectorOf(arg, slot.input());
 
-            if (denied != null) {
-                return done(denied);
+            if (selector != null) {
+                String permission = CommandSyntax.permission(def, selector);
+
+                if (!sender.hasPermission(permission)) {
+                    return done(new Result.NoPermission(permission));
+                }
             }
 
             slots.add(slot);
@@ -206,9 +192,26 @@ final class ArgParser {
 
     // Arity
 
+    static Arity arity(List<ArgDef> defs,
+                       CommandSender sender) {
+        int min = 0;
+
+        for (int i = defs.size() - 1; i >= 0; i--) {
+            if (required(defs.get(i), sender)) {
+                min = i + 1;
+                break;
+            }
+        }
+
+        // TEXT takes the rest of the line
+        return !defs.isEmpty() && defs.getLast().type() == ArgType.TEXT
+                ? Arity.atLeast(min)
+                : Arity.between(min, defs.size());
+    }
+
     // the console has no placeholders, so it has to type an arg whose default is one
-    private static boolean required(ArgDef arg,
-                                    CommandSender sender) {
+    static boolean required(ArgDef arg,
+                            CommandSender sender) {
         if (!arg.optional()) {
             return true;
         }
@@ -218,22 +221,7 @@ final class ArgParser {
                 && arg.defaultValue().indexOf('%') >= 0;
     }
 
-    private static int minArgs(List<ArgDef> defs,
-                               CommandSender sender) {
-        for (int i = defs.size() - 1; i >= 0; i--) {
-            if (required(defs.get(i), sender)) {
-                return i + 1;
-            }
-        }
-
-        return 0;
-    }
-
-    private static boolean endsWithText(List<ArgDef> defs) {
-        return !defs.isEmpty() && defs.getLast().type() == ArgType.TEXT;
-    }
-
-    // TEXT takes the rest of the line; null when nothing (or only blanks) was typed for the arg
+    // null when nothing (or only blanks) was typed for the arg
     private static @Nullable String typedInput(ArgDef arg,
                                                String[] typed,
                                                int index) {
@@ -260,46 +248,22 @@ final class ArgParser {
                 : new Slot(arg, fallback, true);
     }
 
-    // Selectors
+    // Resolving
 
-    private @Nullable SelectorKind selectorOf(ArgDef arg,
-                                              String input) {
-        if (!arg.type().isPlayer()) {
+    private @Nullable Selector selectorOf(ArgDef arg,
+                                          @Nullable String input) {
+        if (input == null || !arg.type().isPlayer()) {
             return null;
         }
 
-        for (SelectorKind kind : arg.selectors()) {
-            if (selectors.matches(kind.key(), input)) {
-                return kind;
+        for (Selector selector : arg.selectors()) {
+            if (targets.matches(selector, input)) {
+                return selector;
             }
         }
 
         return null;
     }
-
-    private @Nullable Result selectorAccess(CommandDef def,
-                                            Slot slot,
-                                            CommandSender sender) {
-        if (slot.input() == null) {
-            return null;
-        }
-
-        SelectorKind selector = selectorOf(slot.arg(), slot.input());
-
-        if (selector == null) {
-            return null;
-        }
-
-        String permission = selector == SelectorKind.ALL
-                ? Permissions.Command.all(def.path())
-                : Permissions.Command.server(def.path());
-
-        return sender.hasPermission(permission)
-                ? null
-                : new Result.NoPermission(permission);
-    }
-
-    // Resolving
 
     private Outcome resolve(Slot slot) {
         ArgDef arg = slot.arg();
@@ -322,9 +286,9 @@ final class ArgParser {
 
     private Outcome player(ArgDef arg,
                            String input) {
-        SelectorKind selector = selectorOf(arg, input);
+        Selector selector = selectorOf(arg, input);
 
-        if (selector == SelectorKind.ALL) {
+        if (selector == Selector.ALL) {
             List<UUID> everyone = Bukkit.getOnlinePlayers().stream()
                     .map(Player::getUniqueId)
                     .toList();
@@ -334,23 +298,34 @@ final class ArgParser {
                     : new Done(new Value.Group(input, everyone, true));
         }
 
-        if (selector == SelectorKind.SERVER) {
+        if (selector == Selector.SERVER) {
             return new Deferred(() -> new Done(new Value.Group(input, List.copyOf(players.allUuids()), false)));
         }
 
-        Optional<PlayerTargetResolver.Target> online = resolver.online(input);
+        Optional<Player> online = lookup.online(input);
 
         if (online.isPresent()) {
-            return new Done(new Value.Single(online.get()));
+            UUID uuid = online.get().getUniqueId();
+
+            return new Done(single(uuid, online.get().getName(), players.peek(uuid)));
         }
 
         if (arg.type() != ArgType.DATABASE_PLAYER) {
             return reject(arg, input);
         }
 
-        return new Deferred(() -> resolver.offline(input)
-                .<Settled>map(target -> new Done(new Value.Single(target)))
+        return new Deferred(() -> lookup.find(input)
+                .<Settled>map(known -> new Done(single(known.uuid(), known.name(), players.find(known.uuid()))))
                 .orElseGet(() -> reject(arg, input)));
+    }
+
+    private Value.Single single(UUID uuid,
+                                String name,
+                                Optional<PlayerProfile> profile) {
+        return new Value.Single(
+                uuid,
+                profile.map(players::displayName).orElse(name),
+                profile.map(PlayerProfile::name).orElse(name));
     }
 
     private Outcome world(ArgDef arg,
@@ -555,18 +530,15 @@ final class ArgParser {
                     }
                 }
                 case Value.Single single -> {
-                    PlayerProfile profile = single.target().profile();
-                    UUID uuid = single.target().uuid();
-
-                    names(shown, raw, key, players.displayName(profile), profile.name());
+                    names(shown, raw, key, single.display(), single.name());
                     playerFields(
                             both,
                             key,
-                            uuid.toString(),
-                            Bukkit.getPlayer(uuid) != null,
+                            single.uuid().toString(),
+                            Bukkit.getPlayer(single.uuid()) != null,
                             1,
-                            sender instanceof Player player && player.getUniqueId().equals(uuid));
-                    members.put(arg.name().toLowerCase(Locale.ROOT), List.of(uuid));
+                            sender instanceof Player player && player.getUniqueId().equals(single.uuid()));
+                    members.put(arg.name().toLowerCase(Locale.ROOT), List.of(single.uuid()));
                 }
                 case Value.Group group -> {
                     names(shown, raw, key, group.token(), group.token());

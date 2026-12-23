@@ -8,7 +8,11 @@ import com.ftxeven.aircore.core.gui.action.BuiltinActions;
 import com.ftxeven.aircore.core.gui.config.GuiConfig;
 import com.ftxeven.aircore.core.gui.config.GuiSettings;
 import com.ftxeven.aircore.core.gui.config.SharedConfig;
-import com.ftxeven.aircore.core.gui.dialog.*;
+import com.ftxeven.aircore.core.gui.dialog.DialogBuilder;
+import com.ftxeven.aircore.core.gui.dialog.DialogClickHandler;
+import com.ftxeven.aircore.core.gui.dialog.DialogClientSupport;
+import com.ftxeven.aircore.core.gui.dialog.DialogResolver;
+import com.ftxeven.aircore.core.gui.dialog.DialogView;
 import com.ftxeven.aircore.core.gui.inventory.InventoryClickHandler;
 import com.ftxeven.aircore.core.gui.inventory.InventoryView;
 import com.ftxeven.aircore.core.gui.inventory.PlayerInventoryMask;
@@ -23,6 +27,7 @@ import com.ftxeven.aircore.core.gui.render.DynamicRenderer;
 import com.ftxeven.aircore.core.gui.render.Items;
 import com.ftxeven.aircore.core.gui.render.MaterialResolver;
 import com.ftxeven.aircore.util.Messenger;
+import com.ftxeven.aircore.util.Scheduler;
 import io.papermc.paper.dialog.DialogResponseView;
 import net.kyori.adventure.key.Key;
 import org.bukkit.Bukkit;
@@ -33,7 +38,14 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.DoubleFunction;
@@ -124,6 +136,11 @@ public final class GuiManager {
                      OpenOptions options) {
         UUID uuid = viewer.getUniqueId();
         GuiSession previous = sessions.get(uuid);
+
+        // what was put into a live container is written back before the next screen reads anything
+        if (previous != null) {
+            previous.settle();
+        }
 
         boolean reopen = options.kind() == OpenOptions.Kind.REOPEN && previous != null;
         boolean entry = options.kind() == OpenOptions.Kind.ENTRY;
@@ -310,13 +327,13 @@ public final class GuiManager {
         prompts.disconnect(uuid);
     }
 
+    // each player is closed on their own thread, as Folia requires
     public void closeAll() {
         for (UUID uuid : List.copyOf(sessions.keySet())) {
             Player player = Bukkit.getPlayer(uuid);
 
-            if (player != null) {
-                close(player);
-            } else {
+            if (player == null
+                    || Scheduler.runEntity(player, () -> close(player), () -> disconnect(uuid)).isEmpty()) {
                 disconnect(uuid);
             }
         }
@@ -378,11 +395,7 @@ public final class GuiManager {
 
     public void handleInventoryDrag(InventoryDragEvent event,
                                     Player viewer) {
-        GuiSession session = session(viewer);
-
-        if (session != null && session.owns(event.getInventory())) {
-            event.setCancelled(true);
-        }
+        inventoryClicks.drag(event, viewer);
     }
 
     public void handleDialogClick(Player viewer,

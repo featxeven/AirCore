@@ -27,16 +27,7 @@ items:
         #   flat [claim] type:kit action expects a "kit" context value to work.
         - "[claim] type:kit"
         - "=can:claim_kit:%kit% [sound] $success"
-        - "[open] context:true"
-    priority:
-      # No screen to return to when this GUI was opened directly (e.g. /kit <kitname>)
-      - conditions:
-          - "%previous_gui% == null"
-        actions:
-          any:
-            - "[claim] type:kit"
-            - "=can:claim_kit:%kit% [sound] $success"
-            - "[close]"
+        - "[back]"
 
   back:
     slots: 15
@@ -46,7 +37,7 @@ items:
       - "<gray>Return to the previous menu."
     actions:
       any:
-        - "[open] context:true"
+        - "[back]"
         - "[sound] $click"
     priority:
       # No screen to return to when this GUI was opened directly (e.g. /kit <kitname>)

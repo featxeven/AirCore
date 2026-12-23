@@ -1,34 +1,33 @@
 package com.ftxeven.aircore.command.player.utilities;
 
 import com.ftxeven.aircore.command.BaseCommand;
-import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.service.item.ItemTextService;
+import net.kyori.adventure.text.Component;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 
-import java.util.Arrays;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
-/**
- * The shape shared by /itemname and /itemlore.
- */
-public abstract class ItemTextCommand extends BaseCommand {
+// "/itemname <set|reset>" and "/itemlore <add|set|remove|clear>"
+public final class ItemTextCommand extends BaseCommand {
 
-    private final String key;
     private final ItemTextService.Field field;
 
-    protected ItemTextCommand(Context ctx,
-                              String key,
-                              ItemTextService.Field field) {
+    private ItemTextCommand(Context ctx,
+                            String key,
+                            ItemTextService.Field field) {
         super(ctx, key);
-        this.key = key;
         this.field = field;
     }
 
-    @Override
-    public String permission() {
-        return Permissions.Command.of(key);
+    public static ItemTextCommand displayName(Context ctx) {
+        return new ItemTextCommand(ctx, "itemname", ItemTextService.Field.NAME);
+    }
+
+    public static ItemTextCommand lore(Context ctx) {
+        return new ItemTextCommand(ctx, "itemlore", ItemTextService.Field.LORE);
     }
 
     @Override
@@ -36,66 +35,169 @@ public abstract class ItemTextCommand extends BaseCommand {
         return true;
     }
 
-    // Arguments
-
-    // the config key of the typed action (e.g. "set"), or "" when it isn't one
-    protected final String actionOf(String[] args) {
-        return args.length == 0 ? "" : resolveAction(args[0]).orElse("");
+    @Override
+    public Arity arity(CommandSender sender,
+                       String[] args) {
+        return switch (action(args)) {
+            case "add" -> Arity.atLeast(2);
+            case "set" -> Arity.atLeast(field == ItemTextService.Field.NAME ? 2 : 3);
+            case "remove" -> Arity.exactly(2);
+            case "reset", "clear" -> Arity.exactly(1);
+            default -> Arity.atLeast(1);
+        };
     }
 
-    protected static String joinFrom(String[] args,
-                                     int from) {
-        return String.join(" ", Arrays.copyOfRange(args, from, args.length));
-    }
+    @Override
+    public void execute(Invocation invocation) {
+        Player player = invocation.player();
+        String action = action(invocation.args());
 
-    // Held item
-
-    protected final Optional<ItemStack> requireHeldItem(Player player) {
-        ItemStack held = player.getInventory().getItemInMainHand();
-        if (held.getType().isAir()) {
-            reply(player, "errors.no-item", Map.of());
-            return Optional.empty();
+        if (action.isEmpty()) {
+            sendUsage(invocation);
+            return;
         }
-        return Optional.of(held);
+
+        ItemStack item = player.getInventory().getItemInMainHand();
+
+        if (item.getType().isAir()) {
+            reply(player, "errors.no-item", Map.of());
+            return;
+        }
+
+        ItemMeta meta = item.getItemMeta();
+        Optional<Done> result = field == ItemTextService.Field.NAME
+                ? rename(player, action, meta, invocation.args())
+                : editLore(player, action, meta, invocation.args());
+
+        result.ifPresent(done -> {
+            item.setItemMeta(meta);
+            completeCooldown(invocation);
+            reply(player, done.suffix(), done.placeholders());
+        });
     }
 
-    // Player text
+    private Optional<Done> rename(Player player,
+                                  String action,
+                                  ItemMeta meta,
+                                  String[] args) {
+        if (action.equals("reset")) {
+            if (!meta.hasDisplayName()) {
+                return reject(player, "errors.not-set", Map.of());
+            }
+
+            meta.displayName(null);
+            return Optional.of(new Done("reset", Map.of()));
+        }
+
+        return validated(player, joinArgs(args, 1)).map(text -> {
+            meta.displayName(text.component());
+            return new Done("set", Map.of("name", text.tagged()));
+        });
+    }
+
+    private Optional<Done> editLore(Player player,
+                                    String action,
+                                    ItemMeta meta,
+                                    String[] args) {
+        List<Component> lore = meta.lore() == null ? new ArrayList<>() : new ArrayList<>(meta.lore());
+        String suffix;
+        int line = 0;
+
+        switch (action) {
+            case "add" -> {
+                int limit = configs().main().utilityDefaults().itemLore().maxLines();
+
+                if (limit >= 0 && lore.size() >= limit) {
+                    return reject(player, "errors.limit-reached",
+                            Map.of("count", String.valueOf(lore.size()), "limit", String.valueOf(limit)));
+                }
+
+                Optional<ItemTextService.Verdict.Valid> text = validated(player, joinArgs(args, 1));
+
+                if (text.isEmpty()) {
+                    return Optional.empty();
+                }
+
+                lore.add(text.get().component());
+                line = lore.size();
+                suffix = "added";
+            }
+            case "set", "remove" -> {
+                if (lore.isEmpty()) {
+                    return reject(player, "errors.no-lore", Map.of());
+                }
+
+                line = lineNumber(args[1]);
+
+                if (line < 1 || line > lore.size()) {
+                    return reject(player, "errors.invalid-line",
+                            Map.of("line", escapeUserInput(args[1]), "count", String.valueOf(lore.size())));
+                }
+
+                if (action.equals("remove")) {
+                    lore.remove(line - 1);
+                    suffix = "removed";
+                } else {
+                    Optional<ItemTextService.Verdict.Valid> text = validated(player, joinArgs(args, 2));
+
+                    if (text.isEmpty()) {
+                        return Optional.empty();
+                    }
+
+                    lore.set(line - 1, text.get().component());
+                    suffix = "set";
+                }
+            }
+            default -> {
+                if (lore.isEmpty()) {
+                    return reject(player, "errors.no-lore", Map.of());
+                }
+
+                lore.clear();
+                suffix = "cleared";
+            }
+        }
+
+        meta.lore(lore.isEmpty() ? null : lore);
+        return Optional.of(new Done(suffix, Map.of("line", String.valueOf(line))));
+    }
 
     // empty once the player has been told why the text was rejected
-    protected final Optional<ItemTextService.Verdict.Valid> validated(Player player,
-                                                                      String text) {
-        return switch (itemText().validate(player, field, text)) {
+    private Optional<ItemTextService.Verdict.Valid> validated(Player player,
+                                                              String text) {
+        return switch (services().itemText().validate(player, field, text)) {
             case ItemTextService.Verdict.Valid valid -> Optional.of(valid);
             case ItemTextService.Verdict.Invalid invalid -> {
-                sendRejection(player, invalid);
+                feedback().send(player, field.langKeyFor(invalid.reason()), rejection(invalid.reason(),
+                        invalid.plain(), services().itemText().rules(field).maxLength(),
+                        "text", invalid.tagged()));
                 yield Optional.empty();
             }
         };
     }
 
-    private void sendRejection(Player player,
-                               ItemTextService.Verdict.Invalid invalid) {
-        Map<String, String> placeholders = switch (invalid.reason()) {
-            case TOO_LONG -> Map.of(
-                    "length", String.valueOf(invalid.plain().length()),
-                    "max", String.valueOf(itemText().rules(field).maxLength())
-            );
-            case INVALID_FORMAT, BLACKLISTED -> Map.of("text", invalid.tagged());
-            case PROFANITY -> Map.of();
-        };
-        messenger().send(player, configs().lang().get(field.langKeyFor(invalid.reason())), placeholders);
+    private <T> Optional<T> reject(Player player,
+                                   String suffix,
+                                   Map<String, String> placeholders) {
+        reply(player, suffix, placeholders);
+        return Optional.empty();
     }
 
-    // Messages
-
-    // sends utilities.<command>.<suffix>
-    protected final void reply(Player player,
-                               String suffix,
-                               Map<String, String> placeholders) {
-        messenger().send(player, configs().lang().get(field.langBase() + "." + suffix), placeholders);
+    private void reply(Player player,
+                       String suffix,
+                       Map<String, String> placeholders) {
+        feedback().send(player, field.langBase() + "." + suffix, placeholders);
     }
 
-    private ItemTextService itemText() {
-        return services().itemText();
+    private static int lineNumber(String typed) {
+        try {
+            return Integer.parseInt(typed);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
+
+    // a successful edit: which line to send
+    private record Done(String suffix,
+                        Map<String, String> placeholders) {}
 }

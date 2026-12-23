@@ -1,62 +1,108 @@
 package com.ftxeven.aircore.command.admin;
 
 import com.ftxeven.aircore.AirCore;
-import com.ftxeven.aircore.command.CommandDispatcher;
-import com.ftxeven.aircore.core.command.CommandRegistry;
-import io.papermc.paper.command.brigadier.BasicCommand;
-import io.papermc.paper.command.brigadier.CommandSourceStack;
+import com.ftxeven.aircore.command.Feedback;
+import com.ftxeven.aircore.core.command.CommandHandler;
+import com.ftxeven.aircore.core.command.argument.Targets;
+import com.ftxeven.aircore.permission.Permissions;
+import com.ftxeven.aircore.util.Version;
+import org.bukkit.command.CommandSender;
 
 import java.util.List;
+import java.util.Map;
 
-public final class AdminCommand implements BasicCommand {
+public final class AdminCommand implements CommandHandler {
 
-    private final CommandRegistry registry;
-    private final CommandDispatcher dispatcher;
     private final AirCore plugin;
+    private final Feedback feedback;
+    private final List<CommandHandler> children;
 
-    public AdminCommand(AirCore plugin) {
+    public AdminCommand(AirCore plugin,
+                        Feedback feedback,
+                        Targets targets) {
         this.plugin = plugin;
-
-        this.registry = new CommandRegistry()
-                .register(new SubReload(plugin))
-                .register(new SubVersion(plugin))
-                .register(new SubAnnouncement(plugin))
-                .register(new SubVariable(plugin))
-                .register(new SubOpen(plugin))
-                .register(new SubMigrate(plugin))
-                .register(new SubTransfer(plugin));
-
-        this.dispatcher = new CommandDispatcher(
-                plugin.messenger(),
-                plugin.configs(),
-                plugin.services()
+        this.feedback = feedback;
+        this.children = List.of(
+                Subcommand.of(feedback, "reload", this::reload),
+                Subcommand.of(feedback, "version", this::version),
+                new AnnouncementCommand(plugin, feedback),
+                new VariableCommand(plugin, feedback, targets),
+                new OpenCommand(plugin, feedback, targets),
+                DataCommand.migrate(plugin, feedback),
+                DataCommand.transfer(plugin, feedback)
         );
     }
 
     @Override
-    public void execute(CommandSourceStack commandSourceStack,
-                        String[] args) {
-        dispatcher.dispatch(
-                registry,
-                commandSourceStack.getSender(),
-                "aircore",
-                args,
-                () -> sendUsage(commandSourceStack.getSender())
-        );
+    public String name() {
+        return "aircore";
     }
 
     @Override
-    public List<String> suggest(CommandSourceStack commandSourceStack,
-                                String[] args) {
-        return dispatcher.tabComplete(registry, commandSourceStack.getSender(), args);
+    public String description() {
+        return "Plugin management command.";
     }
 
+    // covers every subcommand
     @Override
     public String permission() {
-        return "aircore.admin";
+        return Permissions.ADMIN;
     }
 
-    private void sendUsage(org.bukkit.command.CommandSender sender) {
-        plugin.messenger().send(sender, plugin.configs().lang().get("general.commands.usage"));
+    @Override
+    public Arity arity(CommandSender sender) {
+        return Arity.ANY;
+    }
+
+    @Override
+    public String usage(CommandSender sender) {
+        return "/%label% <subcommand>";
+    }
+
+    @Override
+    public List<CommandHandler> children() {
+        return children;
+    }
+
+    // only reached when no subcommand matched
+    @Override
+    public void execute(Invocation invocation) {
+        feedback.send(invocation.sender(), "general.commands.usage");
+    }
+
+    private void reload(Invocation invocation) {
+        CommandSender sender = invocation.sender();
+        long start = System.currentTimeMillis();
+
+        if (!plugin.configs().reload()) {
+            feedback.send(sender, "errors.reload-failed");
+            return;
+        }
+
+        // GUIs first, so the custom commands module validates [open] against the GUIs as they are now
+        boolean guisReloaded = plugin.guis().reload();
+
+        plugin.modules().reload();
+        plugin.services().reload();
+
+        if (!guisReloaded) {
+            feedback.send(sender, "errors.reload-failed");
+            return;
+        }
+
+        feedback.send(sender, "general.commands.reload",
+                Map.of("time", String.valueOf(System.currentTimeMillis() - start)));
+    }
+
+    private void version(Invocation invocation) {
+        CommandSender sender = invocation.sender();
+        String current = plugin.getPluginMeta().getVersion();
+
+        feedback.send(sender, "general.commands.version", Map.of("version", current));
+
+        if (Version.isOutdated()) {
+            feedback.send(sender, "general.commands.outdated",
+                    Map.of("current", current, "latest", Version.getLatest()));
+        }
     }
 }

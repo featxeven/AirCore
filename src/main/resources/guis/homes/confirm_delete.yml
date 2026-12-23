@@ -60,16 +60,7 @@ items:
         #   flat [delete] type:home action expects a "home" context value to work.
         - "[delete] type:home"
         - "=is:valid_home [sound] $success"
-        - "[open] context:true"
-    priority:
-      # No screen to return to when this GUI was opened directly (e.g. /deletehome <home>)
-      - conditions:
-          - "%previous_gui% == null"
-        actions:
-          any:
-            - "[delete] type:home"
-            - "=is:valid_home [sound] $success"
-            - "[close]"
+        - "[back]"
 
   close:
     slots: 15
@@ -79,7 +70,7 @@ items:
       - "<gray>Return to the previous menu."
     actions:
       any:
-        - "[open] context:true"
+        - "[back]"
         - "[sound] $deny"
     priority:
       # No screen to return to when this GUI was opened directly (e.g. /kit <kitname>)

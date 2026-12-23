@@ -1,26 +1,16 @@
 package com.ftxeven.aircore.command.player.utilities;
 
 import com.ftxeven.aircore.command.BaseCommand;
-import com.ftxeven.aircore.core.command.CommandDispatch;
 import com.ftxeven.aircore.module.afk.AfkModule;
-import com.ftxeven.aircore.permission.Permissions;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
 
 public final class AfkCommand extends BaseCommand {
 
-    private static final String KEY = "afk";
-
     public AfkCommand(Context ctx) {
-        super(ctx, KEY);
-    }
-
-    @Override
-    public String permission() {
-        return Permissions.Command.of(KEY);
+        super(ctx, "afk");
     }
 
     @Override
@@ -29,69 +19,46 @@ public final class AfkCommand extends BaseCommand {
     }
 
     @Override
-    public int maxArgs() {
-        return reasonEnabled() ? -1 : 0;
+    public Arity arity(CommandSender sender) {
+        return reasonEnabled() ? Arity.ANY : Arity.NONE;
     }
 
     @Override
-    public String usage(CommandSender sender) {
-        return CommandDispatch.usage(config(), reasonEnabled());
-    }
-
-    @Override
-    public void execute(CommandSender sender,
-                        String label,
-                        String subLabel,
-                        String[] args) {
-        Player player = (Player) sender;
+    public void execute(Invocation invocation) {
+        Player player = invocation.player();
         AfkModule afk = modules().afk();
+        String typed = joinArgs(invocation.args(), 0).strip();
+        String reason = !reasonEnabled() || typed.isEmpty() || afk.isAfk(player.getUniqueId()) ? null : typed;
 
-        String reason = null;
-        if (!afk.isAfk(player.getUniqueId())) {
-            reason = joinReason(args);
-            if (reason != null && !acceptReason(afk, player, reason)) {
-                return;
-            }
-        }
-
-        AfkModule.ToggleResult result = afk.toggle(player, reason);
-        if (result instanceof AfkModule.ToggleResult.Restricted(String world)) {
-            messenger().send(player, configs().lang().get("errors.general.world-restricted"),
-                    Map.of("world", world));
+        if (reason != null && !accepts(afk, player, reason)) {
             return;
         }
-        completeCooldown(sender, args);
-    }
 
-    // Reason handling
+        if (afk.toggle(player, reason) instanceof AfkModule.ToggleResult.Restricted(String world)) {
+            feedback().send(player, "errors.general.world-restricted", Map.of("world", world));
+            return;
+        }
+
+        completeCooldown(invocation);
+    }
 
     private boolean reasonEnabled() {
         return configs().afk().reason().enabled();
     }
 
-    private @Nullable String joinReason(String[] args) {
-        if (!reasonEnabled() || args.length == 0) {
-            return null;
-        }
-        String joined = String.join(" ", args).strip();
-        return joined.isEmpty() ? null : joined;
-    }
-
     // tells the player why when the reason is rejected
-    private boolean acceptReason(AfkModule afk,
-                                 Player player,
-                                 String reason) {
+    private boolean accepts(AfkModule afk,
+                            Player player,
+                            String reason) {
         return switch (afk.validateReason(player, reason)) {
             case AfkModule.ReasonVerdict.Accepted ignored -> true;
             case AfkModule.ReasonVerdict.TooLong(int length, int max) -> {
-                messenger().send(player, configs().lang().get("afk.errors.too-long"), Map.of(
-                        "length", String.valueOf(length),
-                        "max", String.valueOf(max)
-                ));
+                feedback().send(player, "afk.errors.too-long",
+                        Map.of("length", String.valueOf(length), "max", String.valueOf(max)));
                 yield false;
             }
             case AfkModule.ReasonVerdict.Disallowed ignored -> {
-                messenger().send(player, configs().lang().get("afk.errors.profanity"));
+                feedback().send(player, "afk.errors.profanity");
                 yield false;
             }
         };

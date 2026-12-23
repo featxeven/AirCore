@@ -179,7 +179,7 @@ final class CommandRequirements {
 
         private Failure failure(List<String> message,
                                 Map<String, String> extra) {
-            Map<String, String> placeholders = new LinkedHashMap<>(context.placeholders());
+            Map<String, String> placeholders = new LinkedHashMap<>(context.display());
 
             placeholders.putAll(extra);
 

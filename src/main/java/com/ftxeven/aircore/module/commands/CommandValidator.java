@@ -1,8 +1,9 @@
 package com.ftxeven.aircore.module.commands;
 
-import com.ftxeven.aircore.core.action.ActionTokens;
-import com.ftxeven.aircore.core.command.DurationUnits;
+import com.ftxeven.aircore.core.action.ActionEngine;
+import com.ftxeven.aircore.core.command.argument.DurationUnits;
 import com.ftxeven.aircore.core.condition.ExprEvaluator;
+import com.ftxeven.aircore.core.gui.action.ActionArgs;
 import com.ftxeven.aircore.module.announcements.AnnouncementsModule;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.ActionNode;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.ArgDef;
@@ -267,7 +268,7 @@ final class CommandValidator {
                            Set<String> errors) {
         checkRefs(raw, args, errors);
 
-        Line line = Line.parse(raw);
+        ActionEngine.Line line = ActionEngine.Line.target(raw);
 
         if (line == null) {
             errors.add("malformed action '" + raw + "' - expected it to start with '[key]'");
@@ -311,7 +312,7 @@ final class CommandValidator {
 
     private void checkOpen(String params,
                            Set<String> errors) {
-        String gui = ActionTokens.parse(params).get("gui");
+        String gui = ActionArgs.parse(params).get("gui");
 
         if (gui == null || gui.isBlank()) {
             errors.add("[open] action requires 'gui:<id>'");
@@ -326,7 +327,7 @@ final class CommandValidator {
     private void checkVariable(String params,
                                Sender sender,
                                Set<String> errors) {
-        Map<String, String> tokens = ActionTokens.parse(params);
+        Map<String, String> tokens = ActionArgs.parse(params);
         String key = tokens.get("key");
 
         if (key == null || key.isBlank()) {
@@ -384,7 +385,7 @@ final class CommandValidator {
 
     private void checkAnnounce(String params,
                                Set<String> errors) {
-        String id = ActionTokens.parse(params).get("id");
+        String id = ActionArgs.parse(params).get("id");
 
         if (id == null || id.isBlank()) {
             errors.add("[announce] action requires 'id:<announcement>'");
@@ -456,47 +457,5 @@ final class CommandValidator {
         args.values().forEach(arg -> names.add(arg.name()));
 
         return " (args: " + String.join(", ", names) + ")";
-    }
-
-    // an action line, seen through its =flag / !=flag prefixes and any [delay] N wrapper
-    private record Line(String key,
-                        String args) {
-
-        static @Nullable Line parse(String raw) {
-            String rest = raw.strip();
-
-            while (rest.startsWith("=") || rest.startsWith("!=")) {
-                int space = rest.indexOf(' ');
-
-                if (space < 0) {
-                    return null;
-                }
-
-                rest = rest.substring(space + 1).stripLeading();
-            }
-
-            int close = rest.indexOf(']');
-
-            if (!rest.startsWith("[") || close < 0) {
-                return null;
-            }
-
-            String key = rest.substring(1, close).strip().toLowerCase(Locale.ROOT);
-            String args = rest.substring(close + 1).strip();
-
-            if (key.isEmpty()) {
-                return null;
-            }
-
-            if (!key.equals("delay")) {
-                return new Line(key, args);
-            }
-
-            int space = args.indexOf(' ');
-
-            return space < 0
-                    ? null
-                    : parse(args.substring(space + 1));
-        }
     }
 }

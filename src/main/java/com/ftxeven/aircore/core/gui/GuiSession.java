@@ -5,15 +5,24 @@ import com.ftxeven.aircore.core.gui.config.GuiSettings;
 import com.ftxeven.aircore.core.gui.config.ItemConfig;
 import com.ftxeven.aircore.core.gui.dialog.DialogState;
 import com.ftxeven.aircore.core.gui.inventory.Canvas;
+import com.ftxeven.aircore.core.gui.inventory.LiveContainer;
 import com.ftxeven.aircore.core.gui.nav.BackLink;
 import com.ftxeven.aircore.core.gui.nav.ScreenKey;
 import com.ftxeven.aircore.core.gui.render.Items;
 import com.ftxeven.aircore.util.Cooldowns;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
+import net.kyori.adventure.text.Component;
 import org.bukkit.inventory.Inventory;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
 
 public final class GuiSession {
@@ -37,6 +46,7 @@ public final class GuiSession {
     private GuiConfig shown;
     private int shownPage = -1;
     private Canvas canvas;
+    private @Nullable Component title;
     private final DialogState dialog = new DialogState();
     private final Map<String, String> placeholders;
     private Function<String, String> flagResolver;
@@ -55,6 +65,7 @@ public final class GuiSession {
     private volatile boolean awaitingPrompt = false;
     private @Nullable ScheduledTask refreshTask;
     private @Nullable ScheduledTask animationTask;
+    private @Nullable LiveContainer liveContainer;
 
     public GuiSession(UUID viewer,
                       GuiConfig definition,
@@ -80,6 +91,15 @@ public final class GuiSession {
 
     public void canvas(Canvas canvas) {
         this.canvas = canvas;
+    }
+
+    // the title the client is showing
+    public @Nullable Component title() {
+        return title;
+    }
+
+    public void title(Component title) {
+        this.title = title;
     }
 
     public DialogState dialog() {
@@ -123,6 +143,23 @@ public final class GuiSession {
                               @Nullable String entryId,
                               @Nullable String kind
     ) {
+    }
+
+    // Live container
+
+    public void attachLiveContainer(LiveContainer liveContainer) {
+        this.liveContainer = liveContainer;
+    }
+
+    public @Nullable LiveContainer liveContainer() {
+        return liveContainer;
+    }
+
+    // writes what the window holds back to where it came from
+    public void settle() {
+        if (liveContainer != null) {
+            liveContainer.reconcile(this);
+        }
     }
 
     private void showPage() {
@@ -238,6 +275,7 @@ public final class GuiSession {
     }
 
     public void deactivate() {
+        settle();
         active = false;
 
         if (refreshTask != null) {
@@ -248,6 +286,11 @@ public final class GuiSession {
         if (animationTask != null) {
             animationTask.cancel();
             animationTask = null;
+        }
+
+        if (liveContainer != null) {
+            liveContainer.close();
+            liveContainer = null;
         }
     }
 

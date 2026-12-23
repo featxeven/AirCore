@@ -1,8 +1,8 @@
 package com.ftxeven.aircore.module.commands;
 
-import com.ftxeven.aircore.command.player.Selectors;
 import com.ftxeven.aircore.config.BaseFolderConfig;
 import com.ftxeven.aircore.config.MapLists;
+import com.ftxeven.aircore.core.command.argument.Targets.Selector;
 import com.ftxeven.aircore.module.economy.worth.MatchRules;
 import com.ftxeven.aircore.permission.Permissions;
 import org.bukkit.configuration.ConfigurationSection;
@@ -218,10 +218,10 @@ public final class CustomCommandsConfig extends BaseFolderConfig {
             errors.add(where + " is a CHOICE and needs 'values'");
         }
 
-        Set<SelectorKind> selectors = readSelectors(sec.get("selectors"), where, errors);
+        Set<Selector> selectors = readSelectors(sec.get("selectors"), where, errors);
         if (!selectors.isEmpty() && !type.isPlayer()) {
             errors.add(where + ": 'selectors' only works on ONLINE_PLAYER and DATABASE_PLAYER");
-        } else if (selectors.contains(SelectorKind.SERVER) && type != ArgType.DATABASE_PLAYER) {
+        } else if (selectors.contains(Selector.SERVER) && type != ArgType.DATABASE_PLAYER) {
             errors.add(where + ": the SERVER selector only works on DATABASE_PLAYER");
         }
 
@@ -254,18 +254,18 @@ public final class CustomCommandsConfig extends BaseFolderConfig {
                 max);
     }
 
-    private Set<SelectorKind> readSelectors(@Nullable Object raw,
-                                            String where,
-                                            List<String> errors) {
-        Set<SelectorKind> selectors = new HashSet<>();
+    private Set<Selector> readSelectors(@Nullable Object raw,
+                                        String where,
+                                        List<String> errors) {
+        Set<Selector> selectors = new HashSet<>();
 
         for (String token : asStrings(raw)) {
-            SelectorKind kind = parseEnum(SelectorKind.class, token);
+            Selector selector = parseEnum(Selector.class, token);
 
-            if (kind == null) {
+            if (selector == null) {
                 errors.add(where + ": unknown selector '" + token + "' (use ALL or SERVER)");
             } else {
-                selectors.add(kind);
+                selectors.add(selector);
             }
         }
 
@@ -587,22 +587,6 @@ public final class CustomCommandsConfig extends BaseFolderConfig {
         }
     }
 
-    // key is the token name in the main commands.yml > selectors
-    public enum SelectorKind {
-        ALL(Selectors.ALL),
-        SERVER(Selectors.SERVER);
-
-        private final String key;
-
-        SelectorKind(String key) {
-            this.key = key;
-        }
-
-        public String key() {
-            return key;
-        }
-    }
-
     // min/max meaning depends on the type: length (STRING, TEXT), value (INTEGER, DOUBLE), seconds (DURATION)
     public record ArgDef(String name,
                          ArgType type,
@@ -610,7 +594,7 @@ public final class CustomCommandsConfig extends BaseFolderConfig {
                          @Nullable String defaultValue,
                          boolean optional,
                          @Nullable String permission,
-                         Set<SelectorKind> selectors,
+                         Set<Selector> selectors,
                          List<String> tabComplete,
                          @Nullable List<String> message,
                          @Nullable Double min,

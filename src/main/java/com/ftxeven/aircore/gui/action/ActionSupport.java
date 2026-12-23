@@ -1,6 +1,6 @@
 package com.ftxeven.aircore.gui.action;
 
-import com.ftxeven.aircore.command.player.PlayerTargetResolver;
+import com.ftxeven.aircore.command.player.PlayerLookup;
 import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.core.action.ActionTokens;
 import com.ftxeven.aircore.core.gui.GuiManager;
@@ -31,7 +31,7 @@ public final class ActionSupport {
 
     public static @Nullable Player resolveOnlineTarget(GuiActionContext context,
                                                        ConfigManager configs,
-                                                       PlayerTargetResolver resolver,
+                                                       PlayerLookup resolver,
                                                        @Nullable String token) {
         if (token == null || token.isBlank()) {
             context.logger().warning("Action on item '" + context.itemKey() + "' in GUI '" + context.guiId()

@@ -2,7 +2,7 @@ package com.ftxeven.aircore.gui;
 
 import com.ftxeven.aircore.command.Feedback;
 import com.ftxeven.aircore.command.Scopes;
-import com.ftxeven.aircore.command.player.PlayerTargetResolver;
+import com.ftxeven.aircore.command.player.PlayerLookup;
 import com.ftxeven.aircore.command.player.Selectors;
 import com.ftxeven.aircore.command.player.utilities.LiveActionRunner;
 import com.ftxeven.aircore.config.ConfigManager;
@@ -99,7 +99,7 @@ public final class PluginGuiManager {
                                  ServiceManager services,
                                  ModuleManager modules,
                                  Messenger messenger) {
-        PlayerTargetResolver resolver = new PlayerTargetResolver(services.players(), configs::main);
+        PlayerLookup resolver = new PlayerLookup(services.players(), configs::main);
         Selectors selectors = new Selectors(() -> configs.commands().selectors());
         Feedback feedback = new Feedback(configs, messenger, services);
         Scopes scopes = new Scopes(configs, messenger, services, resolver, selectors, feedback);

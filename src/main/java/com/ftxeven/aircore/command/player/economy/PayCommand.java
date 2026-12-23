@@ -1,45 +1,27 @@
 package com.ftxeven.aircore.command.player.economy;
 
 import com.ftxeven.aircore.command.BaseCommand;
-import com.ftxeven.aircore.command.ConfirmationFlow;
+import com.ftxeven.aircore.command.Screens;
 import com.ftxeven.aircore.core.gui.GuiSession;
-import com.ftxeven.aircore.gui.PluginGuiManager;
+import com.ftxeven.aircore.gui.GuiIds;
 import com.ftxeven.aircore.gui.action.RequestAction;
 import com.ftxeven.aircore.gui.render.GuiFlags;
 import com.ftxeven.aircore.module.economy.EconomyModule;
 import com.ftxeven.aircore.module.economy.pay.PayHandler;
-import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.util.Scheduler;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.UUID;
-import java.util.function.DoubleConsumer;
-import java.util.function.Supplier;
 
 public final class PayCommand extends BaseCommand {
 
     private static final String KEY = "pay";
-    private static final String CONFIRMATION_TYPE = "pay";
 
-    private final Supplier<EconomyModule> economyModule;
-    private final ConfirmationFlow confirmations;
-
-    public PayCommand(Context ctx,
-                      Supplier<EconomyModule> economyModule,
-                      PluginGuiManager guis) {
+    public PayCommand(Context ctx) {
         super(ctx, KEY);
-        this.economyModule = economyModule;
-        this.confirmations = new ConfirmationFlow(guis);
-    }
-
-    @Override
-    public String permission() {
-        return Permissions.Command.of(KEY);
     }
 
     @Override
@@ -48,111 +30,88 @@ public final class PayCommand extends BaseCommand {
     }
 
     @Override
-    public int minArgs() {
-        return 2;
+    public Arity arity(CommandSender sender) {
+        return Arity.exactly(2);
     }
 
     @Override
-    public int maxArgs() {
-        return 2;
+    public void execute(Invocation invocation) {
+        Player payer = invocation.player();
+
+        withPlayer(payer, invocation.args()[0], access(), (target, profile) -> {
+            OptionalDouble amount = modules().economy().formatter().parse(invocation.args()[1]);
+
+            if (amount.isEmpty()) {
+                feedback().send(payer, "errors.general.invalid-amount");
+                return;
+            }
+
+            prepare(invocation, target.uuid(), amount.getAsDouble());
+        });
     }
 
-    @Override
-    public void execute(CommandSender sender,
-                        String label,
-                        String subLabel,
-                        String[] args) {
-        Player player = (Player) sender;
-        String targetToken = args[0];
+    private void prepare(Invocation invocation,
+                         UUID target,
+                         double amount) {
+        Player payer = invocation.player();
 
-        resolveTarget(sender, targetToken, target ->
-                withAmount(sender, args, amount -> proceed(player, target.uuid(), amount, args)));
-    }
-
-    private void withAmount(CommandSender sender,
-                            String[] args,
-                            DoubleConsumer onValid) {
-        OptionalDouble parsedAmount = economyModule.get().formatter().parse(args[1]);
-        if (parsedAmount.isEmpty()) {
-            messenger().send(sender, configs().lang().get("errors.general.invalid-amount"));
-            return;
-        }
-        onValid.accept(parsedAmount.getAsDouble());
-    }
-
-    // Confirmation flow
-
-    private void proceed(Player sender,
-                         UUID targetUuid,
-                         double amount,
-                         String[] args) {
-        Scheduler.continueOn(sender,
-                economyModule.get().balances().prepare(sender.getUniqueId(), targetUuid),
+        Scheduler.continueOn(payer,
+                modules().economy().balances().prepare(payer.getUniqueId(), target),
                 (ignored, error) -> {
-                    if (!sender.isOnline()) {
+                    if (!payer.isOnline()) {
                         return;
                     }
+
                     if (error != null) {
-                        messenger().send(sender, configs().lang().get("errors.database"));
-                        return;
+                        feedback().send(payer, "errors.database");
+                    } else {
+                        confirm(invocation, target, amount);
                     }
-                    proceedPrepared(sender, targetUuid, amount, args);
                 });
     }
 
-    private void proceedPrepared(Player sender,
-                                 UUID targetUuid,
-                                 double amount,
-                                 String[] args) {
-        Map<String, String> placeholders = confirmationPlaceholders(sender, targetUuid, amount);
-        confirmations.gated(ctx, sender, CONFIRMATION_TYPE, new PendingPayment(targetUuid, amount),
-                economyModule.get().payConfirmationRequired(sender),
-                () -> previewBlocked(sender, targetUuid, amount, args),
-                config().gui("confirm", args),
-                Map.of(GuiSession.ATTR_TARGET, targetUuid, RequestAction.ATTR_AMOUNT, amount),
-                placeholders,
-                GuiFlags.forPay(sender, economyModule.get(), targetUuid, amount),
-                configs().economy().pay().confirmationTimeout(),
-                "economy.pay.confirmation.request", "economy.pay.confirmation.expired",
-                () -> applyPayment(sender, targetUuid, amount, args));
-    }
+    private void confirm(Invocation invocation,
+                         UUID target,
+                         double amount) {
+        Player payer = invocation.player();
+        EconomyModule economy = modules().economy();
 
-    private Optional<Runnable> previewBlocked(Player sender,
-                                              UUID targetUuid,
-                                              double amount,
-                                              String[] args) {
-        return economyModule.get().pay().preview(sender, targetUuid, amount)
-                .map(verdict -> (Runnable) () -> PayHandler.respond(messenger(), configs(),
-                        economyModule.get().formatter(), sender, targetUuid, verdict, services().players(),
-                        () -> completeCooldown(sender, args)));
-    }
-
-    private Map<String, String> confirmationPlaceholders(Player player,
-                                                         UUID targetUuid,
-                                                         double amount) {
-        Map<String, String> placeholders = new LinkedHashMap<>();
-        services().players().formatDisplayName(placeholders, "target", targetUuid);
-        EconomyModule economy = economyModule.get();
+        Map<String, String> placeholders = feedback().targetPlaceholders(target);
         economy.formatter().formatInto(placeholders, "amount", amount);
-        double tax = economy.pay().tax(player, amount);
-        economy.formatter().formatOptionalInto(placeholders, "tax", tax, "placeholders.empty.tax");
+        economy.formatter().formatOptionalInto(placeholders, "tax", economy.pay().tax(payer, amount),
+                "placeholders.empty.tax");
 
-        return placeholders;
+        screens().confirm(payer,
+                economy.payConfirmationRequired(payer),
+                new Screens.Request(
+                        KEY,
+                        new Payment(target, amount),
+                        configs().economy().pay().confirmationTimeout(),
+                        "economy.pay.confirmation.request",
+                        "economy.pay.confirmation.expired"
+                ),
+                new Screens.Screen(
+                        GuiIds.CONFIRM_PAY,
+                        Map.of(GuiSession.ATTR_TARGET, target, RequestAction.ATTR_AMOUNT, amount),
+                        placeholders,
+                        GuiFlags.forPay(payer, economy, target, amount)
+                ),
+                () -> economy.pay().preview(payer, target, amount)
+                        .map(verdict -> (Runnable) () -> respond(invocation, target, verdict)),
+                () -> {
+                    PayHandler.Verdict verdict = economy.pay().pay(payer, target, amount);
+                    respond(invocation, target, verdict);
+                    economy.pay().notifyIfAfk(payer, target, verdict);
+                });
     }
 
-    // Applying
-
-    private void applyPayment(Player sender,
-                              UUID targetUuid,
-                              double amount,
-                              String[] args) {
-        PayHandler pay = economyModule.get().pay();
-        PayHandler.Verdict verdict = pay.pay(sender, targetUuid, amount);
-        PayHandler.respond(messenger(), configs(), economyModule.get().formatter(), sender, targetUuid, verdict,
-                services().players(), () -> completeCooldown(sender, args));
-        pay.notifyIfAfk(sender, targetUuid, verdict);
+    private void respond(Invocation invocation,
+                         UUID target,
+                         PayHandler.Verdict verdict) {
+        PayHandler.respond(messenger(), configs(), modules().economy().formatter(), invocation.player(), target,
+                verdict, services().players(), () -> completeCooldown(invocation));
     }
 
-    private record PendingPayment(UUID targetUuid,
-                                  double amount) {}
+    private record Payment(UUID target,
+                           double amount) {}
 }

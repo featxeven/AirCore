@@ -1,6 +1,6 @@
 package com.ftxeven.aircore.gui.action;
 
-import com.ftxeven.aircore.command.player.PlayerTargetResolver;
+import com.ftxeven.aircore.command.player.PlayerLookup;
 import com.ftxeven.aircore.command.player.Selectors;
 import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.core.action.ActionArgs;
@@ -41,14 +41,14 @@ public final class RequestAction implements ConfirmableAction {
     private final ConfigManager configs;
     private final Supplier<TeleportModule> teleport;
     private final Supplier<EconomyModule> economy;
-    private final PlayerTargetResolver resolver;
+    private final PlayerLookup resolver;
     private final Selectors selectors;
     private final ServiceManager services;
 
     public RequestAction(ConfigManager configs,
                          Supplier<TeleportModule> teleport,
                          Supplier<EconomyModule> economy,
-                         PlayerTargetResolver resolver,
+                         PlayerLookup resolver,
                          Selectors selectors,
                          ServiceManager services) {
         this.configs = configs;

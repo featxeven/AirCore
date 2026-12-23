@@ -1,8 +1,8 @@
 package com.ftxeven.aircore.module.commands;
 
-import com.ftxeven.aircore.core.action.ActionContext;
-import com.ftxeven.aircore.core.command.DurationUnits;
-import com.ftxeven.aircore.core.condition.FlagGate;
+import com.ftxeven.aircore.core.action.ActionScope;
+import com.ftxeven.aircore.core.command.argument.DurationUnits;
+import com.ftxeven.aircore.core.gui.render.Lines;
 import com.ftxeven.aircore.gui.render.GuiFlags;
 import com.ftxeven.aircore.service.PlayerService;
 import com.ftxeven.aircore.util.Messenger;
@@ -20,16 +20,16 @@ import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-// What the actions of one run of a command see
+// what the actions of one run of a command see
 record CommandActionContext(CommandSender sender,
                             Messenger messenger,
                             Logger logger,
                             String path,
                             Map<String, String> placeholders,
-                            Map<String, String> raw,
+                            Map<String, String> display,
                             ArgParser.Result.Parsed args,
                             Function<String, String> flagResolver,
-                            double ticksPerUnit) implements ActionContext {
+                            int ticksPerUnit) implements ActionScope {
 
     // %arg_<name>:<papi>%, a PlaceholderAPI placeholder read for the player an arg matched
     private static final String ARG_PAPI = "arg_([^%:\\s]+):([^%]*)";
@@ -55,18 +55,18 @@ record CommandActionContext(CommandSender sender,
                                    String path,
                                    Messenger messenger,
                                    Logger logger) {
-        Map<String, String> shown = new LinkedHashMap<>(base);
         Map<String, String> raw = new LinkedHashMap<>(base);
+        Map<String, String> shown = new LinkedHashMap<>(base);
 
-        shown.putAll(args.placeholders());
         raw.putAll(args.raw());
+        shown.putAll(args.placeholders());
 
-        // the same flags a GUI item resolves =has: / =is: / =can: against; the console has none
+        // the same flags a GUI item resolves =has: / =is: / =can: against, the console has none
         Function<String, String> flags = sender instanceof Player player
                 ? GuiFlags.builder(player).build()
-                : FlagGate.NO_FLAGS;
+                : Lines.NO_FLAGS;
 
-        return new CommandActionContext(sender, messenger, logger, path, shown, raw, args, flags, 1);
+        return new CommandActionContext(sender, messenger, logger, path, raw, shown, args, flags, 1);
     }
 
     @Override
@@ -76,7 +76,7 @@ record CommandActionContext(CommandSender sender,
 
     @Override
     public Function<String, String> placeholderResolver() {
-        Function<String, String> plain = Placeholders.resolver(sender, raw);
+        Function<String, String> plain = Placeholders.resolver(sender, placeholders);
 
         return key -> {
             Matcher papi = PAPI_KEY.matcher(key);
@@ -90,12 +90,12 @@ record CommandActionContext(CommandSender sender,
     // text as typed: for commands, conditions and values written to variables
     @Override
     public String resolve(String text) {
-        return Placeholders.apply(sender, expand(text), raw);
+        return Placeholders.apply(sender, expand(text), placeholders);
     }
 
-    // text that ends up shown to players (announcements): typed text has its tags escaped
-    String display(String text) {
-        return Placeholders.apply(sender, expand(text), placeholders);
+    // text that ends up shown to players: typed text has its tags escaped
+    String render(String text) {
+        return Placeholders.apply(sender, expand(text), display);
     }
 
     // reads every %arg_<name>:<papi>% in text, which Placeholders can't match on its own
@@ -104,26 +104,27 @@ record CommandActionContext(CommandSender sender,
                 Matcher.quoteReplacement(papi(match.group(1), match.group(2))));
     }
 
-    // the same run, for an action whose times are written in seconds (title, subtitle, bossbar)
+    // the same run, for an action whose times are written in seconds
     CommandActionContext inSeconds() {
-        return new CommandActionContext(
-                sender, messenger, logger, path, placeholders, raw, args, flagResolver, DurationUnits.TICKS_PER_SECOND);
+        return new CommandActionContext(sender, messenger, logger, path, placeholders, display, args, flagResolver,
+                (int) DurationUnits.TICKS_PER_SECOND);
     }
 
     // the same run, with more placeholders (the player of an 'each' round)
     CommandActionContext with(Map<String, String> extra) {
-        Map<String, String> shown = new LinkedHashMap<>(placeholders);
-        Map<String, String> unescaped = new LinkedHashMap<>(raw);
+        Map<String, String> raw = new LinkedHashMap<>(placeholders);
+        Map<String, String> shown = new LinkedHashMap<>(display);
 
+        raw.putAll(extra);
         shown.putAll(extra);
-        unescaped.putAll(extra);
 
-        return new CommandActionContext(sender, messenger, logger, path, shown, unescaped, args, flagResolver, ticksPerUnit);
+        return new CommandActionContext(sender, messenger, logger, path, raw, shown, args, flagResolver, ticksPerUnit);
     }
 
     // the same run, shown to someone else
     CommandActionContext to(CommandSender recipient) {
-        return new CommandActionContext(recipient, messenger, logger, path, placeholders, raw, args, flagResolver, ticksPerUnit);
+        return new CommandActionContext(recipient, messenger, logger, path, placeholders, display, args, flagResolver,
+                ticksPerUnit);
     }
 
     // empty unless the arg matched exactly one player

@@ -1,107 +1,96 @@
 package com.ftxeven.aircore.module.commands;
 
-import com.ftxeven.aircore.command.TabSources;
-import com.ftxeven.aircore.command.player.Selectors;
-import com.ftxeven.aircore.core.command.DynamicCommand;
-import com.ftxeven.aircore.core.command.tabcomplete.TabPosition;
-import com.ftxeven.aircore.core.command.tabcomplete.TabPosition.EntriesPosition;
-import com.ftxeven.aircore.core.command.tabcomplete.TabPosition.TabEntry;
-import com.ftxeven.aircore.core.command.tabcomplete.TabSourceRegistry;
+import com.ftxeven.aircore.command.PluginTabSources;
+import com.ftxeven.aircore.core.command.CommandSpec;
+import com.ftxeven.aircore.core.command.CommandSpec.TabEntry;
+import com.ftxeven.aircore.core.command.CommandSpec.TabPosition;
+import com.ftxeven.aircore.core.command.argument.Targets.Selector;
+import com.ftxeven.aircore.core.command.tabcomplete.TabSources;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.ArgDef;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.ArgType;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.CommandDef;
-import com.ftxeven.aircore.module.commands.CustomCommandsConfig.SelectorKind;
 import com.ftxeven.aircore.permission.Permissions;
+import com.ftxeven.aircore.util.MiniText;
 import org.bukkit.command.CommandSender;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-// what a command looks like to whoever is typing it: only what the sender is allowed to use
+// what a custom command looks like to whoever is typing it
 final class CommandSyntax {
 
     private CommandSyntax() {
     }
 
-    static boolean allowed(CommandDef def,
-                           CommandSender sender) {
-        return def.permission() == null || sender.hasPermission(def.permission());
+    static String permission(CommandDef def,
+                             Selector selector) {
+        return selector == Selector.ALL
+                ? Permissions.Command.all(def.path())
+                : Permissions.Command.server(def.path());
     }
 
-    static List<CommandDef> visible(CommandDef def,
-                                    CommandSender sender) {
-        return def.subcommands().values().stream()
-                .filter(sub -> allowed(sub, sender))
-                .toList();
-    }
-
-    // /<label> [<sub> ...] <subcommands|...> <required> [optional or default]
-    static String usage(String label,
-                        List<CommandDef> chain,
+    // /<label> [<sub> ...] <subcommands|...> <required> [optional], only what the sender may use
+    static String usage(CommandDef def,
                         CommandSender sender) {
-        CommandDef def = chain.getLast();
-        StringBuilder usage = new StringBuilder("/").append(label);
-
-        for (int i = 1; i < chain.size(); i++) {
-            usage.append(' ').append(chain.get(i).name());
-        }
-
-        List<CommandDef> subs = visible(def, sender);
+        StringBuilder usage = new StringBuilder("/%label% %sublabel%");
+        List<String> subs = def.subcommands().values().stream()
+                .filter(sub -> allowed(sub.permission(), sender))
+                .map(CommandDef::name)
+                .toList();
 
         if (!subs.isEmpty()) {
             // a parent with actions of its own can be typed alone
             boolean optional = !def.actions().isEmpty();
 
             usage.append(optional ? " [" : " <")
-                    .append(String.join("|", subs.stream().map(CommandDef::name).toList()))
+                    .append(String.join("|", subs))
                     .append(optional ? ']' : '>');
         }
 
         for (ArgDef arg : def.args()) {
-            if (arg.optional() && arg.permission() != null && !sender.hasPermission(arg.permission())) {
-                continue;
+            // args are read by position, so nothing from here on can be typed
+            if (arg.optional() && !allowed(arg.permission(), sender)) {
+                break;
             }
 
             String shown = arg.type() == ArgType.CHOICE
                     ? String.join("|", arg.values())
                     : arg.name();
+            boolean required = ArgParser.required(arg, sender);
 
-            usage.append(arg.optional() ? " [" : " <").append(shown).append(arg.optional() ? ']' : '>');
+            usage.append(required ? " <" : " [").append(shown).append(required ? '>' : ']');
         }
 
-        return usage.toString();
+        return MiniText.mini().escapeTags(usage.toString());
     }
 
-    // The tab-complete of a command's args as the engine reads it: each arg suggests what its type does, what its own
-    // 'tab-complete' lists and its selectors, each behind the permission it needs. A selector suggests the token
-    // Selectors holds for it, the same one the SELECTOR source gives
-    static DynamicCommand tabs(CommandDef def,
-                               Selectors selectors) {
+    // the part core reads: labels, and what each arg suggests behind the permission it needs
+    static CommandSpec spec(CommandDef def) {
         Map<Integer, TabPosition> positions = new LinkedHashMap<>();
 
         for (int i = 0; i < def.args().size(); i++) {
-            List<TabEntry> entries = entries(def, def.args().get(i), selectors);
+            List<TabEntry> entries = entries(def, def.args().get(i));
 
             if (!entries.isEmpty()) {
-                positions.put(i + 1, new EntriesPosition(entries));
+                positions.put(i + 1, TabPosition.of(entries));
             }
         }
 
-        return new DynamicCommand(true, def.name(), def.aliases(), "", "", Map.of(), Map.of(), positions);
+        return new CommandSpec(true, def.name(), def.aliases(), "", "", Map.of(), Map.of(), positions);
     }
 
     private static List<TabEntry> entries(CommandDef def,
-                                          ArgDef arg,
-                                          Selectors selectors) {
+                                          ArgDef arg) {
         String requires = arg.permission() != null ? arg.permission() : "";
         List<TabEntry> entries = new ArrayList<>();
         List<String> literals = new ArrayList<>();
 
         switch (arg.type()) {
-            case ONLINE_PLAYER, DATABASE_PLAYER -> entries.add(entry(List.of(TabSourceRegistry.ONLINE_PLAYERS), requires));
-            case WORLD -> entries.add(entry(List.of(TabSources.WORLD_IDS), requires));
+            case ONLINE_PLAYER, DATABASE_PLAYER -> entries.add(entry(List.of(TabSources.ONLINE_PLAYERS), requires));
+            case WORLD -> entries.add(entry(List.of(PluginTabSources.WORLD_IDS), requires));
             case BOOLEAN -> literals.addAll(List.of("true", "false"));
             case CHOICE -> literals.addAll(arg.values());
             default -> {
@@ -114,15 +103,16 @@ final class CommandSyntax {
             entries.add(entry(literals, requires));
         }
 
-        for (SelectorKind selector : arg.selectors()) {
-            String permission = selector == SelectorKind.ALL
-                    ? Permissions.Command.all(def.path())
-                    : Permissions.Command.server(def.path());
-
-            selectors.token(selector.key()).ifPresent(token -> entries.add(entry(List.of(token), permission)));
+        for (Selector selector : arg.selectors()) {
+            entries.add(entry(List.of("SELECTOR:" + selector.key()), permission(def, selector)));
         }
 
         return entries;
+    }
+
+    private static boolean allowed(@Nullable String permission,
+                                   CommandSender sender) {
+        return permission == null || sender.hasPermission(permission);
     }
 
     private static TabEntry entry(List<String> sources,

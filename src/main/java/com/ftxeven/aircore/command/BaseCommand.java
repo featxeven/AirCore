@@ -1,159 +1,88 @@
 package com.ftxeven.aircore.command;
 
-import com.ftxeven.aircore.command.Scopes.LiveScope;
-import com.ftxeven.aircore.command.Scopes.Scope;
-import com.ftxeven.aircore.command.Scopes.ScopeAccess;
-import com.ftxeven.aircore.command.player.PlayerTargetResolver;
-import com.ftxeven.aircore.command.player.Selectors;
 import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.config.MainConfig;
-import com.ftxeven.aircore.core.command.CommandDispatch;
-import com.ftxeven.aircore.core.command.CommandHandler;
-import com.ftxeven.aircore.core.command.DynamicCommand;
+import com.ftxeven.aircore.core.command.ConfiguredCommand;
+import com.ftxeven.aircore.core.command.argument.DurationUnits;
+import com.ftxeven.aircore.core.command.argument.Targets;
+import com.ftxeven.aircore.core.command.argument.Targets.Access;
+import com.ftxeven.aircore.core.command.argument.Targets.Target;
 import com.ftxeven.aircore.core.command.tabcomplete.TabCompleteEngine;
+import com.ftxeven.aircore.gui.PluginGuiManager;
+import com.ftxeven.aircore.model.PlayerProfile;
 import com.ftxeven.aircore.module.ModuleManager;
+import com.ftxeven.aircore.module.NameValidator;
+import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.service.ServiceManager;
 import com.ftxeven.aircore.util.Messenger;
 import com.ftxeven.aircore.util.MiniText;
+import com.ftxeven.aircore.util.Scheduler;
+import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
-public abstract class BaseCommand implements CommandHandler {
+// the base of every player command
+public abstract class BaseCommand extends ConfiguredCommand {
 
-    public record Context(
-            ConfigManager configs,
-            Messenger messenger,
-            ServiceManager services,
-            ModuleManager modules,
-            PlayerTargetResolver resolver,
-            TabCompleteEngine tabCompleteEngine,
-            Selectors selectors,
-            Feedback feedback,
-            Scopes scopes
-    ) {}
+    private final Context ctx;
+    private final String key;
+    private final Access access;
 
-    /**
-     * The optional enable/disable argument of toggle commands, which forces a state instead of flipping it.
-     */
-    public enum ForcedState {
-
-        TOGGLE,
-        ENABLE,
-        DISABLE;
-
-        private static final String ENABLE_WORD = "enable";
-        private static final String DISABLE_WORD = "disable";
-        private static final List<String> WORDS = List.of(ENABLE_WORD, DISABLE_WORD);
-
-        public boolean resolve(boolean current) {
-            return switch (this) {
-                case TOGGLE -> !current;
-                case ENABLE -> true;
-                case DISABLE -> false;
-            };
-        }
-
-        public static boolean available(CommandSender sender) {
-            return !(sender instanceof Player);
-        }
-
-        // How many arguments this adds to the command's maximum for the sender.
-        public static int extraArgs(CommandSender sender) {
-            return available(sender) ? 1 : 0;
-        }
-
-        /** What the sender asked for at {@code index}; empty when the console typed something that isn't enable/disable. */
-        public static Optional<ForcedState> parse(CommandSender sender,
-                                                  String[] args,
-                                                  int index) {
-            if (!available(sender) || args.length <= index) {
-                return Optional.of(TOGGLE);
-            }
-
-            String typed = args[index];
-
-            if (typed.equalsIgnoreCase(ENABLE_WORD)) {
-                return Optional.of(ENABLE);
-            }
-
-            if (typed.equalsIgnoreCase(DISABLE_WORD)) {
-                return Optional.of(DISABLE);
-            }
-
-            return Optional.empty();
-        }
-
-        /** Suggestions while the argument at {@code index} is being typed; empty when it doesn't exist for the sender. */
-        public static Optional<List<String>> suggest(CommandSender sender,
-                                                     String[] args,
-                                                     int index) {
-            if (!available(sender) || args.length != index + 1) {
-                return Optional.empty();
-            }
-
-            return Optional.of(CommandDispatcher.filterPrefix(WORDS, args[index]));
-        }
+    protected BaseCommand(Context ctx,
+                          String key) {
+        this(ctx, key, Access.ANY_PLAYER);
     }
 
-    protected final Context ctx;
-    private final String key;
-
-    protected BaseCommand(Context ctx, String key) {
+    protected BaseCommand(Context ctx,
+                          String key,
+                          Access access) {
+        super(() -> ctx.configs().commands().spec(key), ctx.completer());
         this.ctx = ctx;
         this.key = key;
+        this.access = access;
     }
 
-    // Config-driven
+    // CommandHandler
 
+    // cooldowns follow the commands.yml key, so renaming a command keeps them
     @Override
-    public String name() {
-        return config().name();
-    }
-
-    @Override
-    public List<String> aliases() {
-        return config().aliases();
+    public String id() {
+        return key;
     }
 
     @Override
-    public boolean enabled() {
-        return config().enabled();
+    public String permission() {
+        return Permissions.Command.of(key);
     }
 
     @Override
-    public String usage() {
-        return config().usage();
+    public String usage(CommandSender sender) {
+        return spec().usage(showsOthersUsage(sender));
     }
 
-    @Override
-    public List<String> tabComplete(CommandSender sender, String[] args) {
-        return tabCompleteEngine().complete(sender, config(), permission(), args);
-    }
-
-    protected final DynamicCommand config() {
-        return configs().commands().findCommandOrDisabled(key);
-    }
-
-    protected final Optional<String> resolveAction(String typed) {
-        for (Map.Entry<String, String> entry : config().actions().entrySet()) {
-            if (entry.getValue().equalsIgnoreCase(typed)) {
-                return Optional.of(entry.getKey());
-            }
-        }
-
-        return Optional.empty();
+    // whether the sender is shown 'usage-others'
+    protected boolean showsOthersUsage(CommandSender sender) {
+        return access.canTargetOthers(sender);
     }
 
     // Shared dependencies
+
+    protected final String key() {
+        return key;
+    }
+
+    protected final Access access() {
+        return access;
+    }
+
+    protected static Access allAccess(String commandKey) {
+        return new Access(null, Permissions.Command.all(commandKey), null);
+    }
 
     protected final ConfigManager configs() {
         return ctx.configs();
@@ -171,102 +100,150 @@ public abstract class BaseCommand implements CommandHandler {
         return ctx.modules();
     }
 
-    protected final PlayerTargetResolver resolver() {
-        return ctx.resolver();
+    protected final PluginGuiManager guis() {
+        return ctx.guis();
     }
 
-    protected final TabCompleteEngine tabCompleteEngine() {
-        return ctx.tabCompleteEngine();
-    }
-
-    protected final Selectors selectors() {
-        return ctx.selectors();
+    protected final Screens screens() {
+        return ctx.screens();
     }
 
     protected final Feedback feedback() {
         return ctx.feedback();
     }
 
-    protected final Scopes scopes() {
-        return ctx.scopes();
+    protected final Targets targets() {
+        return ctx.targets();
     }
 
-    // Guards
-
-    protected final boolean checkPermission(CommandSender sender,
-                                            String permission) {
-        return feedback().requirePermission(sender, permission);
+    protected final DurationUnits durations() {
+        return ctx.durations();
     }
 
-    protected final Optional<Player> requirePlayer(CommandSender sender) {
-        return feedback().requirePlayer(sender);
-    }
+    // Arguments
 
-    protected final <T> Optional<T> requireFound(Optional<T> resolved,
-                                                 CommandSender sender,
-                                                 String typed) {
-        return feedback().requireFound(resolved, sender, typed);
-    }
-
-    protected final List<Player> onlineExcept(@Nullable UUID excludedUuid) {
-        return scopes().onlineExcept(excludedUuid);
-    }
-
-    protected final Optional<List<Player>> requireOtherPlayersOnline(CommandSender sender,
-                                                                     @Nullable UUID excludedUuid) {
-        return scopes().requireOtherPlayersOnline(sender, excludedUuid);
-    }
-
-    protected final boolean isSelf(CommandSender sender,
-                                   UUID targetUuid) {
-        return sender instanceof Player player && player.getUniqueId().equals(targetUuid);
-    }
-
-    // Target feedback
-
-    protected final void announce(CommandSender sender,
-                                  UUID targetUuid,
-                                  boolean self,
-                                  boolean changed,
-                                  String selfKey,
-                                  String forKey,
-                                  String byKey,
-                                  Map<String, String> placeholders) {
-        feedback().announce(sender, targetUuid, self, changed, selfKey, forKey, byKey, placeholders);
-    }
-
-    protected final void notifyTarget(CommandSender sender,
-                                      UUID targetUuid,
-                                      List<String> template,
-                                      Map<String, String> placeholders) {
-        feedback().notifyTarget(sender, targetUuid, template, placeholders);
-    }
-
-    protected final Map<String, String> targetPlaceholders(UUID targetUuid) {
-        return feedback().targetPlaceholders(targetUuid);
-    }
-
-    protected final Map<String, String> targetPlaceholders(Player target) {
-        return feedback().targetPlaceholders(target);
-    }
-
-    protected final void sendUsageError(CommandSender sender,
-                                        String label,
-                                        String subLabel) {
-        String usage = CommandDispatch.format(usage(sender), label, subLabel);
-
-        messenger().send(
-                sender,
-                configs().lang().get("errors.access.incorrect-usage"),
-                Map.of("usage", usage)
+    // 'leading' arguments, then a target: optional for players who may name one, required from the console
+    protected final Arity arityWithTarget(CommandSender sender,
+                                          int leading) {
+        return Arity.between(
+                sender instanceof Player ? leading : leading + 1,
+                access.canTargetOthers(sender) ? leading + 1 : leading
         );
     }
 
-    // Command cooldowns
+    // the key of the action typed first, "" when it isn't one
+    protected final String action(String[] args) {
+        return args.length == 0 ? "" : spec().action(args[0]).orElse("");
+    }
 
-    protected final void completeCooldown(CommandSender sender,
-                                          String[] args) {
-        services().commandCooldowns().complete(name(), sender, args);
+    protected static String joinArgs(String[] args,
+                                     int from) {
+        return String.join(" ", Arrays.copyOfRange(args, from, args.length));
+    }
+
+    protected static String escapeUserInput(String raw) {
+        return MiniText.mini().escapeTags(raw);
+    }
+
+    // the placeholders of a rejected name or text. 'field' is what the lang file calls the typed value
+    protected static Map<String, String> rejection(NameValidator.Reason reason,
+                                                   String plain,
+                                                   int max,
+                                                   String field,
+                                                   String shown) {
+        return switch (reason) {
+            case TOO_LONG -> Map.of("length", String.valueOf(plain.length()), "max", String.valueOf(max));
+            case INVALID_FORMAT, BLACKLISTED -> Map.of(field, shown);
+            case PROFANITY -> Map.of();
+        };
+    }
+
+    // Targets
+
+    // one player, online or not, with their profile loaded. Selectors covering many are ignored
+    protected final void withPlayer(CommandSender sender,
+                                    @Nullable String typed,
+                                    Access access,
+                                    BiConsumer<Target.Single, PlayerProfile> action) {
+        targets().resolve(sender, typed, access, target -> {
+            if (target instanceof Target.Single single) {
+                withProfile(sender, single.uuid(), profile -> action.accept(single, profile));
+            }
+        });
+    }
+
+    // cached profiles run 'action' at once, stored ones are loaded off-thread and delivered back to the sender
+    protected final void withProfile(CommandSender sender,
+                                     UUID uuid,
+                                     Consumer<PlayerProfile> action) {
+        Optional<PlayerProfile> cached = services().players().peek(uuid);
+
+        if (cached.isPresent()) {
+            action.accept(cached.get());
+            return;
+        }
+
+        Scheduler.runAsync(() -> {
+            Optional<PlayerProfile> loaded = services().players().find(uuid);
+
+            Scheduler.runTargetAware(sender, () -> loaded.ifPresentOrElse(
+                    action,
+                    () -> feedback().send(sender, "errors.database")
+            ));
+        });
+    }
+
+    // the shape shared by /speed, /gamemode, /playertime and /playerweather
+    protected final void runTarget(CommandSender sender,
+                                   Target target,
+                                   Runnable onDone,
+                                   Consumer<Target.Single> onSingle,
+                                   Consumer<Player> onLive,
+                                   Consumer<UUID> onOffline,
+                                   BulkSummary summary) {
+        targets().run(target, onSingle, onLive, onOffline, () -> {
+            onDone.run();
+            feedback().send(
+                    sender,
+                    target instanceof Target.Server ? summary.serverKey() : summary.onlineKey(),
+                    summary.placeholders()
+            );
+        });
+    }
+
+    // each player on their own thread
+    protected final void eachLive(List<Player> players,
+                                  Consumer<Player> action) {
+        players.forEach(player -> Scheduler.runEntity(player, () -> action.accept(player)));
+    }
+
+    // everyone online but the sender, empty after telling them there is nobody
+    protected final Optional<List<Player>> requireOtherPlayersOnline(CommandSender sender) {
+        List<Player> others = new ArrayList<>(Bukkit.getOnlinePlayers());
+        others.remove(sender);
+
+        if (others.isEmpty()) {
+            feedback().send(sender, "errors.access.no-players-online");
+            return Optional.empty();
+        }
+
+        return Optional.of(others);
+    }
+
+    protected final boolean isSelf(CommandSender sender,
+                                   UUID uuid) {
+        return sender instanceof Player player && player.getUniqueId().equals(uuid);
+    }
+
+    // Outcomes
+
+    protected final void completeCooldown(Invocation invocation) {
+        services().commandCooldowns().complete(id(), invocation.sender(), invocation.args());
+    }
+
+    protected final void sendUsage(Invocation invocation) {
+        CommandSender sender = invocation.sender();
+        feedback().incorrectUsage(sender, invocation.format(usage(sender)));
     }
 
     // World restrictions
@@ -290,74 +267,48 @@ public abstract class BaseCommand implements CommandHandler {
             return false;
         }
 
-        String world = target.getWorld().getName();
-
-        if (self) {
-            messenger().send(
-                    sender,
-                    configs().lang().get("errors.general.world-restricted"),
-                    Map.of("world", world)
-            );
-        } else {
-            Map<String, String> placeholders = new LinkedHashMap<>();
-            placeholders.put("world", world);
-            services().players().formatDisplayName(placeholders, "target", target.getUniqueId());
-
-            messenger().send(
-                    sender,
-                    configs().lang().get("errors.general.world-restricted-for"),
-                    placeholders
-            );
-        }
-
+        feedback().refuse(sender, target.getUniqueId(), self, "errors.general.world-restricted",
+                Map.of("world", target.getWorld().getName()));
         return true;
     }
 
-    // Safe display of user-typed text
+    // Access presets
 
-    protected final String escapeUserInput(String raw) {
-        return raw == null ? "" : MiniText.mini().escapeTags(raw);
+    protected static Access fullAccess(String commandKey) {
+        return new Access(
+                Permissions.Command.others(commandKey),
+                Permissions.Command.all(commandKey),
+                Permissions.Command.server(commandKey)
+        );
     }
 
-    // Targets and scopes
-
-    protected final void resolveTarget(CommandSender sender,
-                                       String typed,
-                                       Consumer<PlayerTargetResolver.Target> onFound) {
-        scopes().resolveTarget(sender, typed, onFound);
+    protected static Access othersAccess(String commandKey) {
+        return Access.otherPlayers(Permissions.Command.others(commandKey));
     }
 
-    protected final void resolveScope(CommandSender sender,
-                                      @Nullable String typed,
-                                      ScopeAccess access,
-                                      Consumer<Scope> onResolved) {
-        scopes().resolve(sender, typed, access, onResolved);
+    protected static Access othersAndAllAccess(String commandKey) {
+        return new Access(
+                Permissions.Command.others(commandKey),
+                Permissions.Command.all(commandKey),
+                null
+        );
     }
 
-    protected final void resolveLiveScope(CommandSender sender,
-                                          @Nullable String typed,
-                                          ScopeAccess access,
-                                          Consumer<LiveScope> onResolved) {
-        scopes().resolveLive(sender, typed, access, onResolved);
-    }
+    // Types
 
-    protected final void runOnOwner(Scope.Single target, Consumer<Optional<Player>> action) {
-        scopes().runOnOwner(target, action);
-    }
+    public record Context(ConfigManager configs,
+                          Messenger messenger,
+                          ServiceManager services,
+                          ModuleManager modules,
+                          PluginGuiManager guis,
+                          Screens screens,
+                          Feedback feedback,
+                          Targets targets,
+                          TabCompleteEngine completer,
+                          DurationUnits durations) {}
 
-    protected final void forEachServerMember(BiConsumer<UUID,
-                                                     Optional<Player>> action,
-                                             Runnable onComplete) {
-        scopes().forEachServerMember(action, onComplete);
-    }
-
-    protected final void runScope(CommandSender sender,
-                                  Scope scope,
-                                  Runnable onDone,
-                                  Consumer<Scope.Single> onSingle,
-                                  Consumer<Player> onLive,
-                                  Consumer<UUID> onOffline,
-                                  Scopes.BulkSummary summary) {
-        scopes().run(sender, scope, onDone, onSingle, onLive, onOffline, summary);
-    }
+    // the one-line result a bulk run sends the sender
+    public record BulkSummary(String onlineKey,
+                              String serverKey,
+                              Map<String, String> placeholders) {}
 }
