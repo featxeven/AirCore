@@ -16,9 +16,6 @@ defaults:
   # false = Esc does nothing and the player must click a button.
   can-close: true
 
-  external-title: "AirCore"
-  width: 200
-
   input:
     label-visible: true
     width: 150
@@ -36,58 +33,53 @@ defaults:
 # PROMPTS
 # -----------------------------------------------
 prompts:
-  homes:
-    search:
-      # on-cancel: CLOSE
-      title: "Search"
-      body:
-        info:
-          type: TEXT
-          text:
-            - "Type a query to search for homes."
-        # preview:
-        #   type: ITEM
-        #   material: COMPASS
-        #   description:
-        #     text: "<gray>e.g. MyHome"
-        #     width: 150
-        #   show-tooltip: true
-        #   width: 16
-        #   height: 16
-      input:
-        label: "Home name"
-        max-length: 16
-      buttons:
-        submit:
-          label: "<green>Search"
+  search-homes:
+    # on-cancel: CLOSE
+    title: "Search"
+    body:
+      info:
+        type: TEXT
+        text:
+          - "Type a query to search for homes."
+      # preview:
+      #   type: ITEM
+      #   material: COMPASS
+      #   description:
+      #     text: "<gray>e.g. MyHome"
+      #     width: 150
+      #   show-tooltip: true
+      #   width: 16
+      #   height: 16
+    input:
+      label: "Home name"
+      max-length: 16
+    buttons:
+      submit:
+        label: "<green>Search"
 
-  leaderboards:
-    search:
-      # on-cancel: CLOSE
-      title: "Search"
-      body:
-        info:
-          type: TEXT
-          text:
-            - "Type a query to search for a player."
-      input:
-        label: "Player name"
-        max-length: 16
-      buttons:
-        submit:
-          label: "<green>Search"
+  search-leaderboard:
+    title: "Search"
+    body:
+      info:
+        type: TEXT
+        text:
+          - "Type a query to search for a player."
+    input:
+      label: "Player name"
+      max-length: 16
+    buttons:
+      submit:
+        label: "<green>Search"
 
-  worth:
-    search:
-      # on-cancel: CLOSE
-      title: "Search"
-      body:
-        info:
-          type: TEXT
-          text:
-            - "Type a query to search for an item."
-      input:
-        label: "Item name"
-      buttons:
-        submit:
-          label: "<green>Search"
+  search-worth:
+    title: "Search"
+    body:
+      info:
+        type: TEXT
+        text:
+          - "Type a query to search for an item."
+    input:
+      label: "Item name"
+    buttons:
+      submit:
+        label: "<green>Search"

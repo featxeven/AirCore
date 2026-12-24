@@ -5,7 +5,7 @@
 enabled: true
 
 # --------------------------------------------------
-# PLACEHOLDERS
+# COMMANDS
 # --------------------------------------------------
 commands: []
 #  # The simplest possible command
@@ -216,7 +216,7 @@ commands: []
 #      - "[message] <ref:prefix> <green>You blessed <white>%arg_target%</white> for <white>%arg_duration%s</white>."
 #      - "[message] to:%arg_target_realname% <ref:prefix> <green>%player% blessed you: <gray>%arg_note%"
 #      - "[title] to:%arg_target_realname% '<green><bold>BLESSED' <fadeIn:0.25> <stay:1.5> <fadeOut:0.25>"
-#      - "[subtitle] to:%arg_target_realname% '<gray>Regeneration is active.'"
+#      - "[subtitle] to:%arg_target_realname% <gray>Regeneration is active."
 #      - "[sound] to:%arg_target_realname% entity.player.levelup 1 2"
 
 #  # /exchange - item requirements using shorthand and plugin-item matching.
@@ -260,7 +260,7 @@ commands: []
 #            actions:
 #              - "[console] eco give %player_realname% 500"
 #              - "[title] '<green><bold>BIG WIN' <fadeIn:0.25> <stay:1.5> <fadeOut:0.25>"
-#              - "[subtitle] '<gray>You received $500.'"
+#              - "[subtitle] <gray>You received $500."
 #              - "[sound] entity.player.levelup 1 1.5"
 #          - weight: 48
 #            actions:

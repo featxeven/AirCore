@@ -2,6 +2,8 @@
 # Docs: https://airdevelopment.gitbook.io/docs/
 
 settings:
+  # If disabled, it won't use confirmation when using /kit <name>
+  enabled: false
   title: "<gradient:#5AD1F2:#736EFE><bold>Claim Kit</bold></gradient>"
   inventory:
     rows: 3
@@ -24,9 +26,9 @@ items:
     actions:
       any:
         # Note:
-        #   flat [claim] type:kit action expects a "kit" context value to work.
-        - "[claim] type:kit"
-        - "=can:claim_kit:%kit% [sound] $success"
+        #   flat [claim_kit] action expects a "kit" context value to work.
+        - "[claim_kit]"
+        - "=can:claim_kit [sound] $success"
         - "[back]"
 
   back:

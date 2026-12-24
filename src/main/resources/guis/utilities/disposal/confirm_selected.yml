@@ -23,7 +23,7 @@ items:
       - "<gray>Click to confirm and dispose <white>%amount%</white> item(s)."
     actions:
       any:
-        - "[item] type:disposal scope:selected"
+        - "[dispose]"
         - "=can:dispose [sound] $success"
         - "[close]"
 

@@ -82,7 +82,7 @@ abstract class SettingCommand extends BaseCommand {
         }
 
         UUID uuid = player.getUniqueId();
-        Edit edit = change.editor().edit(uuid, player, services().players().peek(uuid).orElse(null));
+        Edit edit = change.editor().edit(uuid, player, services().profiles().peek(uuid).orElse(null));
 
         if (!edit.changes() && change.sameKey() != null) {
             return;

@@ -36,7 +36,7 @@ public abstract class GuiScreen implements DynamicRenderer {
     // %target% and friends, on a screen about another player
     @Override
     public void prepare(Player viewer, GuiSession session) {
-        GuiPlaceholders.write(session, services.players());
+        GuiPlaceholders.write(session, services.names());
     }
 
     @Override

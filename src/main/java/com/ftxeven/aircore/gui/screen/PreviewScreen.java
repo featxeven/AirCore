@@ -7,7 +7,7 @@ import com.ftxeven.aircore.gui.config.LayoutConfig;
 import com.ftxeven.aircore.gui.config.LayoutConfig.Area;
 import com.ftxeven.aircore.gui.render.GuiFlags;
 import com.ftxeven.aircore.model.Kit;
-import com.ftxeven.aircore.module.kits.KitClaimMessages;
+import com.ftxeven.aircore.module.kits.KitMessages;
 import com.ftxeven.aircore.util.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -96,7 +96,7 @@ public final class PreviewScreen extends GuiScreen {
         session.flagResolver(GuiFlags.forKit(viewer, modules.kits(), kit));
 
         if (kit != null) {
-            session.placeholders().putAll(KitClaimMessages.claimedPlaceholders(kit));
+            session.placeholders().putAll(KitMessages.placeholders(kit));
         } else {
             guis.logger().warning("GUI '" + session.definition().id()
                     + "' was opened without a registered kit, there is nothing to preview");

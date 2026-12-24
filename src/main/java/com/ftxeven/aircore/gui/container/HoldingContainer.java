@@ -3,8 +3,8 @@ package com.ftxeven.aircore.gui.container;
 import com.ftxeven.aircore.core.gui.GuiManager;
 import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.gui.SessionKeys;
-import com.ftxeven.aircore.service.item.HoldingKind;
-import com.ftxeven.aircore.service.item.HoldingService;
+import com.ftxeven.aircore.service.holding.HoldingKind;
+import com.ftxeven.aircore.service.holding.HoldingService;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -53,7 +53,7 @@ public final class HoldingContainer extends SlotContainer {
         GuiSession current = guis.session(viewer);
 
         if (current == null || current.attribute(SessionKeys.HOLDING_KIND, HoldingKind.class) != kind) {
-            holding.returnAll(viewer, kind);
+            holding.giveBack(viewer, kind);
         }
     }
 }

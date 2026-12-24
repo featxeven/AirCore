@@ -9,14 +9,17 @@ import com.ftxeven.aircore.gui.GuiIds;
 import com.ftxeven.aircore.gui.SessionKeys;
 import com.ftxeven.aircore.gui.render.GuiPlaceholders;
 import com.ftxeven.aircore.model.Home;
-import com.ftxeven.aircore.module.homes.HomeTeleporter;
+import com.ftxeven.aircore.module.homes.HomeMessages;
+import com.ftxeven.aircore.module.homes.HomesModule;
 import com.ftxeven.aircore.permission.Permissions;
+import com.ftxeven.aircore.service.Outcome;
 import com.ftxeven.aircore.util.Scheduler;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -27,9 +30,7 @@ public final class HomeCommand extends BaseCommand {
 
     private final boolean ofOthers;
 
-    private HomeCommand(Context ctx,
-                        String key,
-                        boolean ofOthers) {
+    private HomeCommand(Context ctx, String key, boolean ofOthers) {
         super(ctx, key);
         this.ofOthers = ofOthers;
     }
@@ -87,64 +88,66 @@ public final class HomeCommand extends BaseCommand {
         });
     }
 
-    private void visitOwn(Invocation invocation,
-                          @Nullable String name) {
+    private void visitOwn(Invocation invocation, @Nullable String name) {
         Player player = invocation.player();
         UUID owner = player.getUniqueId();
+        HomesModule homes = modules().homes();
 
-        if (name == null) {
-            if (!screens().open(player, Screen.of(GuiIds.HOMES))) {
-                HomeTeleporter.browse(messenger(), configs(), services(), modules()::homes, modules()::teleport,
-                        player, () -> completeCooldown(invocation));
-            }
+        if (name != null) {
+            homes.find(owner, name).ifPresentOrElse(
+                    home -> travel(invocation, home),
+                    () -> services().notices().send(player, HomeMessages.notFound(name)));
             return;
         }
 
-        modules().homes().find(owner, name).ifPresentOrElse(
-                home -> travel(invocation, owner, home, new LinkedHashMap<>()),
-                () -> feedback().send(player, "homes.errors.not-found", Map.of("name", escapeUserInput(name)))
-        );
+        if (screens().open(player, Screen.of(GuiIds.HOMES))) {
+            return;
+        }
+
+        switch (homes.teleportOrList(player, () -> completeCooldown(invocation))) {
+            case Outcome.Ok<List<Home>>(List<Home> several) -> {
+                if (!several.isEmpty()) {
+                    homes.messages().list(player, owner, several);
+                }
+            }
+            case Outcome.Denied<List<Home>> denied -> services().notices().report(player, denied);
+        }
     }
 
-    private void visitOther(Invocation invocation,
-                            UUID owner,
-                            @Nullable String name) {
+    private void visitOther(Invocation invocation, UUID owner, @Nullable String name) {
         Player player = invocation.player();
+        HomesModule homes = modules().homes();
 
-        Scheduler.continueOn(player, modules().homes().warm(owner), (ignored, error) -> {
+        Scheduler.continueOn(player, homes.warm(owner), (ignored, error) -> {
+            if (error != null) {
+                feedback().send(player, "errors.database");
+                return;
+            }
+
             if (name == null) {
                 Screen list = new Screen(GuiIds.PLAYER_HOMES, Map.of(GuiSession.ATTR_TARGET, owner),
                         Map.of(), Lines.NO_FLAGS);
 
-                if (screens().open(player, list)) {
-                    completeCooldown(invocation);
+                if (!screens().open(player, list)) {
+                    homes.messages().list(player, owner, homes.findAll(owner));
                 }
                 return;
             }
 
-            Map<String, String> placeholders = feedback().targetPlaceholders(owner);
-
-            modules().homes().find(owner, name).ifPresentOrElse(
-                    home -> travel(invocation, owner, home, placeholders),
-                    () -> {
-                        placeholders.put("name", escapeUserInput(name));
-                        feedback().send(player, "homes.errors.not-found-for", placeholders);
-                    }
-            );
+            homes.find(owner, name).ifPresentOrElse(
+                    home -> travel(invocation, home),
+                    () -> services().notices().send(player, homes.messages().notFoundFor(owner, name)));
         });
     }
 
     // asks in the confirm GUI when it is on, then teleports
-    private void travel(Invocation invocation,
-                        UUID owner,
-                        Home home,
-                        Map<String, String> placeholders) {
+    private void travel(Invocation invocation, Home home) {
         Player player = invocation.player();
+        UUID owner = home.owner();
         boolean own = owner.equals(player.getUniqueId());
-        String variant = own ? "self" : "other";
 
+        Map<String, String> placeholders = own ? new LinkedHashMap<>() : feedback().targetPlaceholders(owner);
         placeholders.putAll(GuiPlaceholders.homeWithIcon(configs(), home));
-        placeholders.putIfAbsent("name", home.name());
 
         screens().confirm(player,
                 new Screen(
@@ -152,10 +155,8 @@ public final class HomeCommand extends BaseCommand {
                         own ? Map.of(SessionKeys.ID, home.name())
                                 : Map.of(SessionKeys.ID, home.name(), GuiSession.ATTR_TARGET, owner),
                         placeholders,
-                        Lines.NO_FLAGS // the screen sets its own
-                ),
-                () -> HomeTeleporter.to(messenger(), configs(), services(), modules()::homes, modules()::teleport,
-                        player, home.position(), "homes.teleported." + variant, "homes.cancelled." + variant,
-                        placeholders, () -> completeCooldown(invocation)));
+                        Lines.NO_FLAGS),
+                () -> services().notices().report(player,
+                        modules().homes().teleport(player, home, () -> completeCooldown(invocation))));
     }
 }

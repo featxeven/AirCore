@@ -4,6 +4,7 @@ import com.ftxeven.aircore.command.StateCommand;
 import com.ftxeven.aircore.config.MainConfig.RestrictedFeature;
 import com.ftxeven.aircore.core.command.argument.Targets.Target;
 import com.ftxeven.aircore.model.PlayerProfile;
+import com.ftxeven.aircore.service.player.ProfileService;
 import org.bukkit.command.CommandSender;
 
 // "/fly" and "/god"
@@ -43,13 +44,13 @@ public final class AbilityCommand extends StateCommand {
             }
 
             if (feature == RestrictedFeature.FLY) {
-                services().players().updateFlight(target.uuid(), new PlayerProfile.Flight(enabled, enabled));
+                services().profiles().set(target.uuid(), ProfileService.Setting.FLIGHT, new PlayerProfile.Flight(enabled, enabled));
                 online.ifPresent(player -> {
                     player.setAllowFlight(enabled);
                     player.setFlying(enabled);
                 });
             } else {
-                services().players().updateGodMode(target.uuid(), enabled);
+                services().profiles().set(target.uuid(), ProfileService.Setting.GOD_MODE, enabled);
                 online.ifPresent(player -> player.setInvulnerable(enabled));
             }
 

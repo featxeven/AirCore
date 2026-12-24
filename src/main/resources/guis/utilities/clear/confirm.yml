@@ -2,6 +2,8 @@
 # Docs: https://airdevelopment.gitbook.io/docs/
 
 settings:
+  # If disabled, it won't use confirmation when using /clear <player>
+  enabled: false
   title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Clear</bold></gradient>"
   inventory:
     rows: 3
@@ -28,7 +30,7 @@ items:
       - "!=is:self <gray>Click to confirm and clear <white>%target%</white>'s inventory."
     actions:
       any:
-        - "[clear] type:inventory"
+        - "[clear_inventory]"
         - "=is:online:%target_realname% [sound] $success"
         - "[close]"
 

@@ -82,7 +82,7 @@ public final class Screens {
             return;
         }
 
-        Optional<Object> pending = services.confirmations().confirm(player.getUniqueId(), request.type());
+        Optional<Object> pending = services.confirmations().take(player.getUniqueId(), request.type());
 
         if (pending.filter(request.key()::equals).isPresent()) {
             proceed.run();

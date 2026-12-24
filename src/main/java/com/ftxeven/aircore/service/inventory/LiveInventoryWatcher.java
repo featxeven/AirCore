@@ -1,5 +1,6 @@
 package com.ftxeven.aircore.service.inventory;
 
+import com.ftxeven.aircore.util.ItemStacks;
 import com.ftxeven.aircore.util.Scheduler;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.bukkit.entity.Player;
@@ -10,6 +11,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
+// reports what changes in an online player's inventory, by comparing it every tick on their own thread
 final class LiveInventoryWatcher {
 
     private static final long PERIOD_TICKS = 1L;
@@ -18,7 +20,7 @@ final class LiveInventoryWatcher {
     private final Supplier<Inventory> container;
     private final BiConsumer<Integer, ItemStack> onSlotChanged;
 
-    private @Nullable ItemStack[] lastSeen;
+    private ItemStack @Nullable [] lastSeen;
     private volatile @Nullable ScheduledTask task;
     private volatile boolean stopped;
 
@@ -30,45 +32,15 @@ final class LiveInventoryWatcher {
         this.onSlotChanged = onSlotChanged;
     }
 
+    // Lifecycle
+
     void start() {
         Scheduler.runEntity(player, this::begin);
     }
 
-    private void begin() {
-        if (stopped) {
-            return;
-        }
-        lastSeen = snapshot();
-        schedule();
-    }
-
-    private void schedule() {
-        if (stopped) {
-            return;
-        }
-        ScheduledTask scheduled = Scheduler.runEntityTimer(
-                player,
-                this::poll,
-                this::onRetired,
-                PERIOD_TICKS,
-                PERIOD_TICKS
-        ).orElse(null);
-
-        task = scheduled;
-
-        if (stopped && scheduled != null) {
-            scheduled.cancel();
-        }
-    }
-
-    private void onRetired() {
-        if (!stopped) {
-            schedule();
-        }
-    }
-
     void stop() {
         stopped = true;
+
         ScheduledTask current = task;
         task = null;
 
@@ -77,12 +49,41 @@ final class LiveInventoryWatcher {
         }
     }
 
+    // what the plugin wrote itself isn't a change to report. Called on the player's thread
     void acknowledge(int slot,
                      @Nullable ItemStack item) {
-        if (lastSeen != null
-                && slot >= 0
-                && slot < lastSeen.length) {
-            lastSeen[slot] = ItemStackSync.clone(item);
+        if (lastSeen != null && slot >= 0 && slot < lastSeen.length) {
+            lastSeen[slot] = ItemStacks.copy(item);
+        }
+    }
+
+    // Internals
+
+    private void begin() {
+        if (!stopped) {
+            lastSeen = ItemStacks.copyAll(container.get().getContents());
+            schedule();
+        }
+    }
+
+    private void schedule() {
+        if (stopped) {
+            return;
+        }
+
+        ScheduledTask scheduled = Scheduler.runEntityTimer(
+                player,
+                this::poll,
+                this::schedule,
+                PERIOD_TICKS,
+                PERIOD_TICKS
+        ).orElse(null);
+
+        task = scheduled;
+
+        // stopped while this was being scheduled
+        if (stopped && scheduled != null) {
+            scheduled.cancel();
         }
     }
 
@@ -97,22 +98,11 @@ final class LiveInventoryWatcher {
         for (int slot = 0; slot < size; slot++) {
             ItemStack current = inventory.getItem(slot);
 
-            if (!ItemStackSync.matches(current, lastSeen[slot])) {
-                ItemStack clone = ItemStackSync.clone(current);
-                lastSeen[slot] = clone;
-                onSlotChanged.accept(slot, clone);
+            if (!ItemStacks.matches(current, lastSeen[slot])) {
+                ItemStack copy = ItemStacks.copy(current);
+                lastSeen[slot] = copy;
+                onSlotChanged.accept(slot, copy);
             }
         }
-    }
-
-    private ItemStack[] snapshot() {
-        Inventory inventory = container.get();
-        ItemStack[] copy = new ItemStack[inventory.getSize()];
-
-        for (int i = 0; i < copy.length; i++) {
-            copy[i] = ItemStackSync.clone(inventory.getItem(i));
-        }
-
-        return copy;
     }
 }

@@ -6,13 +6,6 @@
 # --------------------------------------------------
 placeholders: []
 #  # %aircore_key_rank_color%
-#  # conditions is a list of strings. Every entry must pass for the block to be
-#  # considered satisfied (implicit AND chain across entries). Prefix a single
-#  # entry with AND/OR to express compound logic within that one line.
-#  #
-#  # Entries under "entries" are checked top to bottom - first one whose
-#  # conditions all pass wins. An entry with no "conditions" key always
-#  # passes - keep it last as the fallback.
 #  rank_color:
 #    cache: 5                     # Seconds to cache the resolved output; 0 = always evaluate fresh
 #    entries:
@@ -52,10 +45,6 @@ placeholders: []
 #      - output: "<yellow>%aircore_afk_time%"
 #
 #  # %aircore_key_kd_ratio%
-#  # math entries compute a numeric expression instead of a string. The result
-#  # is bound to %result%, which transform (or a later reference) can use.
-#  # Falls back to a plain "0.00" entry when the player has no deaths yet,
-#  # avoiding a divide-by-zero.
 #  kd_ratio:
 #    cache: 5
 #    entries:
@@ -67,7 +56,6 @@ placeholders: []
 #          - number-format: "0.00"
 #
 #  # %aircore_key_health_bar%
-#  # bar entries render a segmented progress bar from a current/max pair.
 #  health_bar:
 #    cache: 1
 #    entries:
@@ -81,9 +69,6 @@ placeholders: []
 #          empty-color: "<dark_gray>"
 #
 #  # %aircore_key_xp_bar%
-#  # Backed by variables.yml's xp variable, which clamps at max: 1000 and
-#  # resets itself to 0 on rank-up - so this bar never needs to hide or
-#  # cap itself, it just renders whatever xp currently holds.
 #  xp_bar:
 #    cache: 2
 #    entries:
@@ -97,8 +82,6 @@ placeholders: []
 #          empty-color: "<dark_gray>"
 #
 #  # %aircore_key_login_greeting%
-#  # random entries pick a weighted output. Weight is relative to the total
-#  # across the list (here, 1/3 chance each).
 #  login_greeting:
 #    entries:
 #      - random:
@@ -114,8 +97,6 @@ placeholders: []
 #            output: "<gold>Welcome back, VIP <white>%player_name%<gold>!"
 #
 #  # %aircore_key_coins_short%
-#  # transform applied to a plain output - truncates a long formatted balance
-#  # for tight scoreboard/tab-list space. Shorthand form: truncate: <length>
 #  coins_short:
 #    cache: 2
 #    entries:
@@ -126,8 +107,6 @@ placeholders: []
 #              suffix: "..."
 #
 #  # %aircore_key_gamemode_tag%
-#  # uppercase forces consistent casing on a value pulled from another plugin,
-#  # regardless of how that plugin happens to format it.
 #  gamemode_tag:
 #    entries:
 #      - output: "<gray>%player_gamemode%"
@@ -135,8 +114,6 @@ placeholders: []
 #          - uppercase
 #
 #  # %aircore_key_world_tag%
-#  # replace swaps out raw internal world names for player-facing ones.
-#  # Steps run in order, so multiple replace entries can chain.
 #  world_tag:
 #    entries:
 #      - output: "%player_world%"
@@ -146,8 +123,6 @@ placeholders: []
 #          - replace: ["world", "Overworld"]
 #
 #  # %aircore_key_broadcast_preview%
-#  # trim removes accidental leading/trailing whitespace from player-submitted
-#  # input before truncate hard-caps.
 #  broadcast_preview:
 #    args:
 #      - name: message

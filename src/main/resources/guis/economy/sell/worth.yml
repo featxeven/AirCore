@@ -82,4 +82,4 @@ items:
     actions:
       any:
         - "[sound] $click"
-        - "[search] type:worth page:resume"
+        - "[search_worth] page:resume"

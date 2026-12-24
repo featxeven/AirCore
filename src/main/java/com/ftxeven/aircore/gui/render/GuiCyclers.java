@@ -6,7 +6,7 @@ import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.database.query.HomeSort;
 import com.ftxeven.aircore.gui.SessionKeys;
 import com.ftxeven.aircore.gui.config.LayoutConfig;
-import com.ftxeven.aircore.module.economy.worth.WorthSort;
+import com.ftxeven.aircore.module.economy.worth.WorthCalculator;
 import com.ftxeven.aircore.util.Placeholders;
 import org.jetbrains.annotations.Nullable;
 
@@ -91,10 +91,10 @@ public final class GuiCyclers {
             "favorite", HomeSort.FAVORITE
     );
 
-    private static final Map<String, WorthSort> WORTH_SORT_KEYS = Map.of(
-            "default", WorthSort.DEFAULT,
-            "highest_value", WorthSort.HIGHEST_VALUE,
-            "lowest_value", WorthSort.LOWEST_VALUE
+    private static final Map<String, WorthCalculator.Sort> WORTH_SORT_KEYS = Map.of(
+            "default", WorthCalculator.Sort.DEFAULT,
+            "highest_value", WorthCalculator.Sort.HIGHEST_VALUE,
+            "lowest_value", WorthCalculator.Sort.LOWEST_VALUE
     );
 
     private GuiCyclers() {
@@ -172,8 +172,8 @@ public final class GuiCyclers {
         return HOME_SORT_KEYS.getOrDefault(key, HomeSort.ALPHABETICAL);
     }
 
-    public static WorthSort worthSort(String key) {
-        return WORTH_SORT_KEYS.getOrDefault(key, WorthSort.DEFAULT);
+    public static WorthCalculator.Sort worthSort(String key) {
+        return WORTH_SORT_KEYS.getOrDefault(key, WorthCalculator.Sort.DEFAULT);
     }
 
     // Filter-bucket resolution

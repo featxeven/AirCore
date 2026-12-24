@@ -2,22 +2,25 @@ package com.ftxeven.aircore.module.variables;
 
 import com.ftxeven.aircore.config.ConfigFolder;
 import com.ftxeven.aircore.config.MapLists;
-import com.ftxeven.aircore.config.MessageComponents;
+import com.ftxeven.aircore.core.action.ActionList;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
+import java.util.Collection;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Stream;
 
-import static com.ftxeven.aircore.config.SectionValues.bool;
 import static com.ftxeven.aircore.config.SectionValues.enumOr;
 import static com.ftxeven.aircore.config.SectionValues.integer;
 import static com.ftxeven.aircore.config.SectionValues.orEmpty;
 import static com.ftxeven.aircore.config.SectionValues.string;
 import static com.ftxeven.aircore.config.SectionValues.stringList;
-import static com.ftxeven.aircore.config.SectionValues.stringOrList;
 
 public final class VariablesConfig {
 
@@ -41,155 +44,119 @@ public final class VariablesConfig {
         variables = folder.merge("variables", this::readVariable);
     }
 
-    public boolean orphanCheck() { return orphanCheck; }
-    public Map<String, CustomEvent> customEvents() { return customEvents; }
-    public Map<String, VariableDefinition> variables() { return variables; }
+    public boolean orphanCheck() {
+        return orphanCheck;
+    }
+
+    public Map<String, CustomEvent> customEvents() {
+        return customEvents;
+    }
+
+    public Map<String, VariableDefinition> variables() {
+        return variables;
+    }
 
     // Section readers
 
     private CustomEvent readCustomEvent(ConfigurationSection sec,
                                         String key) {
         sec = orEmpty(sec);
+        Map<String, String> capture = new LinkedHashMap<>();
 
-        return new CustomEvent(
-                string(sec, "class", ""),
-                string(sec, "player-method", ""),
-                readCaptures(sec.getList("capture")));
-    }
-
-    private List<CaptureField> readCaptures(List<?> raw) {
-        if (raw == null) {
-            return List.of();
+        for (Map<?, ?> raw : sec.getMapList("capture")) {
+            ConfigurationSection field = MapLists.toSection(raw);
+            capture.put(string(field, "name", ""), string(field, "method", ""));
         }
 
-        List<CaptureField> fields = new ArrayList<>();
-
-        for (Object item : raw) {
-            ConfigurationSection fieldSec = MapLists.toSection(item);
-
-            fields.add(new CaptureField(string(fieldSec, "name", ""), string(fieldSec, "method", "")));
-        }
-
-        return List.copyOf(fields);
+        return new CustomEvent(string(sec, "class", ""), string(sec, "player-method", ""), capture);
     }
 
     private VariableDefinition readVariable(ConfigurationSection sec,
                                             String key) {
         sec = orEmpty(sec);
+        VariableScope scope = enumOr(sec, "scope", VariableScope.class, VariableScope.PLAYER);
+        Map<Hook, ActionList> hooks = new EnumMap<>(Hook.class);
+
+        for (Hook hook : Hook.values()) {
+            ActionList actions = readActions(sec.get(hook.key()), key, hook.key());
+
+            if (!actions.isEmpty()) {
+                hooks.put(hook, actions);
+            }
+        }
+
+        if (hooks.containsKey(Hook.STARTUP) && scope == VariableScope.PLAYER) {
+            warn(key, "'on-startup' only fires for global variables");
+        }
+
+        Map<String, ActionList> custom = readGroups(sec, "on-custom", key, Function.identity());
+
+        custom.keySet().stream()
+                .filter(event -> !customEvents.containsKey(event))
+                .forEach(event -> warn(key, "listens to unknown custom event '" + event + "'"));
 
         return new VariableDefinition(
-                enumOr(sec, "scope", VariableScope.class, VariableScope.PLAYER),
+                key,
+                scope,
                 enumOr(sec, "type", VariableType.class, VariableType.STRING),
-                sec.isSet("default")
-                        ? String.valueOf(sec.get("default"))
-                        : "",
-                readConstraints(sec),
-                readHooks(sec));
+                sec.isSet("default") ? String.valueOf(sec.get("default")) : "",
+                new Constraints(
+                        stringList(sec, "allowed-values"),
+                        number(sec, "min"),
+                        number(sec, "max"),
+                        integer(sec, "max-length", -1)),
+                hooks,
+                readGroups(sec, "on-interval", key, VariablesConfig::seconds),
+                custom);
     }
 
-    private Constraints readConstraints(ConfigurationSection sec) {
-        return new Constraints(
-                stringList(sec, "allowed-values"),
-                nullableDouble(sec, "min"),
-                nullableDouble(sec, "max"),
-                integer(sec, "max-length", -1));
-    }
+    // 'on-interval' and 'on-custom': an action list per number of seconds, or per event
+    private <K> Map<K, ActionList> readGroups(ConfigurationSection sec,
+                                              String path,
+                                              String variable,
+                                              Function<String, K> parser) {
+        ConfigurationSection groups = sec.getConfigurationSection(path);
+        Map<K, ActionList> read = new LinkedHashMap<>();
 
-    private Double nullableDouble(ConfigurationSection sec,
-                                  String path) {
-        return sec.isSet(path)
-                ? sec.getDouble(path)
-                : null;
-    }
-
-    private Hooks readHooks(ConfigurationSection sec) {
-        return new Hooks(
-                readHook(sec.getConfigurationSection("on-join")),
-                readHook(sec.getConfigurationSection("on-kill")),
-                readHook(sec.getConfigurationSection("on-death")),
-                readHook(sec.getConfigurationSection("on-quit")),
-                readHook(sec.getConfigurationSection("on-startup")),
-                readIntervalHook(sec.getConfigurationSection("on-interval")),
-                readHook(sec.getConfigurationSection("on-add")),
-                readHook(sec.getConfigurationSection("on-subtract")),
-                readHook(sec.getConfigurationSection("on-set")),
-                readHook(sec.getConfigurationSection("on-reset")),
-                readHook(sec.getConfigurationSection("on-toggle")),
-                readCustomHook(sec.getConfigurationSection("on-custom")));
-    }
-
-    private Hook readHook(ConfigurationSection sec) {
-        return sec == null
-                ? null
-                : new Hook(readHookEntries(sec.getList("entries")));
-    }
-
-    private IntervalHook readIntervalHook(ConfigurationSection sec) {
-        return sec == null
-                ? null
-                : new IntervalHook(integer(sec, "interval", 60), readHookEntries(sec.getList("entries")));
-    }
-
-    private CustomHook readCustomHook(ConfigurationSection sec) {
-        return sec == null
-                ? null
-                : new CustomHook(string(sec, "event", ""), readHookEntries(sec.getList("entries")));
-    }
-
-    private List<VariableHookEntry> readHookEntries(List<?> raw) {
-        if (raw == null) {
-            return List.of();
+        if (groups == null) {
+            return read;
         }
 
-        List<VariableHookEntry> entries = new ArrayList<>();
-
-        for (Object item : raw) {
-            entries.add(readHookEntry(MapLists.toSection(item)));
+        for (String group : groups.getKeys(false)) {
+            try {
+                read.put(parser.apply(group), readActions(groups.get(group), variable, path + "." + group));
+            } catch (IllegalArgumentException e) {
+                warn(variable, "'" + group + "' under " + path + " is not valid, skipping");
+            }
         }
 
-        return List.copyOf(entries);
+        return read;
     }
 
-    private VariableHookEntry readHookEntry(ConfigurationSection sec) {
-        return new VariableHookEntry(
-                stringList(sec, "conditions"),
-                sec.isSet("add")
-                        ? sec.getDouble("add")
-                        : null,
-                sec.isSet("subtract")
-                        ? sec.getDouble("subtract")
-                        : null,
-                sec.isSet("set")
-                        ? sec.getString("set")
-                        : null,
-                bool(sec, "reset", false),
-                bool(sec, "toggle", false),
-                readOtherVariableWrite(sec.getConfigurationSection("variable")),
-                MessageComponents.read(sec),
-                stringOrList(sec, "command"),
-                sec.isSet("announcement")
-                        ? sec.getString("announcement")
-                        : null);
+    private ActionList readActions(@Nullable Object raw,
+                                   String variable,
+                                   String path) {
+        return ActionList.read(raw, error -> warn(variable, path + ": " + error));
     }
 
-    private OtherVariableWrite readOtherVariableWrite(ConfigurationSection sec) {
-        if (sec == null) {
-            return null;
+    private void warn(String variable,
+                      String problem) {
+        plugin.getLogger().warning("Variable '" + variable + "': " + problem);
+    }
+
+    private static int seconds(String text) {
+        int seconds = Integer.parseInt(text);
+
+        if (seconds < 1) {
+            throw new IllegalArgumentException(text);
         }
 
-        return new OtherVariableWrite(
-                string(sec, "key", ""),
-                sec.isSet("set")
-                        ? sec.getString("set")
-                        : null,
-                bool(sec, "reset", false),
-                sec.isSet("add")
-                        ? sec.getDouble("add")
-                        : null,
-                sec.isSet("subtract")
-                        ? sec.getDouble("subtract")
-                        : null,
-                bool(sec, "toggle", false));
+        return seconds;
+    }
+
+    private static @Nullable Double number(ConfigurationSection sec,
+                                           String path) {
+        return sec.isSet(path) ? sec.getDouble(path) : null;
     }
 
     // Section types
@@ -206,60 +173,44 @@ public final class VariablesConfig {
         DOUBLE
     }
 
-    public record CaptureField(String name,
-                               String method) {}
+    public enum Hook {
+        JOIN, QUIT, KILL, DEATH, STARTUP, ADD, SUBTRACT, SET, RESET, TOGGLE;
 
+        public String key() {
+            return "on-" + name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    // 'capture' is placeholder name -> getter chain on the event
     public record CustomEvent(String eventClass,
                               String playerMethod,
-                              List<CaptureField> capture) {}
-
-    public record OtherVariableWrite(String key,
-                                     @Nullable String set,
-                                     boolean reset,
-                                     @Nullable Double add,
-                                     @Nullable Double subtract,
-                                     boolean toggle) {}
-
-    public record VariableHookEntry(List<String> conditions,
-                                    @Nullable Double add,
-                                    @Nullable Double subtract,
-                                    @Nullable String set,
-                                    boolean reset,
-                                    boolean toggle,
-                                    @Nullable OtherVariableWrite variable,
-                                    MessageComponents.Bundle message,
-                                    List<String> command,
-                                    @Nullable String announcement) {}
-
-    public record Hook(List<VariableHookEntry> entries) {}
-
-    public record IntervalHook(int intervalSeconds,
-                               List<VariableHookEntry> entries) {}
-
-    public record CustomHook(String event,
-                             List<VariableHookEntry> entries) {}
+                              Map<String, String> capture) {}
 
     public record Constraints(List<String> allowedValues,
                               @Nullable Double min,
                               @Nullable Double max,
                               int maxLength) {}
 
-    public record Hooks(@Nullable Hook onJoin,
-                        @Nullable Hook onKill,
-                        @Nullable Hook onDeath,
-                        @Nullable Hook onQuit,
-                        @Nullable Hook onStartup,
-                        @Nullable IntervalHook onInterval,
-                        @Nullable Hook onAdd,
-                        @Nullable Hook onSubtract,
-                        @Nullable Hook onSet,
-                        @Nullable Hook onReset,
-                        @Nullable Hook onToggle,
-                        @Nullable CustomHook onCustom) {}
-
-    public record VariableDefinition(VariableScope scope,
+    public record VariableDefinition(String key,
+                                     VariableScope scope,
                                      VariableType type,
                                      String defaultValue,
                                      Constraints constraints,
-                                     Hooks hooks) {}
+                                     Map<Hook, ActionList> hooks,
+                                     Map<Integer, ActionList> intervals,
+                                     Map<String, ActionList> custom) {
+
+        public boolean isPlayer() {
+            return scope == VariableScope.PLAYER;
+        }
+
+        public boolean isNumeric() {
+            return type == VariableType.INTEGER || type == VariableType.DOUBLE;
+        }
+
+        // every hook's list
+        Stream<ActionList> actions() {
+            return Stream.of(hooks.values(), intervals.values(), custom.values()).flatMap(Collection::stream);
+        }
+    }
 }

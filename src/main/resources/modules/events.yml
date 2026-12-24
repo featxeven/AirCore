@@ -17,69 +17,43 @@ join:
   # returning uses per-group entries; _DEFAULT_ applies when no group matches.
   first-join:
     motd:
-      chat:
-        - " "
-        - "<green>Welcome <yellow>%player%</yellow> to the server!"
-        - "<gray>Type <white>/help</white> to get started."
-        - " "
-      # title:
-      #   text: "<gold><bold>Welcome!</bold></gold>"
-      #   fade-in: 10
-      #   stay: 60
-      #   fade-out: 20
-      # subtitle: "<yellow>%player%</yellow>"
-      # sound:
-      #   key: "entity.player.levelup"
-      #   volume: 1.0
-      #   pitch: 1.0
-      # commands:
-      #   - command: "give %player_realname% bread 16"
-      #     run-as: CONSOLE
+      - "[message] <reset>"
+      - "[message] <green>Welcome <yellow>%player%</yellow> to the server!"
+      - "[message] <gray>Type <white>/help</white> to get started."
+      - "[message] <reset>"
+      # - "[title] '<gold><bold>Welcome!' <fadeIn:0.5> <stay:3> <fadeOut:1>"
+      # - "[subtitle] <yellow>%player%"
+      # - "[sound] entity.player.levelup 1 1"
+      # - "[console] give %player_realname% bread 16"
+      # - "[variable] key:total_players add:1"   # needs the variable in modules/variables
 
     broadcast:
-      chat: "<yellow>%player% <gray>joined for the first time! <dark_gray>(Member <yellow>#%join_number%<dark_gray>)"
-      # sound:
-      #   key: "entity.player.levelup"
-      #   volume: 0.8
-      #   pitch: 1.2
+      - "[broadcast] <yellow>%player% <gray>joined for the first time! <dark_gray>(Member <yellow>#%join_number%<dark_gray>)"
+      # - "[sound] to:@a entity.player.levelup 0.8 1.2"
 
   returning:
     _DEFAULT_:
       motd:
-        chat:
-          - " "
-          - "<green>Welcome back, <yellow>%player%</yellow>!"
-          - " "
-
+        - "[message] <reset>"
+        - "[message] <green>Welcome back, <yellow>%player%</yellow>!"
+        - "[message] <reset>"
       broadcast:
-        chat: "<gray>[<green>+<gray>] <white>%player%</white> joined the game."
+        - "[broadcast] <gray>[<green>+<gray>] <white>%player%</white> joined the game."
 
     # vip:
     #   motd:
-    #     chat:
-    #       - "<gold>Welcome back, <yellow>%player%</yellow>!"
-    #     actionbar: "<gold>Your VIP perks are active"
-    #     bossbar:
-    #       text: "<gold><bold>VIP</bold> <yellow>%player%</yellow>"
-    #       duration: 5
-    #       color: YELLOW
-    #       overlay: PROGRESS
-    #       countdown: true
-    #     commands:
-    #       - command: "effect give %player_realname% speed 10 0"
-    #         run-as: CONSOLE
-    #       - command: "spawn"
-    #         run-as: PLAYER
+    #     - "[message] <gold>Welcome back, <yellow>%player%</yellow>!"
+    #     - "[actionbar] <gold>Your VIP perks are active"
+    #     - "[bossbar] '<gold><bold>VIP</bold> <yellow>%player%' <duration:5> <color:YELLOW> <overlay:PROGRESS> <countdown:true>"
+    #     - "[console] effect give %player_realname% speed 10 0"
+    #     - "[player] spawn"
     #   broadcast:
-    #     chat: "<gray>[<green>+<gray>] <dark_green><bold>VIP</bold> <green>%player% <gray>joined the game."
-    #     sound:
-    #       key: "entity.experience_orb.pickup"
-    #       volume: 0.8
-    #       pitch: 1.5
-    #     # runs once per online player: %player_realname% is who joined, %recipient_realname% is who it runs for
-    #     commands:
-    #       - command: "give %recipient_realname% gold_nugget 1"
-    #         run-as: CONSOLE
+    #     - "[broadcast] <gray>[<green>+<gray>] <dark_green><bold>VIP</bold> <green>%player% <gray>joined the game."
+    #     - "[sound] to:@a entity.experience_orb.pickup 0.8 1.5"
+    #     # runs once per online player, %target_realname% is that player
+    #     - each: online
+    #       actions:
+    #         - "[console] give %target_realname% gold_nugget 1"
 
 # --------------------------------------------------
 # LEAVE
@@ -87,13 +61,12 @@ join:
 leave:
   enabled: true
 
-  # --- Broadcast ---
-  # Sent to all online players when a player disconnects. Supports PlaceholderAPI.
-  # _DEFAULT_ is used when the player's group has no entry here.
-  broadcast:
-
-    _DEFAULT_: "<gray>[<red>-<gray>] <white>%player%</white> left the game."
-    # vip: "<gray>[<red>-<gray>] <dark_green><bold>VIP</bold> <green>%player% <gray>left the game."
+  # Runs when a player disconnects. _DEFAULT_ is used when their group has no entry here.
+  groups:
+    _DEFAULT_:
+      - "[broadcast] <gray>[<red>-<gray>] <white>%player%</white> left the game."
+    # vip:
+    #   - "[broadcast] <gray>[<red>-<gray>] <dark_green><bold>VIP</bold> <green>%player% <gray>left the game."
 
 # --------------------------------------------------
 # DEATH

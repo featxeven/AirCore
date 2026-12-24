@@ -11,8 +11,8 @@ import com.ftxeven.aircore.gui.config.LayoutConfig.Area;
 import com.ftxeven.aircore.gui.config.LayoutConfig.Template;
 import com.ftxeven.aircore.gui.render.GuiFlags;
 import com.ftxeven.aircore.gui.render.GuiPlaceholders;
-import com.ftxeven.aircore.service.LeaderboardService.Entry;
-import com.ftxeven.aircore.service.LeaderboardService.Snapshot;
+import com.ftxeven.aircore.service.leaderboard.LeaderboardService.Entry;
+import com.ftxeven.aircore.service.leaderboard.LeaderboardService.Ranking;
 import com.ftxeven.aircore.util.MiniText;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
@@ -70,8 +70,8 @@ public final class LeaderboardScreen extends GuiScreen {
             return;
         }
 
-        Snapshot snapshot = services.leaderboards().snapshot(board);
-        GuiPlaceholders.formatBoard(session.placeholders(), configs, snapshot, board,
+        Ranking ranking = services.leaderboards().ranking(board);
+        GuiPlaceholders.formatBoard(session.placeholders(), configs, ranking, board,
                 viewer.getUniqueId(), modules.economy());
 
         int pageSize = layout.slots(Area.ENTRY).size();
@@ -80,7 +80,7 @@ public final class LeaderboardScreen extends GuiScreen {
             return;
         }
 
-        PageResult<Entry> page = PageResult.of(matching(snapshot, query), session.page(), pageSize);
+        PageResult<Entry> page = PageResult.of(matching(ranking, query), session.page(), pageSize);
 
         session.page(page.page());
         session.totalPages(page.totalPages());
@@ -103,7 +103,7 @@ public final class LeaderboardScreen extends GuiScreen {
         for (Object item : page.items()) {
             if (item instanceof Entry entry) {
                 Map<String, String> specific = new LinkedHashMap<>();
-                GuiPlaceholders.formatEntry(specific, entry, services.players(), configs, modules.economy());
+                GuiPlaceholders.formatEntry(specific, entry, services.names(), configs, modules.economy());
 
                 entries.add(new RenderEntry(
                         template,
@@ -118,14 +118,14 @@ public final class LeaderboardScreen extends GuiScreen {
         drawEntries(viewer, session, entries, layout.slots(Area.ENTRY).iterator());
     }
 
-    private static List<Entry> matching(Snapshot snapshot, String query) {
+    private static List<Entry> matching(Ranking ranking, String query) {
         if (query.isBlank()) {
-            return snapshot.entries();
+            return ranking.entries();
         }
 
         String needle = query.toLowerCase(Locale.ROOT);
 
-        return snapshot.entries().stream()
+        return ranking.entries().stream()
                 .filter(entry -> contains(entry.holder().name(), needle)
                         || contains(entry.holder().nickname(), needle))
                 .toList();

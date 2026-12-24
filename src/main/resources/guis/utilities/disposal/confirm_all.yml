@@ -23,7 +23,7 @@ items:
       - "<gray>Click to confirm and dispose everything (<white>%amount_all%</white> items)."
     actions:
       any:
-        - "[item] type:disposal scope:all"
+        - "[dispose_all]"
         - "=can:dispose_all [sound] $success"
         - "[close]"
 

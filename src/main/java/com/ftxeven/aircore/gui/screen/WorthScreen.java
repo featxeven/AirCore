@@ -16,8 +16,7 @@ import com.ftxeven.aircore.gui.render.GuiCyclers;
 import com.ftxeven.aircore.gui.render.GuiFlags;
 import com.ftxeven.aircore.gui.render.GuiPlaceholders;
 import com.ftxeven.aircore.module.economy.worth.WorthCalculator;
-import com.ftxeven.aircore.module.economy.worth.WorthSort;
-import com.ftxeven.aircore.service.item.HoldingKind;
+import com.ftxeven.aircore.service.holding.HoldingKind;
 import com.ftxeven.aircore.util.MiniText;
 import org.bukkit.entity.Player;
 
@@ -119,10 +118,10 @@ public final class WorthScreen extends GuiScreen {
         drawEntries(viewer, session, entries, layout.slots(Area.WORTH).iterator());
     }
 
-    private WorthSort sort(GuiSession session, LayoutConfig layout) {
+    private WorthCalculator.Sort sort(GuiSession session, LayoutConfig layout) {
         return GuiCyclers.WORTH_SORT.offeredBy(layout)
                 ? GuiCyclers.worthSort(GuiCyclers.selected(session, configs, GuiCyclers.WORTH_SORT))
-                : WorthSort.DEFAULT;
+                : WorthCalculator.Sort.DEFAULT;
     }
 
     private List<WorthCalculator.Entry> matching(List<WorthCalculator.Entry> catalog, String query) {

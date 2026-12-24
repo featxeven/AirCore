@@ -57,8 +57,7 @@ public final class ConfirmScreen extends GuiScreen {
         Map<String, String> placeholders = session.placeholders();
 
         economy.formatter().formatInto(placeholders, "amount", amount);
-        economy.formatter().formatOptionalInto(
-                placeholders, "tax", economy.pay().tax(viewer, amount), "placeholders.empty.tax");
+        economy.formatter().formatTaxInto(placeholders, "tax", configs.economy().taxOn(viewer, amount));
 
         session.flagResolver(GuiFlags.forPay(viewer, economy, target, amount));
     }
@@ -66,10 +65,10 @@ public final class ConfirmScreen extends GuiScreen {
     private void prepareWarp(Player viewer, GuiSession session) {
         TeleportModule teleport = modules.teleport();
         String id = session.attribute(SessionKeys.ID, String.class);
-        NamedLocation warp = id != null ? teleport.findWarp(id).orElse(null) : null;
+        NamedLocation warp = id != null ? teleport.warps().find(id).orElse(null) : null;
 
         if (warp != null) {
-            session.placeholders().putAll(TeleportMessages.warpPlaceholders(warp));
+            session.placeholders().putAll(TeleportMessages.details(warp));
         }
 
         session.flagResolver(GuiFlags.forWarp(viewer, teleport, warp));
@@ -78,8 +77,8 @@ public final class ConfirmScreen extends GuiScreen {
     private void prepareBack(Player viewer, GuiSession session) {
         TeleportModule teleport = modules.teleport();
 
-        teleport.back().peek(viewer.getUniqueId()).ifPresent(position ->
-                session.placeholders().putAll(TeleportMessages.backPlaceholders(position)));
+        teleport.lastLocation(viewer.getUniqueId()).ifPresent(position ->
+                session.placeholders().putAll(TeleportMessages.details(position)));
 
         session.flagResolver(GuiFlags.forBack(viewer, teleport));
     }

@@ -159,7 +159,7 @@ public final class HomeScreen extends GuiScreen {
 
         Player online = Bukkit.getPlayer(owner);
         int limit = online != null
-                ? modules.homes().limitFor(online)
+                ? modules.homes().limit(online)
                 : configs.homes().general().maxHomes();
         int remaining = limit < 0
                 ? Integer.MAX_VALUE
@@ -304,7 +304,7 @@ public final class HomeScreen extends GuiScreen {
                             null,
                             GuiPlaceholders.combine(session, specific),
                             GuiFlags.forIcon(viewer, configs.filter(), owner, home, icon,
-                                    modules.homes().homeResolver(owner)));
+                                    name -> modules.homes().find(owner, name)));
                 })
                 .toList();
 
@@ -340,7 +340,7 @@ public final class HomeScreen extends GuiScreen {
     }
 
     private Function<String, String> flags(Player viewer, UUID owner, @Nullable Home home) {
-        return GuiFlags.forHome(viewer, configs.filter(), owner, home, modules.homes().homeResolver(owner));
+        return GuiFlags.forHome(viewer, configs.filter(), owner, home, name -> modules.homes().find(owner, name));
     }
 
     private RenderEntry entry(Player viewer, GuiSession session, UUID owner, Tiered template, Home home) {

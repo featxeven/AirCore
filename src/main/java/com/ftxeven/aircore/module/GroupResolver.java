@@ -1,72 +1,72 @@
 package com.ftxeven.aircore.module;
 
+import com.ftxeven.aircore.util.Scheduler;
 import net.milkbowl.vault.permission.Permission;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.RegisteredServiceProvider;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
 
+// a player's primary permission group, for what configs vary by group
 @FunctionalInterface
 public interface GroupResolver {
 
     String DEFAULT_KEY = "_DEFAULT_";
-    GroupResolver NONE = player -> null;
 
-    String primaryGroup(Player player);
+    @Nullable String primaryGroup(Player player);
 
-    static GroupResolver create() {
-        return Bukkit.getPluginManager().isPluginEnabled("Vault")
-                ? new VaultGroups()
-                : NONE;
+    // the entry of the player's group, else the _DEFAULT_ one, else null
+    default <T> @Nullable T pick(Map<String, T> byGroup,
+                                 Player player) {
+        String group = primaryGroup(player);
+        T value = group != null ? byGroup.get(group) : null;
+
+        return value != null ? value : byGroup.get(DEFAULT_KEY);
     }
 
-    static <T> T resolve(Map<String, T> byGroup,
-                         String group) {
-        T value = group != null
-                ? byGroup.get(group)
-                : null;
+    static GroupResolver create(Plugin plugin) {
+        if (!Bukkit.getPluginManager().isPluginEnabled("Vault")) {
+            return player -> null;
+        }
 
-        return value != null
-                ? value
-                : byGroup.get(DEFAULT_KEY);
+        VaultGroups vault = new VaultGroups();
+
+        Scheduler.runGlobalLater(() -> {
+            if (!vault.hook()) {
+                plugin.getLogger().warning("Vault is present but no permission plugin ever registered with it, "
+                        + "group-based features will use " + DEFAULT_KEY + " for everyone");
+            }
+        }, 100L);
+
+        return vault;
     }
 
     final class VaultGroups implements GroupResolver {
 
-        private Permission permission;
-
-        VaultGroups() {
-            hook();
-        }
+        private volatile Permission permission;
 
         @Override
-        public String primaryGroup(Player player) {
-            if (permission == null && !hook()) {
+        public @Nullable String primaryGroup(Player player) {
+            if (!hook()) {
                 return null;
             }
 
             String group = permission.getPrimaryGroup(player);
 
-            return group == null || group.isBlank()
-                    ? null
-                    : group;
-        }
-
-        public boolean isHooked() {
-            return permission != null;
+            return group == null || group.isBlank() ? null : group;
         }
 
         private boolean hook() {
-            RegisteredServiceProvider<Permission> provider = Bukkit.getServicesManager().getRegistration(Permission.class);
-
-            if (provider == null) {
-                return false;
+            if (permission == null) {
+                RegisteredServiceProvider<Permission> provider =
+                        Bukkit.getServicesManager().getRegistration(Permission.class);
+                permission = provider != null ? provider.getProvider() : null;
             }
 
-            permission = provider.getProvider();
-
-            return true;
+            return permission != null;
         }
     }
 }

@@ -8,9 +8,10 @@ import com.ftxeven.aircore.gui.container.HoldingContainer;
 import com.ftxeven.aircore.gui.render.GuiFlags;
 import com.ftxeven.aircore.gui.render.GuiPlaceholders;
 import com.ftxeven.aircore.module.economy.EconomyModule;
-import com.ftxeven.aircore.module.economy.sell.SellHandler;
-import com.ftxeven.aircore.service.item.HoldingKind;
-import com.ftxeven.aircore.service.item.HoldingService;
+import com.ftxeven.aircore.module.economy.Sales;
+import com.ftxeven.aircore.service.Outcome;
+import com.ftxeven.aircore.service.holding.HoldingKind;
+import com.ftxeven.aircore.service.holding.HoldingService;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -101,22 +102,21 @@ public final class HoldingScreen extends GuiScreen {
 
     private void prepareSell(Player viewer, GuiSession session) {
         EconomyModule economy = modules.economy();
-        SellHandler sell = economy.sell();
-        boolean skipInvalid = configs.economy().gui().sell().skipInvalidItems();
+        Sales sales = economy.sales();
 
         ItemStack[] selected = held(services.holding(), viewer, kind);
         ItemStack[] all = combined(selected, ownedStorage(viewer));
 
-        SellHandler.Verdict selectedVerdict = sell.previewBatch(viewer, selected, skipInvalid);
-        SellHandler.Verdict allVerdict = sell.previewBatch(viewer, all, skipInvalid);
+        Outcome<Sales.Sale> selectedSale = sales.preview(viewer, selected);
+        Outcome<Sales.Sale> allSale = sales.preview(viewer, all);
 
         Map<String, String> placeholders = session.placeholders();
-        GuiPlaceholders.formatSellAmount(placeholders, economy.formatter(), "worth", "tax", selectedVerdict);
-        GuiPlaceholders.formatSellAmount(placeholders, economy.formatter(), "worth_all", "tax_all", allVerdict);
-        placeholders.put(PLACEHOLDER_CAN_SELL, String.valueOf(GuiFlags.sellable(selectedVerdict)));
-        placeholders.put(PLACEHOLDER_CAN_SELL_ALL, String.valueOf(GuiFlags.sellable(allVerdict)));
+        GuiPlaceholders.formatSellAmount(placeholders, economy.formatter(), "worth", "tax", selectedSale);
+        GuiPlaceholders.formatSellAmount(placeholders, economy.formatter(), "worth_all", "tax_all", allSale);
+        placeholders.put(PLACEHOLDER_CAN_SELL, String.valueOf(selectedSale.ok()));
+        placeholders.put(PLACEHOLDER_CAN_SELL_ALL, String.valueOf(allSale.ok()));
 
-        session.flagResolver(GuiFlags.forSell(viewer, sell, selected, all, skipInvalid));
+        session.flagResolver(GuiFlags.forSell(viewer, sales, selected, all));
     }
 
     // Item helpers, shared with the actions

@@ -2,6 +2,7 @@ package com.ftxeven.aircore.command.player.utilities;
 
 import com.ftxeven.aircore.config.MainConfig.RestrictedFeature;
 import com.ftxeven.aircore.model.PlayerProfile;
+import com.ftxeven.aircore.service.player.ProfileService;
 import com.ftxeven.aircore.util.TimeFormatter;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -84,7 +85,7 @@ public final class PersonalCommand extends SettingCommand {
                         player.setPlayerTime(value, false);
                     }
                 },
-                services().players()::updatePlayerTime
+                ProfileService.Setting.PLAYER_TIME
         ));
     }
 
@@ -110,7 +111,7 @@ public final class PersonalCommand extends SettingCommand {
                         player.setPlayerWeather(value.toBukkit());
                     }
                 },
-                services().players()::updatePlayerWeather
+                ProfileService.Setting.PLAYER_WEATHER
         );
     }
 
@@ -122,7 +123,7 @@ public final class PersonalCommand extends SettingCommand {
                                 Function<PlayerProfile, T> current,
                                 BiFunction<Player, Supplier<T>, T> next,
                                 BiConsumer<Player, T> show,
-                                BiConsumer<UUID, T> store) {
+                                ProfileService.Setting<T> setting) {
         Editor editor = (uuid, online, stored) -> {
             T previous = stored == null ? null : current.apply(stored);
             T value = next.apply(online, () -> previous);
@@ -132,14 +133,14 @@ public final class PersonalCommand extends SettingCommand {
                     show.accept(online, value);
                 }
 
-                store.accept(uuid, value);
+                services().profiles().set(uuid, setting, value);
                 return true;
             }, placeholders);
         };
 
         return new Change(typed, lang, restriction, null, placeholders, editor,
-                uuid -> store.accept(uuid, next.apply(null,
-                        () -> services().players().find(uuid).map(current).orElse(null))));
+                uuid -> services().profiles().set(uuid, setting, next.apply(null,
+                        () -> services().profiles().find(uuid).map(current).orElse(null))));
     }
 
     private static int nextTime(@Nullable Player online,

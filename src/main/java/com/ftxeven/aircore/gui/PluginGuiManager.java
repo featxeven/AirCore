@@ -2,6 +2,7 @@ package com.ftxeven.aircore.gui;
 
 import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.core.animation.AnimationManager;
+import com.ftxeven.aircore.core.command.argument.Targets;
 import com.ftxeven.aircore.core.gui.GuiManager;
 import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.core.gui.OpenOptions;
@@ -23,21 +24,19 @@ import com.ftxeven.aircore.gui.screen.WorthScreen;
 import com.ftxeven.aircore.model.PlayerProfile;
 import com.ftxeven.aircore.module.ModuleManager;
 import com.ftxeven.aircore.service.ServiceManager;
+import com.ftxeven.aircore.service.holding.HoldingKind;
 import com.ftxeven.aircore.service.inventory.InventoryHandle;
 import com.ftxeven.aircore.service.inventory.InventoryKind;
-import com.ftxeven.aircore.service.item.HoldingKind;
 import com.ftxeven.aircore.util.Messenger;
 import com.ftxeven.aircore.util.Scheduler;
 import com.ftxeven.aircore.util.TimeFormatter;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.Nullable;
 
 import java.time.Duration;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import java.util.logging.Logger;
 
 // The GUI engine with this plugin's screens and actions on it
@@ -76,8 +75,8 @@ public final class PluginGuiManager {
                                                     AnimationManager animations) {
         GuiManager guis = GuiManager.builder(plugin, messenger, animations)
                 .hooks(hooks)
-                .heads(new PlayerHeadResolver(services.players()))
-                .players(name -> services.players().findByRealName(name).map(PlayerProfile::uuid).orElse(null))
+                .heads(new PlayerHeadResolver(services.profiles()))
+                .players(name -> services.profiles().findByName(name).map(PlayerProfile::uuid).orElse(null))
                 .cooldownFormatter(seconds -> TimeFormatter.duration(
                         Duration.ofSeconds(Math.max(1L, (long) Math.ceil(seconds))),
                         configs.main().formatting(),
@@ -91,6 +90,11 @@ public final class PluginGuiManager {
 
         guis.onStaleClick((viewer, session) ->
                 messenger.send(viewer, configs.lang().get("errors.general.stale-entry"), session.placeholders()));
+
+        guis.recipientsBy(token -> token.equalsIgnoreCase(
+                configs.commands().selectors().get(Targets.Selector.ALL))
+                ? List.copyOf(Bukkit.getOnlinePlayers())
+                : Optional.ofNullable(Bukkit.getPlayerExact(token)).stream().toList());
 
         PluginGuiManager manager = new PluginGuiManager(
                 guis, configs, services, modules, messenger, plugin.getLogger());

@@ -4,19 +4,18 @@ import com.ftxeven.aircore.command.BaseCommand;
 import com.ftxeven.aircore.command.Screens.Screen;
 import com.ftxeven.aircore.core.command.argument.Targets.LiveTarget;
 import com.ftxeven.aircore.gui.GuiIds;
+import com.ftxeven.aircore.gui.SessionKeys;
 import com.ftxeven.aircore.gui.render.GuiFlags;
 import com.ftxeven.aircore.model.Kit;
-import com.ftxeven.aircore.module.kits.KitClaimHandler;
-import com.ftxeven.aircore.module.kits.KitClaimMessages;
+import com.ftxeven.aircore.module.kits.KitMessages;
 import com.ftxeven.aircore.module.kits.KitsModule;
-import com.ftxeven.aircore.service.Eligibility;
+import com.ftxeven.aircore.service.Outcome;
 import com.ftxeven.aircore.util.Scheduler;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 public final class KitCommand extends BaseCommand {
 
@@ -41,14 +40,12 @@ public final class KitCommand extends BaseCommand {
             return;
         }
 
-        Optional<Kit> found = kits().find(name);
+        Kit kit = kits().find(name).orElse(null);
 
-        if (found.isEmpty()) {
-            feedback().send(sender, "kits.errors.not-found", Map.of("name", escapeUserInput(name)));
+        if (kit == null) {
+            services().notices().send(sender, KitMessages.notFound(name));
             return;
         }
-
-        Kit kit = found.get();
 
         targets().resolveLive(sender, invocation.arg(1), access(), target -> {
             switch (target) {
@@ -74,84 +71,57 @@ public final class KitCommand extends BaseCommand {
                 .filter(kit -> kits().canAccess(sender, kit))
                 .toList();
 
-        feedback().sendList(sender, "kits.list", "kits", visible, kit -> {
-            boolean available = !(sender instanceof Player viewer) || kits().isAvailable(viewer, kit);
-
-            return feedback().text("kits.list." + (available ? "entry-available" : "entry-unavailable"))
-                    .replace("%name%", kit.name());
-        });
+        kits().messages().list(sender, visible,
+                kit -> !(sender instanceof Player viewer) || kits().claimedUntil(viewer, kit).isEmpty());
     }
 
-    private void claim(Invocation invocation,
-                       Player player,
-                       Kit kit) {
-        boolean confirmable = screens().enabled(GuiIds.CONFIRM_KIT);
+    private void claim(Invocation invocation, Player player, Kit kit) {
+        if (services().notices().report(player, kits().check(player, kit))) {
+            return;
+        }
 
-        switch (kits().checkSelfClaim(player, kit, confirmable)) {
-            case KitsModule.SelfClaimAttempt.Eligible ignored -> {
-                var verdict = kits().claim(player, kit);
+        if (screens().enabled(GuiIds.CONFIRM_KIT)) {
+            screens().open(player, new Screen(GuiIds.CONFIRM_KIT,
+                    Map.of(SessionKeys.ID, kit.name()),
+                    KitMessages.placeholders(kit),
+                    GuiFlags.forKit(player, kits(), kit)));
+            return;
+        }
 
-                if (KitClaimMessages.applySelfVerdict(player, kit, verdict, configs(), messenger())) {
-                    completeCooldown(invocation);
-                }
+        switch (kits().claim(player, kit)) {
+            case Outcome.Ok<Boolean>(Boolean dropped) -> {
+                completeCooldown(invocation);
+                kits().messages().claimed(player, kit, dropped);
             }
-            case KitsModule.SelfClaimAttempt.Denied(var denial) -> denial.send(player, configs(), messenger());
-            case KitsModule.SelfClaimAttempt.NeedsConfirmation ignored -> screens().open(player, new Screen(
-                    GuiIds.CONFIRM_KIT,
-                    Map.of("id", kit.name()),
-                    KitClaimMessages.claimedPlaceholders(kit),
-                    GuiFlags.forKit(player, kits(), kit)
-            ));
+            case Outcome.Denied<Boolean> denied -> services().notices().report(player, denied);
         }
     }
 
-    private void give(Invocation invocation,
-                      Player recipient,
-                      Kit kit) {
+    private void give(Invocation invocation, Player recipient, Kit kit) {
         CommandSender sender = invocation.sender();
 
         Scheduler.runEntity(recipient, () -> {
-            KitClaimHandler.Verdict verdict = kits().give(recipient, kit);
-
-            if (KitClaimMessages.target(recipient, kit, verdict, services().players())
-                    instanceof Eligibility.Denied denial) {
-                denial.send(sender, configs(), messenger());
-                return;
+            switch (kits().give(recipient, kit)) {
+                case Outcome.Ok<Boolean>(Boolean dropped) -> {
+                    completeCooldown(invocation);
+                    kits().messages().given(sender, recipient, kit, dropped);
+                }
+                case Outcome.Denied<Boolean> denied -> services().notices().report(sender, denied);
             }
-
-            completeCooldown(invocation);
-            feedback().announce(sender, recipient.getUniqueId(), false, true,
-                    "kits.claim.self", "kits.claim.other", "kits.claim.by",
-                    KitClaimMessages.claimedPlaceholders(kit));
-            noticeDropped(recipient, verdict);
         });
     }
 
-    private void giveAll(Invocation invocation,
-                         List<Player> players,
-                         Kit kit) {
+    private void giveAll(Invocation invocation, List<Player> players, Kit kit) {
         CommandSender sender = invocation.sender();
 
         eachLive(players, player -> {
-            KitClaimHandler.Verdict verdict = kits().give(player, kit);
-
-            if (verdict instanceof KitClaimHandler.Verdict.Claimed
-                    || verdict instanceof KitClaimHandler.Verdict.Dropped) {
-                feedback().notifyTarget(sender, player.getUniqueId(), configs().lang().get("kits.claim.by"),
-                        KitClaimMessages.claimedPlaceholders(kit));
-                noticeDropped(player, verdict);
+            if (kits().give(player, kit) instanceof Outcome.Ok<Boolean>(Boolean dropped)) {
+                kits().messages().received(sender, player, kit, dropped);
             }
         });
 
         completeCooldown(invocation);
-        feedback().send(sender, "kits.claim.all", Map.of("name", kit.name()));
-    }
-
-    private void noticeDropped(Player player,
-                               KitClaimHandler.Verdict verdict) {
-        if (verdict instanceof KitClaimHandler.Verdict.Dropped) {
-            feedback().send(player, "kits.dropped");
-        }
+        kits().messages().givenToAll(sender, kit);
     }
 
     private KitsModule kits() {

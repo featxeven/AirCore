@@ -1,21 +1,18 @@
 package com.ftxeven.aircore.command.player.teleport;
 
 import com.ftxeven.aircore.core.command.argument.Targets.LiveTarget;
-import com.ftxeven.aircore.model.Position;
 import com.ftxeven.aircore.model.TeleportType;
-import com.ftxeven.aircore.module.StoredLocations;
+import com.ftxeven.aircore.module.teleport.Teleport;
+import com.ftxeven.aircore.module.teleport.TeleportMessages;
 import com.ftxeven.aircore.module.teleport.TeleportModule;
-import org.bukkit.Location;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.util.Map;
-import java.util.Optional;
 
 public final class SpawnCommand extends TeleportCommand {
 
     private static final String LANG = "teleport.spawn.";
-    private static final String TELEPORTED = LANG + "teleported.";
 
     public SpawnCommand(Context ctx) {
         super(ctx, "spawn", othersAndAllAccess("spawn"));
@@ -32,38 +29,26 @@ public final class SpawnCommand extends TeleportCommand {
             switch (target) {
                 case LiveTarget.Single single -> one(invocation, single.player());
                 case LiveTarget.Online online -> moveEveryone(invocation, online.players(),
-                        mover -> teleport().spawnPositionFor(mover).flatMap(spawn ->
-                                StoredLocations.resolve(spawn.position())
-                                        instanceof StoredLocations.Resolution.Ready(Location spot)
-                                        ? Optional.of(trip(spot, Map.of()))
-                                        : Optional.empty()),
-                        TELEPORTED + "by", TELEPORTED + "all", Map.of());
+                        mover -> teleport().spawnFor(mover)
+                                .map(spawn -> Teleport.to(mover, spawn.position(), TeleportType.SPAWN)),
+                        TeleportMessages.Move.SPAWN, Map.of(), LANG + "cancelled");
             }
         });
     }
 
-    private void one(Invocation invocation,
-                     Player mover) {
-        Optional<TeleportModule.SpawnResolution> found = teleport().spawnPositionFor(mover);
+    private void one(Invocation invocation, Player mover) {
+        TeleportModule.Spawn spawn = teleport().spawnFor(mover).orElse(null);
 
-        if (found.isEmpty()) {
-            feedback().send(invocation.sender(), LANG + "errors.not-set");
+        if (spawn == null) {
+            services().notices().send(invocation.sender(), TeleportMessages.spawnNotSet());
             return;
         }
 
-        TeleportModule.SpawnResolution spawn = found.get();
-        boolean grouped = spawn instanceof TeleportModule.SpawnResolution.Group;
-        Map<String, String> placeholders =
-                spawn instanceof TeleportModule.SpawnResolution.Group(String group, Position ignored)
-                        ? Map.of("group", group)
-                        : Map.of();
+        boolean grouped = spawn.group() != null;
+        Map<String, String> details = grouped ? Map.of("group", spawn.group()) : Map.of();
 
-        locate(invocation.sender(), spawn.position()).ifPresent(spot -> move(invocation, mover,
-                trip(spot, placeholders), TELEPORTED + (grouped ? "group" : "self"), TELEPORTED));
-    }
-
-    private static Trip trip(Location spot,
-                             Map<String, String> placeholders) {
-        return toSpot(TeleportType.SPAWN, spot, LANG + "cancelled", placeholders);
+        move(invocation, mover, Teleport.to(mover, spawn.position(), TeleportType.SPAWN),
+                TeleportMessages.Move.SPAWN, details,
+                LANG + (grouped ? "teleported.group" : "teleported.self"), LANG + "cancelled");
     }
 }

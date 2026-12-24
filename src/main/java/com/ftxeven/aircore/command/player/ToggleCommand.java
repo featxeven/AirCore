@@ -3,6 +3,7 @@ package com.ftxeven.aircore.command.player;
 import com.ftxeven.aircore.command.StateCommand;
 import com.ftxeven.aircore.core.command.argument.Targets.Target;
 import com.ftxeven.aircore.model.PlayerProfile;
+import com.ftxeven.aircore.service.player.ProfileService;
 import org.bukkit.command.CommandSender;
 
 public final class ToggleCommand extends StateCommand {
@@ -26,7 +27,10 @@ public final class ToggleCommand extends StateCommand {
                          PlayerProfile profile,
                          boolean enabled,
                          Runnable done) {
-        services().players().updateToggles(target.uuid(), toggle.with(profile.toggles(), enabled));
+        services().profiles().set(
+                target.uuid(),
+                ProfileService.Setting.TOGGLES,
+                toggle.with(profile.toggles(), enabled));
         done.run();
     }
 }

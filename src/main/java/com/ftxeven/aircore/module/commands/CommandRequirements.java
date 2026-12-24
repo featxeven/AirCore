@@ -1,189 +1,131 @@
 package com.ftxeven.aircore.module.commands;
 
-import com.ftxeven.aircore.config.ConfigManager;
-import com.ftxeven.aircore.core.condition.ConditionEvaluator;
-import com.ftxeven.aircore.module.commands.CustomCommandsConfig.ItemRule;
+import com.ftxeven.aircore.core.action.SenderScope;
+import com.ftxeven.aircore.module.ModuleContext;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.Requirement;
+import com.ftxeven.aircore.module.economy.Balances;
 import com.ftxeven.aircore.module.economy.EconomyModule;
-import com.ftxeven.aircore.module.economy.balance.BalanceLedger;
-import com.ftxeven.aircore.service.item.ItemTaker;
+import com.ftxeven.aircore.service.item.ItemMatcher;
+import com.ftxeven.aircore.util.ItemWithdrawal;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.jetbrains.annotations.Nullable;
 
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.concurrent.CompletableFuture;
-import java.util.logging.Logger;
 
-// Checks the requirements of a command, top to bottom, and takes what they cost (money and items) only once all of
-// them pass. Money and items are a player's: the console passes them without being charged
+// what a command asks for before it runs, checked top to bottom. Money and items are taken only once everything
+// passes, and the console passes them without being charged
 final class CommandRequirements {
 
-    // what a sender is told when a requirement stops the command
-    record Failure(List<String> message,
-                   Map<String, String> placeholders) {}
-
-    private static final CompletableFuture<Void> READY = CompletableFuture.completedFuture(null);
-
-    private final ConfigManager configs;
-    private final ConditionEvaluator conditions;
+    private final ModuleContext context;
     private final EconomyModule economy;
-    private final ItemTaker taker;
-    private final Logger logger;
+    private final CommandMessages messages;
 
-    CommandRequirements(ConfigManager configs,
-                        ConditionEvaluator conditions,
+    CommandRequirements(ModuleContext context,
                         EconomyModule economy,
-                        ItemTaker taker,
-                        Logger logger) {
-        this.configs = configs;
-        this.conditions = conditions;
+                        CommandMessages messages) {
+        this.context = context;
         this.economy = economy;
-        this.taker = taker;
-        this.logger = logger;
+        this.messages = messages;
     }
 
-    // What has to be known before 'take': the balance bounds that depend on the sender's permissions
+    // what has to be known before 'take': the balance limits that depend on the sender's permissions
     CompletableFuture<Void> prepare(List<Requirement> requirements,
                                     CommandSender sender) {
-        boolean charges = requirements.stream().anyMatch(Requirement.Money.class::isInstance);
-
-        return charges && sender instanceof Player player
-                ? economy.balances().prepareBypassFlags(player.getUniqueId())
-                : READY;
+        return sender instanceof Player player
+                && requirements.stream().anyMatch(Requirement.Money.class::isInstance)
+                ? economy.balances().prepare(player.getUniqueId())
+                : CompletableFuture.completedFuture(null);
     }
 
-    // On the sender's thread, in one go: empty when everything passed and was taken, the first failure otherwise
-    Optional<Failure> take(List<Requirement> requirements,
-                           CommandActionContext context) {
-        Tally tally = new Tally(context);
+    // on the sender's thread: true when everything passed and was taken, else they were told why
+    boolean take(List<Requirement> requirements,
+                 SenderScope scope) {
+        Player player = scope.sender() instanceof Player found ? found : null;
+        ItemWithdrawal.Plan items = null;
+        Requirement.Money charge = null;
+        double total = 0;
 
         for (Requirement requirement : requirements) {
-            Failure failure = tally.check(requirement);
+            switch (requirement) {
+                case Requirement.Conditions check -> {
+                    if (!context.conditions().evaluate(check.conditions(), scope.placeholderResolver())) {
+                        messages.unmet(scope, check.message());
+                        return false;
+                    }
+                }
+                case Requirement.Money cost when player != null -> {
+                    OptionalDouble amount = amount(cost, scope);
 
-            if (failure != null) {
-                return Optional.of(failure);
+                    if (amount.isEmpty()) {
+                        return false;
+                    }
+
+                    charge = cost;
+                    total += amount.getAsDouble();
+                    Balances.Result affordable = economy.balances().checkWithdraw(player.getUniqueId(), total);
+
+                    if (!affordable.ok()) {
+                        messages.insufficient(scope, cost.message(), affordable.shortfall());
+                        return false;
+                    }
+                }
+                case Requirement.Items cost when player != null -> {
+                    if (items == null) {
+                        items = ItemWithdrawal.plan(player.getInventory());
+                    }
+
+                    if (!reserve(items, cost)) {
+                        messages.unmet(scope, cost.message());
+                        return false;
+                    }
+                }
+                case Requirement.Money ignored -> {
+                }
+                case Requirement.Items ignored -> {
+                }
             }
         }
 
-        return Optional.ofNullable(tally.settle());
+        // money first: when the balance changed since it was checked, no item is taken
+        if (charge != null) {
+            Balances.Result paid = economy.balances().withdraw(player.getUniqueId(), total);
+
+            if (!paid.ok()) {
+                messages.insufficient(scope, charge.message(), paid.shortfall());
+                return false;
+            }
+        }
+
+        if (items != null) {
+            items.take();
+        }
+
+        return true;
     }
 
-    // What the requirements of one run add up to so far
-    private final class Tally {
+    // Internals
 
-        private final CommandActionContext context;
-        private final @Nullable Player player;
-        private @Nullable ItemTaker.Plan plan;
-        private @Nullable Requirement.Money lastMoney;
-        private double money;
+    private OptionalDouble amount(Requirement.Money cost,
+                                  SenderScope scope) {
+        String written = scope.resolve(cost.amount()).trim();
+        OptionalDouble amount = economy.formatter().parse(written);
 
-        private Tally(CommandActionContext context) {
-            this.context = context;
-            this.player = context.sender() instanceof Player online ? online : null;
+        if (amount.isEmpty()) {
+            context.logger().warning("A 'money' requirement on " + scope.origin() + " resolved to '" + written
+                    + "', which isn't an amount above 0");
+            messages.invalidAmount(scope.sender());
         }
 
-        // nothing is changed here, so a failure leaves the sender as they were
-        @Nullable Failure check(Requirement requirement) {
-            return switch (requirement) {
-                case Requirement.Conditions check -> conditions.evaluate(check.conditions(), context.placeholderResolver())
-                        ? null
-                        : failure(check.message(), Map.of());
-                case Requirement.Money cost -> player == null ? null : money(player, cost);
-                case Requirement.Items cost -> player == null ? null : items(player, cost);
-            };
-        }
+        return amount;
+    }
 
-        // charges the money first: when that can't be done (the balance changed since it was checked) no item is taken
-        @Nullable Failure settle() {
-            if (player == null) {
-                return null;
-            }
+    private boolean reserve(ItemWithdrawal.Plan plan,
+                            Requirement.Items cost) {
+        ItemMatcher matcher = context.services().matcher();
 
-            if (money > 0) {
-                BalanceLedger.Verdict charged = economy.balances().withdraw(player.getUniqueId(), money);
-
-                if (!(charged instanceof BalanceLedger.Verdict.Success)) {
-                    return insufficient(lastMoney, charged, money);
-                }
-            }
-
-            if (plan != null) {
-                taker.take(player, plan);
-            }
-
-            return null;
-        }
-
-        private @Nullable Failure money(Player player,
-                                        Requirement.Money requirement) {
-            String resolved = context.resolve(requirement.amount()).trim();
-            OptionalDouble amount = economy.formatter().parse(resolved);
-
-            if (amount.isEmpty() || amount.getAsDouble() <= 0) {
-                logger.warning("A 'money' requirement on " + context.origin() + " resolved to '" + resolved
-                        + "', which isn't an amount above 0 - it will not do anything until this is fixed");
-
-                return new Failure(configs.lang().get("errors.general.invalid-amount"), Map.of());
-            }
-
-            double total = money + amount.getAsDouble();
-            BalanceLedger.Verdict verdict = economy.balances().evaluateWithdraw(player.getUniqueId(), total);
-
-            if (!(verdict instanceof BalanceLedger.Verdict.Success)) {
-                return insufficient(requirement, verdict, total);
-            }
-
-            money = total;
-            lastMoney = requirement;
-
-            return null;
-        }
-
-        private @Nullable Failure items(Player player,
-                                        Requirement.Items requirement) {
-            if (plan == null) {
-                plan = taker.plan(player);
-            }
-
-            for (ItemRule rule : requirement.items()) {
-                if (!taker.reserve(plan, rule.match(), rule.amount())) {
-                    return failure(requirement.message(), Map.of());
-                }
-            }
-
-            return null;
-        }
-
-        // %amount% is what the sender is missing, as /pay shows it
-        private Failure insufficient(Requirement.Money requirement,
-                                     BalanceLedger.Verdict verdict,
-                                     double total) {
-            double missing = verdict instanceof BalanceLedger.Verdict.BelowMin below
-                    ? below.min() - below.resultingBalance()
-                    : total;
-            Map<String, String> placeholders = new LinkedHashMap<>();
-
-            economy.formatter().formatInto(placeholders, "amount", missing);
-
-            return failure(
-                    requirement.message() != null
-                            ? requirement.message()
-                            : configs.lang().get("economy.pay.errors.insufficient"),
-                    placeholders);
-        }
-
-        private Failure failure(List<String> message,
-                                Map<String, String> extra) {
-            Map<String, String> placeholders = new LinkedHashMap<>(context.display());
-
-            placeholders.putAll(extra);
-
-            return new Failure(message.stream().map(context::expand).toList(), placeholders);
-        }
+        return cost.items().stream()
+                .allMatch(rule -> plan.reserve(stack -> matcher.matchesAll(stack, rule.match()), rule.amount()));
     }
 }

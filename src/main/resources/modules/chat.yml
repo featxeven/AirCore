@@ -139,41 +139,12 @@ mentions:
     keyword: "here"               # Typed as <symbol><keyword>, e.g. @here
     format: "<gold><hover:show_text:'<gray>Mentioned everyone here</gray>'>@here</hover></gold>"
 
-  components:
-    # These components are all independent; any combination can be enabled
-    chat:
-      enabled: false
-      text: "<yellow><gray>%player%</gray> just mentioned you</yellow>"
-
-    sound:
-      enabled: true
-      key: "entity.experience_orb.pickup"
-      volume: 0.8
-      pitch: 2.0
-
-    title:
-      enabled: true
-      text: "<gold><bold>Mentioned!</bold></gold>"
-      fade-in: 10
-      stay: 40
-      fade-out: 10
-
-    # Inherits timings from title
-    subtitle:
-      enabled: true
-      text: "<yellow><gray>%player%</gray> mentioned you</yellow>"
-
-    actionbar:
-      enabled: false
-      text: "<yellow><gray>%player%</gray> mentioned you</yellow>"
-
-    bossbar:
-      enabled: false
-      text: "<yellow><gray>%player%</gray> mentioned you</yellow>"
-      duration: 5
-      color: RED
-      overlay: PROGRESS
-      countdown: true
+    # %player% = who mentioned, %target% = who was mentioned
+    actions:
+      - "[sound] entity.experience_orb.pickup 0.8 2"
+      - "[title] '<gold><bold>Mentioned!' <fadeIn:0.5> <stay:2> <fadeOut:0.5>"
+      - "[subtitle] <yellow><gray>%player%</gray> mentioned you"
+      # - "[message] <yellow><gray>%player%</gray> just mentioned you</yellow>"
 
 # --------------------------------------------------
 # URL FORMATTING
@@ -197,7 +168,6 @@ display-tags:
       - "[hand]"
     # case-sensitive: true
     format: "<gray>[<gold>x%amount% %item%</gold>]</gray>"
-    gui: "display_tags/item"          # Set it to "" to disable GUI
     expires-after: 300                # Seconds the click stays valid
 
   inventory:
@@ -205,7 +175,6 @@ display-tags:
     triggers:
       - "[inv]"
     format: "<gray>[<gold><hover:show_text:'<gray>Click to view <white>%player%</white>\\'s inventory'><white>%player%</white>'s Inventory</hover></gold>]</gray>"
-    gui: "display_tags/inventory"     # GUI is required
     expires-after: 300                # Seconds the click stays valid
 
   enderchest:
@@ -213,7 +182,6 @@ display-tags:
     triggers:
       - "[ec]"
     format: "<gray>[<gold><hover:show_text:'<gray>Click to view <white>%player%</white>\\'s ender chest'><white>%player%</white>'s Ender Chest</hover></gold>]</gray>"
-    gui: "display_tags/enderchest"    # GUI is required
     expires-after: 300                # Seconds the click stays valid
 
   shulker:
@@ -222,7 +190,6 @@ display-tags:
       - "[shulker]"
       - "[box]"
     format: "<gray>[<gold><hover:show_text:'Click to view %item%\\'s contents'>%item%</hover></gold>]</gray>"
-    gui: "display_tags/shulker"       # GUI is required
     expires-after: 300                # Seconds the click stays valid
 
 #  # You can create your own display tags
@@ -353,8 +320,7 @@ moderation:
     max-count: -1                  # Hard ceiling on the count; -1 = unlimited
     count-replacements: true       # Whether REPLACE-action filters count towards the ladder too
 
-    # Added to a player's count when that filter flags a message. Unlisted filters
-    # default to 1; 0 excludes a filter from the ladder without disabling it.
+    # Added to a player's count when that filter flags a message. Unlisted = 1; 0 = excluded.
     weights:
       caps: 1
       spam: 0
@@ -364,25 +330,24 @@ moderation:
 
     repeat-last-step: 0            # Re-fire the highest step every this-many further violations; 0 = don't repeat
 
+    # actions - run for the player who broke the rules
+    # staff   - run once for every online staff member
     steps:
       3:
-        message:
-          - "<ref:prefix> <red>Warning <white>%step%/%total_steps%</white>: please follow the chat rules."
-
+        actions:
+          - "[message] <ref:prefix> <red>Warning <white>%step%/%total_steps%</white>: please follow the chat rules."
       5:
-        message:
-          - "<ref:prefix> <red>Final warning <white>(%step%/%total_steps%)</white> - next violation will mute you."
-          - "<sound:block.note_block.didgeridoo:1:0.5>"
-
+        actions:
+          - "[message] <ref:prefix> <red>Final warning <white>(%step%/%total_steps%)</white> - next violation will mute you."
+          - "[sound] block.note_block.didgeridoo 1 0.5"
       7:
-        command:
-          - "mute %player% 10m Repeated chat rule violations"
-        notify-staff:
-          - "<ref:prefix> <yellow>%player% <gray>reached step <white>%step%/%total_steps%</white> <dark_gray>(<white>%count%</white> points)<dark_gray>."
-
+        actions:
+          - "[console] mute %player_realname% 10m Repeated chat rule violations"
+        staff:
+          - "[message] <ref:prefix> <yellow>%player% <gray>reached step <white>%step%/%total_steps%</white> <dark_gray>(<white>%count%</white> points)."
       10:
-        command:
-          - "kick %player% Repeated chat rule violations"
         reset-on-trigger: true
-        notify-staff:
-          - "<ref:prefix> <yellow>%player% <gray>was auto-kicked at step <white>%step%/%total_steps%</white> <dark_gray>(<white>%count%</white> points)<dark_gray>."
+        actions:
+          - "[console] kick %player_realname% Repeated chat rule violations"
+        staff:
+          - "[message] <ref:prefix> <yellow>%player% <gray>was auto-kicked at step <white>%step%/%total_steps%</white> <dark_gray>(<white>%count%</white> points)."

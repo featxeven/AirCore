@@ -2,6 +2,8 @@
 # Docs: https://airdevelopment.gitbook.io/docs/
 
 settings:
+  # If disabled, it will fallback to chat behavior
+  enabled: true
   title: "<gradient:#5AD1F2:#736EFE><bold>Kits</bold></gradient> <dark_gray>- <white>%aircore_kit_total% total kits"
   inventory:
     rows: 5
@@ -45,10 +47,10 @@ items:
 #     - "<gold>Right-Click <gray>to preview"
 #   actions:
 #     left:
-#       - "=has:aircore.admin [claim] type:kit gui:kits/confirm_claim id:<kit_id>"
+#       - "=has:aircore.admin [confirm:claim_kit] id:<kit_id>"
 #       - "=has:aircore.admin =can:claim_kit:<kit_id> [sound] $click"
 #     right:
-#       - "[preview] type:kit gui:kits/preview id:<kit_id>"
+#       - "[view_kit] id:<kit_id>"
 #       - "[sound] $click"
     priority:
       - conditions:
@@ -71,9 +73,9 @@ items:
       - "<dark_gray>This is an example. To edit this GUI, go to:"
       - "<dark_gray>guis/ > kits/ > kits.yml"
       - " "
-#     - "!=has:aircore.access.kit.<kid_id> <red>You don't have access to this kit"
+#     - "!=has:aircore.access.kit.<kit_id> <red>You don't have access to this kit"
 #     - "=can:claim_kit:<kit_id>  <dark_gray>- <gray>Cooldown: <green>Claimable now"
-#     - "=has:aircore.access.kit.<kid_id> !=can:claim_kit:<kit_id> =is:kit_on_cooldown:<kit_id> <dark_gray>- <gray>Cooldown: <red>%aircore_kit_cooldown_<kit_id>%"
+#     - "=has:aircore.access.kit.<kit_id> !=can:claim_kit:<kit_id> =is:kit_on_cooldown:<kit_id> <dark_gray>- <gray>Cooldown: <red>%aircore_kit_cooldown_<kit_id>%"
 #     - " "
 #     - "=can:claim_kit:<kit_id> <green>Left-Click <gray>to claim"
 #     - "<gold>Right-Click <gray>to preview"
@@ -81,10 +83,10 @@ items:
       - HIDE_ATTRIBUTES
 #   actions:
 #     right:
-#       - "[preview] type:kit gui:kits/preview id:<kit_id>"
+#       - "[view_kit] id:<kit_id>"
 #       - "[sound] $click"
 #     left:
-#       - "=can:claim_kit:<kit_id> [claim] type:kit gui:kits/confirm_claim id:<kit_id>"
+#       - "=can:claim_kit:<kit_id> [confirm:claim_kit] id:<kit_id>"
 #       - "=can:claim_kit:<kit_id> [sound] $click"
 
   kit-2:

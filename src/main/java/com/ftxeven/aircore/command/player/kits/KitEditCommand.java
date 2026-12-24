@@ -4,19 +4,16 @@ import com.ftxeven.aircore.command.BaseCommand;
 import com.ftxeven.aircore.core.command.argument.FlagTokens;
 import com.ftxeven.aircore.core.command.argument.FlagTokens.Flag;
 import com.ftxeven.aircore.model.Kit;
+import com.ftxeven.aircore.module.kits.KitMessages;
 import com.ftxeven.aircore.module.kits.KitsModule;
-import com.ftxeven.aircore.util.TimeFormatter;
+import com.ftxeven.aircore.service.Outcome;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
-import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
-// "/createkit <name> [flags]", "/editkit <name> [flags]" and "/deletekit <name>"
 public final class KitEditCommand extends BaseCommand {
 
     private enum Mode {
@@ -35,9 +32,7 @@ public final class KitEditCommand extends BaseCommand {
     private final List<Flag<?>> flags = List.of(
             cooldown, oneTime, dropOnFullInventory, exactSlots, requiresPermission);
 
-    private KitEditCommand(Context ctx,
-                           String key,
-                           Mode mode) {
+    private KitEditCommand(Context ctx, String key, Mode mode) {
         super(ctx, key);
         this.mode = mode;
     }
@@ -65,8 +60,7 @@ public final class KitEditCommand extends BaseCommand {
     }
 
     @Override
-    public List<String> tabComplete(CommandSender sender,
-                                    String[] args) {
+    public List<String> tabComplete(CommandSender sender, String[] args) {
         if (mode == Mode.DELETE || args.length <= 1) {
             return super.tabComplete(sender, args);
         }
@@ -78,24 +72,22 @@ public final class KitEditCommand extends BaseCommand {
     public void execute(Invocation invocation) {
         CommandSender sender = invocation.sender();
         String name = invocation.args()[0];
-        Optional<Kit> existing = kits().find(name);
+        Kit existing = kits().find(name).orElse(null);
 
-        if (mode == Mode.CREATE && existing.isPresent()) {
+        if (mode == Mode.CREATE && existing != null) {
             feedback().send(sender, "kits.errors.already-exists",
-                    Map.of("name", escapeUserInput(existing.get().name())));
-        } else if (mode != Mode.CREATE && existing.isEmpty()) {
-            notFound(sender, name);
+                    Map.of("name", escapeUserInput(existing.name())));
+        } else if (mode != Mode.CREATE && existing == null) {
+            services().notices().send(sender, KitMessages.notFound(name));
         } else if (mode == Mode.DELETE) {
-            remove(invocation, existing.get());
+            remove(invocation, existing);
         } else {
-            write(invocation, name, existing.orElse(null));
+            write(invocation, name, existing);
         }
     }
 
     // 'existing' is null when creating
-    private void write(Invocation invocation,
-                       String name,
-                       @Nullable Kit existing) {
+    private void write(Invocation invocation, String name, @Nullable Kit existing) {
         Player player = invocation.player();
 
         withFlags(invocation, 1, flags, values -> {
@@ -105,45 +97,34 @@ public final class KitEditCommand extends BaseCommand {
                     values.get(dropOnFullInventory),
                     values.get(exactSlots),
                     values.get(requiresPermission));
-            ItemStack[] items = KitsModule.captureItems(player);
-            Kit kit = existing == null
-                    ? kits().build(name, items, overrides, player.getUniqueId())
-                    : kits().applyEdits(existing, overrides, items);
-
-            kits().save(kit);
-            completeCooldown(invocation);
 
             if (existing != null) {
-                feedback().send(player, "kits.edited", Map.of("name", escapeUserInput(kit.name())));
+                Kit edited = kits().edit(existing, player, overrides);
+                completeCooldown(invocation);
+                kits().messages().edited(player, edited);
                 return;
             }
 
-            feedback().send(player, "kits.created", Map.of(
-                    "name", escapeUserInput(kit.name()),
-                    "cooldown", TimeFormatter.duration(
-                            Duration.ofSeconds(kits().cooldownSeconds(kit)),
-                            configs().main().formatting(),
-                            configs().lang())
-            ));
+            switch (kits().create(name, player, overrides)) {
+                case Outcome.Ok<Kit>(Kit created) -> {
+                    completeCooldown(invocation);
+                    kits().messages().created(player, created);
+                }
+                case Outcome.Denied<Kit> denied -> services().notices().report(player, denied);
+            }
         });
     }
 
-    private void remove(Invocation invocation,
-                        Kit kit) {
+    private void remove(Invocation invocation, Kit kit) {
         CommandSender sender = invocation.sender();
 
-        if (!kits().delete(kit.name())) {
-            notFound(sender, kit.name());
+        if (!kits().delete(kit)) {
+            services().notices().send(sender, KitMessages.notFound(kit.name()));
             return;
         }
 
         completeCooldown(invocation);
-        feedback().send(sender, "kits.deleted", Map.of("name", escapeUserInput(kit.name())));
-    }
-
-    private void notFound(CommandSender sender,
-                          String name) {
-        feedback().send(sender, "kits.errors.not-found", Map.of("name", escapeUserInput(name)));
+        kits().messages().deleted(sender, kit);
     }
 
     private KitsModule kits() {

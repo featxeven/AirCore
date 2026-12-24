@@ -2,6 +2,8 @@
 # Docs: https://airdevelopment.gitbook.io/docs/
 
 settings:
+  # If disabled, GUI will not open when clicking the [item] display tag on chat
+  enabled: true
   title: "<gradient:#5AD1F2:#736EFE><bold>Item Preview</bold></gradient> <dark_gray>- <white><gray>%target%</gray>'s %item%"
   inventory:
     rows: 3

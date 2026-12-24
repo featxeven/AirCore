@@ -3,7 +3,7 @@ package com.ftxeven.aircore.command.player.utilities;
 import com.ftxeven.aircore.command.BaseCommand;
 import com.ftxeven.aircore.core.command.argument.Targets.Target;
 import com.ftxeven.aircore.permission.PermissionTiers;
-import com.ftxeven.aircore.service.BlockService;
+import com.ftxeven.aircore.service.player.BlockService;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -70,17 +70,17 @@ public final class BlockCommand extends BaseCommand {
         boolean changed = result == BlockService.Result.BLOCKED || result == BlockService.Result.UNBLOCKED;
 
         Map<String, String> placeholders = new LinkedHashMap<>();
-        services().players().formatDisplayName(placeholders, "target", target);
+        services().names().lookup(target).writeTo(placeholders, "target");
 
         if (changed || result == BlockService.Result.LIMIT_REACHED) {
-            placeholders.put("count", String.valueOf(blocks.countBlocked(player.getUniqueId())));
-            placeholders.put("limit", PermissionTiers.display(blocks.maxBlocked(player), configs().lang()));
+            placeholders.put("count", String.valueOf(blocks.count(player.getUniqueId())));
+            placeholders.put("limit", PermissionTiers.display(blocks.limitOf(player), configs().lang()));
         }
 
         if (changed) {
             completeCooldown(invocation);
         }
 
-        feedback().send(player, blocks.langKeyFor(result), placeholders);
+        feedback().send(player, result.langKey(), placeholders);
     }
 }

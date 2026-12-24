@@ -3,23 +3,22 @@ package com.ftxeven.aircore.command.player.teleport;
 import com.ftxeven.aircore.command.Screens.Screen;
 import com.ftxeven.aircore.core.command.argument.Targets.LiveTarget;
 import com.ftxeven.aircore.gui.GuiIds;
+import com.ftxeven.aircore.gui.SessionKeys;
 import com.ftxeven.aircore.gui.render.GuiFlags;
 import com.ftxeven.aircore.model.NamedLocation;
 import com.ftxeven.aircore.model.TeleportType;
+import com.ftxeven.aircore.module.teleport.Teleport;
 import com.ftxeven.aircore.module.teleport.TeleportMessages;
 import com.ftxeven.aircore.permission.Permissions;
-import org.bukkit.Location;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 public final class WarpCommand extends TeleportCommand {
 
     private static final String LANG = "teleport.warps.";
-    private static final String TELEPORTED = LANG + "teleported.";
 
     public WarpCommand(Context ctx) {
         super(ctx, "warp", othersAndAllAccess("warp"));
@@ -40,17 +39,18 @@ public final class WarpCommand extends TeleportCommand {
             return;
         }
 
-        Optional<NamedLocation> found = teleport().findWarp(name);
+        NamedLocation warp = teleport().warps().find(name).orElse(null);
 
-        if (found.isEmpty()) {
-            feedback().send(sender, LANG + "errors.not-found", Map.of("name", escapeUserInput(name)));
+        if (warp == null) {
+            services().notices().send(sender, TeleportMessages.warpNotFound(name));
             return;
         }
 
-        NamedLocation warp = found.get();
+        String world = warp.position().world();
 
-        if (teleport().isWarpingDisabled(sender, warp.position().world())) {
-            TeleportMessages.warpBlockedWorld(warp).send(sender, configs(), messenger());
+        if (configs().teleport().warpDisabledWorlds().contains(world)
+                && !sender.hasPermission(Permissions.Bypass.teleportDisabledWorlds("warp"))) {
+            feedback().send(sender, LANG + "errors.blocked-world", Map.of("world", world));
             return;
         }
 
@@ -63,11 +63,9 @@ public final class WarpCommand extends TeleportCommand {
                         travel(invocation, single.player(), warp);
                     }
                 }
-                case LiveTarget.Online online -> locate(sender, warp.position()).ifPresent(spot -> {
-                    Trip trip = trip(spot, warp);
-                    moveEveryone(invocation, online.players(), mover -> Optional.of(trip),
-                            TELEPORTED + "by", TELEPORTED + "all", trip.placeholders());
-                });
+                case LiveTarget.Online online -> moveEveryone(invocation, online.players(),
+                        mover -> Optional.of(Teleport.to(mover, warp.position(), TeleportType.WARP)),
+                        TeleportMessages.Move.WARP, TeleportMessages.details(warp), LANG + "cancelled");
             }
         });
     }
@@ -78,40 +76,24 @@ public final class WarpCommand extends TeleportCommand {
             return;
         }
 
-        List<NamedLocation> visible = teleport().findAllWarps().stream()
-                .filter(warp -> Permissions.Access.hasWarp(sender, warp.key()))
-                .toList();
-
-        feedback().sendList(sender, LANG + "list", "warps", visible, warp ->
-                feedback().text(LANG + "list.entry").replace("%name%", escapeUserInput(warp.key())));
+        teleportMessages().warpList(sender, teleport().accessibleWarps(sender));
     }
 
-    // only warping yourself checks the warp's permission and asks first
-    private void warpSelf(Invocation invocation,
-                          Player player,
-                          NamedLocation warp) {
-        if (!Permissions.Access.hasWarp(player, warp.key())) {
-            TeleportMessages.warpNoPermission(warp).send(player, configs(), messenger());
+    private void warpSelf(Invocation invocation, Player player, NamedLocation warp) {
+        if (services().notices().report(player, teleport().checkWarp(player, warp))) {
             return;
         }
 
         screens().confirm(player,
-                new Screen(GuiIds.CONFIRM_WARP, Map.of("id", warp.key()),
-                        TeleportMessages.warpPlaceholders(warp),
+                new Screen(GuiIds.CONFIRM_WARP, Map.of(SessionKeys.ID, warp.key()),
+                        TeleportMessages.details(warp),
                         GuiFlags.forWarp(player, teleport(), warp)),
                 () -> travel(invocation, player, warp));
     }
 
-    private void travel(Invocation invocation,
-                        Player mover,
-                        NamedLocation warp) {
-        locate(invocation.sender(), warp.position()).ifPresent(spot ->
-                move(invocation, mover, trip(spot, warp), TELEPORTED + "self", TELEPORTED));
-    }
-
-    private static Trip trip(Location spot,
-                             NamedLocation warp) {
-        return toSpot(TeleportType.WARP, spot, LANG + "cancelled",
-                Map.of("name", escapeUserInput(warp.key())));
+    private void travel(Invocation invocation, Player mover, NamedLocation warp) {
+        move(invocation, mover, Teleport.to(mover, warp.position(), TeleportType.WARP),
+                TeleportMessages.Move.WARP, TeleportMessages.details(warp),
+                LANG + "teleported.self", LANG + "cancelled");
     }
 }

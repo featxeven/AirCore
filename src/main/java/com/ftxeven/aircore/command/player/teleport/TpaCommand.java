@@ -4,28 +4,26 @@ import com.ftxeven.aircore.command.BaseCommand;
 import com.ftxeven.aircore.command.Screens;
 import com.ftxeven.aircore.core.command.argument.Targets.Access;
 import com.ftxeven.aircore.core.command.argument.Targets.LiveTarget;
+import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.gui.GuiIds;
 import com.ftxeven.aircore.gui.render.GuiFlags;
 import com.ftxeven.aircore.model.TeleportType;
-import com.ftxeven.aircore.module.teleport.TeleportMessages;
-import com.ftxeven.aircore.module.teleport.TeleportModule;
-import com.ftxeven.aircore.util.TimeFormatter;
+import com.ftxeven.aircore.module.teleport.TeleportRequests;
+import com.ftxeven.aircore.service.Outcome;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-import java.util.*;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 
-// "/tpa <player>" and "/tpahere <player|@a>"
 public final class TpaCommand extends BaseCommand {
 
-    private static final String LANG = "teleport.tpa.";
+    private static final String LANG = "teleport.tpa.confirmation.";
 
     private final boolean summons;
 
-    private TpaCommand(Context ctx,
-                       String key,
-                       Access access,
-                       boolean summons) {
+    private TpaCommand(Context ctx, String key, Access access, boolean summons) {
         super(ctx, key, access);
         this.summons = summons;
     }
@@ -58,70 +56,59 @@ public final class TpaCommand extends BaseCommand {
         });
     }
 
-    private void ask(Invocation invocation,
-                     Player target) {
+    private void ask(Invocation invocation, Player target) {
         Player sender = invocation.player();
-        TeleportModule teleport = modules().teleport();
         UUID uuid = target.getUniqueId();
+        TeleportType type = summons ? TeleportType.TPAHERE : TeleportType.TPA;
+        TeleportRequests requests = requests();
+        String lang = LANG + (summons ? "here." : "to.");
 
-        // %player% for the chat confirmation, %target% for the GUI
         Map<String, String> placeholders = feedback().targetPlaceholders(uuid);
-        services().players().formatDisplayName(placeholders, "player", uuid);
-
-        String sent = LANG + (summons ? "here-sent-to" : "sent-to");
-        String received = LANG + (summons ? "here-received-from" : "received-from");
-        String confirmation = LANG + "confirmation." + (summons ? "here." : "to.");
+        services().names().cached(target).writeTo(placeholders, "player");
 
         screens().confirm(sender,
-                teleport.sendConfirmationRequired(sender),
-                new Screens.Request(key(), uuid, timeout(),
-                        confirmation + "request", confirmation + "expired"),
-                new Screens.Screen(
-                        summons ? GuiIds.CONFIRM_TPAHERE : GuiIds.CONFIRM_TPA,
-                        Map.of("target", target.getName()),
+                requests.confirms(sender),
+                new Screens.Request(key(), uuid, timeout(), lang + "request", lang + "expired"),
+                new Screens.Screen(summons ? GuiIds.CONFIRM_TPAHERE : GuiIds.CONFIRM_TPA,
+                        Map.of(GuiSession.ATTR_TARGET, uuid),
                         placeholders,
-                        GuiFlags.builder(sender).online(uuid).build()
-                ),
-                () -> teleport.previewRequest(sender, target).map(result ->
-                        (Runnable) () -> TeleportMessages.notifySendResult(messenger(), configs(), services(),
-                                teleport, sender, target, result, sent, received,
-                                () -> completeCooldown(invocation))),
-                () -> TeleportMessages.sendTeleportRequest(messenger(), configs(), services(), teleport,
-                        sender, target, summons ? TeleportType.TPAHERE : TeleportType.TPA, sent, received,
-                        () -> completeCooldown(invocation)));
+                        GuiFlags.builder(sender).online(uuid).build()),
+                () -> refusal(sender, requests.check(sender, target)),
+                () -> finish(invocation, requests.send(sender, target, type)));
     }
 
     private void askEveryone(Invocation invocation) {
         Player anchor = invocation.player();
-        TeleportModule teleport = modules().teleport();
-        OptionalDouble cooldown = teleport.previewRequestAll(anchor);
+        TeleportRequests requests = requests();
 
-        if (cooldown.isPresent()) {
-            feedback().send(anchor, LANG + "errors.cooldown-all", Map.of("timeout", TimeFormatter.duration(
-                    cooldown.getAsDouble(), configs().main().formatting(), configs().lang())));
-            return;
-        }
-
-        if (requireOtherPlayersOnline(anchor).isEmpty()) {
+        if (services().notices().report(anchor, requests.checkHereToAll(anchor))) {
             return;
         }
 
         screens().confirm(anchor,
-                teleport.sendConfirmationRequired(anchor),
+                requests.confirms(anchor),
                 new Screens.Request(key() + "-all", Boolean.TRUE, timeout(),
-                        LANG + "confirmation.here.request-all", LANG + "confirmation.here.expired-all"),
-                new Screens.Screen(
-                        GuiIds.CONFIRM_TPAHERE_ALL,
-                        Map.of("target", invocation.args()[0]),
-                        Map.of(),
-                        GuiFlags.builder(anchor).online().build()
-                ),
+                        LANG + "here.request-all", LANG + "here.expired-all"),
+                new Screens.Screen(GuiIds.CONFIRM_TPAHERE_ALL, Map.of(), Map.of(),
+                        GuiFlags.builder(anchor).online().build()),
                 Optional::empty,
-                () -> requireOtherPlayersOnline(anchor).ifPresent(players -> {
-                    completeCooldown(invocation);
-                    TeleportMessages.sendTpahereToAll(messenger(), configs(), services(), teleport,
-                            anchor, players, LANG + "here-received-from");
-                }));
+                () -> finish(invocation, requests.sendHereToAll(anchor)));
+    }
+
+    private Optional<Runnable> refusal(Player sender, Outcome<?> outcome) {
+        return outcome.ok()
+                ? Optional.empty()
+                : Optional.of(() -> services().notices().report(sender, outcome));
+    }
+
+    private void finish(Invocation invocation, Outcome<?> outcome) {
+        if (!services().notices().report(invocation.sender(), outcome)) {
+            completeCooldown(invocation);
+        }
+    }
+
+    private TeleportRequests requests() {
+        return modules().teleport().requests();
     }
 
     private int timeout() {

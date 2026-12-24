@@ -1,17 +1,19 @@
 package com.ftxeven.aircore.module.homes;
 
-import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.database.cache.HomeCache;
 import com.ftxeven.aircore.database.query.HomeFacetCounts;
 import com.ftxeven.aircore.database.query.HomeQuery;
 import com.ftxeven.aircore.database.query.PageResult;
 import com.ftxeven.aircore.model.Home;
 import com.ftxeven.aircore.model.Position;
-import com.ftxeven.aircore.module.NameValidator;
-import com.ftxeven.aircore.module.Positions;
-import com.ftxeven.aircore.module.chat.ChatModule;
+import com.ftxeven.aircore.model.TeleportType;
+import com.ftxeven.aircore.module.ModuleContext;
+import com.ftxeven.aircore.module.PluginModule;
+import com.ftxeven.aircore.module.teleport.Teleport;
+import com.ftxeven.aircore.module.teleport.TeleportModule;
 import com.ftxeven.aircore.permission.PermissionTiers;
 import com.ftxeven.aircore.permission.Permissions;
+import com.ftxeven.aircore.service.Outcome;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.permissions.Permissible;
@@ -23,64 +25,64 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.Function;
-import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
-public final class HomesModule {
+// players' homes: setting, finding, going to and removing them
+public final class HomesModule implements PluginModule {
 
-    private final ConfigManager configs;
+    // 'count' is what the owner has after saving
+    public record Saved(Home home,
+                        boolean overwritten,
+                        int count,
+                        int limit) {}
+
+    private final ModuleContext context;
+    private final HomesConfig config;
     private final HomeCache homes;
-    private final HomeNameValidator naming;
+    private final TeleportModule teleport;
+    private final HomeMessages messages;
 
-    public HomesModule(ConfigManager configs,
-                       HomeCache homes,
-                       Supplier<ChatModule> chatModule) {
-        this.configs = configs;
-        this.homes = homes;
-        this.naming = new HomeNameValidator(configs, chatModule);
+    public HomesModule(ModuleContext context,
+                       TeleportModule teleport) {
+        this.context = context;
+        this.config = context.configs().homes();
+        this.homes = context.plugin().cache().homes();
+        this.teleport = teleport;
+        this.messages = new HomeMessages(context);
     }
 
-    public HomeNameValidator naming() {
-        return naming;
+    public HomeMessages messages() {
+        return messages;
     }
 
-    // Lookup
+    // Players
+
+    @Override
+    public void join(Player player) {
+        homes.warm(player.getUniqueId());
+    }
+
+    @Override
+    public void quit(Player player) {
+        homes.release(player.getUniqueId());
+    }
+
+    // Reads
+
+    public CompletableFuture<Void> warm(UUID owner) {
+        return homes.warm(owner);
+    }
 
     public Optional<Home> find(UUID owner,
                                String name) {
         return homes.find(owner, name);
     }
 
+    // by name, else by its number in the list
     public Optional<Home> resolve(UUID owner,
-                                  String identifier) {
-        Optional<Home> byName = find(owner, identifier);
-
-        return byName.isPresent()
-                ? byName
-                : findByIndex(owner, identifier);
-    }
-
-    public Optional<Home> findByIndex(UUID owner,
-                                      String indexToken) {
-        try {
-            return findByIndex(owner, Integer.parseInt(indexToken));
-        } catch (NumberFormatException e) {
-            return Optional.empty();
-        }
-    }
-
-    public Optional<Home> findByIndex(UUID owner,
-                                      int index) {
-        if (index < 1) {
-            return Optional.empty();
-        }
-
-        List<Home> ordered = findAll(owner);
-
-        return index <= ordered.size()
-                ? Optional.of(ordered.get(index - 1))
-                : Optional.empty();
+                                  String nameOrNumber) {
+        return find(owner, nameOrNumber).or(() -> numbered(owner, nameOrNumber));
     }
 
     public List<Home> findAll(UUID owner) {
@@ -91,8 +93,6 @@ public final class HomesModule {
         return homes.count(owner);
     }
 
-    // Paged/filtered browsing (GUI)
-
     public PageResult<Home> query(HomeQuery query) {
         return homes.query(query);
     }
@@ -101,122 +101,43 @@ public final class HomesModule {
         return homes.facets(query);
     }
 
-    // Residency
+    // Rules
 
-    public CompletableFuture<Void> warm(UUID owner) {
-        return homes.warm(owner);
+    public int limit(Permissible owner) {
+        return (int) PermissionTiers.resolveTier(owner, Permissions.Bypass.LIMIT, config.general().maxHomes());
     }
 
-    public void handleJoin(UUID uuid) {
-        homes.warm(uuid);
-    }
-
-    public void handleQuit(UUID uuid) {
-        homes.release(uuid);
-    }
-
-    // Resolves a home by name for a given owner
-
-    public Function<String, Optional<Home>> homeResolver(UUID owner) {
-        return name -> find(owner, name);
-    }
-
-    // Limits
-
-    public int limitFor(Permissible sender) {
-        int configured = configs.homes().general().maxHomes();
-
-        return (int) PermissionTiers.resolveTier(
-                sender,
-                Permissions.Bypass.LIMIT,
-                configured);
-    }
-
-    public boolean blocksWorld(Permissible sender,
+    public boolean blocksWorld(Permissible who,
                                String world) {
-        if (sender.hasPermission(Permissions.Bypass.HOME_DISABLED_WORLDS)) {
-            return false;
-        }
-
-        return configs.homes().general().disabledWorlds().contains(world);
+        return !who.hasPermission(Permissions.Bypass.HOME_DISABLED_WORLDS)
+                && config.general().disabledWorlds().contains(world);
     }
 
-    // Setting
+    // Changes
 
-    public sealed interface SetVerdict {
-        record Created(String name) implements SetVerdict {}
-        record Overwritten(String name) implements SetVerdict {}
-        record AlreadyExists(String name) implements SetVerdict {}
-        record LimitReached(int count, int limit) implements SetVerdict {}
-        record BlockedWorld() implements SetVerdict {}
-        record InvalidName(NameValidator.Reason reason) implements SetVerdict {}
+    // 'requested' is ignored when naming is off, homes are then numbered
+    public Outcome<Saved> set(Player player,
+                              @Nullable String requested) {
+        String world = player.getWorld().getName();
+
+        if (blocksWorld(player, world)) {
+            return Outcome.denied(HomeMessages.blockedWorld(world));
+        }
+
+        Outcome<String> named = config.naming().enabled()
+                ? config.naming().rules().check(
+                requested != null ? requested : "",
+                player,
+                Permissions.Bypass.HOME_BLACKLIST,
+                context.services().profanity(),
+                HomeMessages.NAME_ERRORS)
+                : Outcome.success(nextNumber(player.getUniqueId()));
+
+        return switch (named) {
+            case Outcome.Denied<String> denied -> denied.as();
+            case Outcome.Ok<String>(String name) -> save(player, name);
+        };
     }
-
-    public SetVerdict set(Player player,
-                          @Nullable String requestedName) {
-        if (blocksWorld(player, player.getWorld().getName())) {
-            return new SetVerdict.BlockedWorld();
-        }
-
-        UUID uuid = player.getUniqueId();
-        String resolvedName;
-
-        if (configs.homes().naming().enabled()) {
-            NameValidator.Verdict verdict = naming.validate(
-                    player,
-                    requestedName == null ? "" : requestedName);
-
-            if (verdict instanceof NameValidator.Verdict.Reject(NameValidator.Reason reason)) {
-                return new SetVerdict.InvalidName(reason);
-            }
-
-            resolvedName = ((NameValidator.Verdict.Allow) verdict).name();
-        } else {
-            resolvedName = nextNumberedName(uuid);
-        }
-
-        Optional<Home> existing = homes.find(uuid, resolvedName);
-        Position position = Positions.of(player.getLocation());
-
-        if (existing.isPresent()) {
-            Home current = existing.get();
-
-            if (!configs.homes().behaviour().overwriteOnSet()) {
-                return new SetVerdict.AlreadyExists(current.name());
-            }
-
-            homes.save(current.withPosition(position));
-            return new SetVerdict.Overwritten(current.name());
-        }
-
-        int limit = limitFor(player);
-        int current = homes.count(uuid);
-
-        if (limit >= 0 && current >= limit) {
-            return new SetVerdict.LimitReached(current, limit);
-        }
-
-        homes.save(new Home(uuid, resolvedName, position, null, false, Instant.now()));
-        return new SetVerdict.Created(resolvedName);
-    }
-
-    // Numbers homes 1, 2, 3... when naming.enabled is false
-
-    private String nextNumberedName(UUID owner) {
-        Set<String> taken = homes.findAll(owner).stream()
-                .map(Home::name)
-                .collect(Collectors.toSet());
-
-        int candidate = 1;
-
-        while (taken.contains(String.valueOf(candidate))) {
-            candidate++;
-        }
-
-        return String.valueOf(candidate);
-    }
-
-    // Customizing
 
     public boolean setFavorite(UUID owner,
                                String name,
@@ -230,8 +151,6 @@ public final class HomesModule {
         return homes.setIcon(owner, name, icon);
     }
 
-    // Deleting
-
     public boolean delete(UUID owner,
                           String name) {
         return homes.delete(owner, name);
@@ -241,15 +160,110 @@ public final class HomesModule {
         return homes.deleteAll(owner);
     }
 
-    public Optional<Position> bedFallback(Player player) {
-        if (!configs.homes().behaviour().teleportToBed()) {
-            return Optional.empty();
+    // Teleporting
+
+    // someone else's home works too, the messages then name its owner
+    public Outcome<Void> teleport(Player player,
+                                  Home home,
+                                  Runnable onSuccess) {
+        String world = home.position().world();
+
+        if (blocksWorld(player, world)) {
+            return Outcome.denied(HomeMessages.blockedWorld(world));
         }
 
-        Location bed = player.getBedSpawnLocation();
+        Teleport trip = Teleport.to(player, home.position(), TeleportType.HOME).then(onSuccess);
+        teleport.teleport(messages.describe(trip, player, home));
 
-        return bed != null
-                ? Optional.of(Positions.of(bed))
-                : Optional.empty();
+        return Outcome.success();
+    }
+
+    // /home with no name. A non-empty list means they have several, and nothing happened yet
+    public Outcome<List<Home>> teleportOrList(Player player,
+                                              Runnable onSuccess) {
+        List<Home> own = findAll(player.getUniqueId());
+
+        if (own.size() > 1) {
+            return Outcome.success(own);
+        }
+
+        Outcome<Void> sent = own.isEmpty()
+                ? teleportToBed(player, onSuccess)
+                : teleport(player, own.getFirst(), onSuccess);
+
+        return sent instanceof Outcome.Denied<Void> denied
+                ? denied.as()
+                : Outcome.success(List.of());
+    }
+
+    // Internals
+
+    private Outcome<Void> teleportToBed(Player player,
+                                        Runnable onSuccess) {
+        Location bed = config.behaviour().teleportToBed() ? player.getRespawnLocation() : null;
+
+        if (bed == null) {
+            return Outcome.denied(HomeMessages.noHomes());
+        }
+
+        String world = bed.getWorld().getName();
+
+        if (blocksWorld(player, world)) {
+            return Outcome.denied(HomeMessages.blockedWorld(world));
+        }
+
+        teleport.teleport(messages.describeBed(Teleport.to(player, bed, TeleportType.HOME).then(onSuccess)));
+
+        return Outcome.success();
+    }
+
+    private Outcome<Saved> save(Player player,
+                                String name) {
+        UUID owner = player.getUniqueId();
+        Position position = Position.of(player.getLocation());
+        Home existing = homes.find(owner, name).orElse(null);
+        int count = homes.count(owner);
+        int limit = limit(player);
+
+        if (existing != null && !config.behaviour().overwriteOnSet()) {
+            return Outcome.denied(HomeMessages.alreadyExists(existing.name()));
+        }
+
+        if (existing == null && limit >= 0 && count >= limit) {
+            return Outcome.denied(messages.limitReached(count, limit));
+        }
+
+        Home home = existing != null
+                ? existing.withPosition(position)
+                : new Home(owner, name, position, null, false, Instant.now());
+
+        homes.save(home);
+
+        return Outcome.success(new Saved(home, existing != null, existing != null ? count : count + 1, limit));
+    }
+
+    private Optional<Home> numbered(UUID owner,
+                                    String number) {
+        try {
+            int index = Integer.parseInt(number) - 1;
+            List<Home> all = findAll(owner);
+
+            return index >= 0 && index < all.size() ? Optional.of(all.get(index)) : Optional.empty();
+        } catch (NumberFormatException e) {
+            return Optional.empty();
+        }
+    }
+
+    // the lowest number not taken
+    private String nextNumber(UUID owner) {
+        Set<String> taken = homes.findAll(owner).stream()
+                .map(Home::name)
+                .collect(Collectors.toSet());
+
+        return IntStream.iterate(1, number -> number + 1)
+                .mapToObj(String::valueOf)
+                .filter(number -> !taken.contains(number))
+                .findFirst()
+                .orElseThrow();
     }
 }

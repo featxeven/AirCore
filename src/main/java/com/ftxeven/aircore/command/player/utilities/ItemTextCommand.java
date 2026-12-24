@@ -1,8 +1,14 @@
 package com.ftxeven.aircore.command.player.utilities;
 
 import com.ftxeven.aircore.command.BaseCommand;
-import com.ftxeven.aircore.service.item.ItemTextService;
+import com.ftxeven.aircore.config.MainConfig;
+import com.ftxeven.aircore.permission.Permissions;
+import com.ftxeven.aircore.service.Outcome;
+import com.ftxeven.aircore.service.text.PlayerText;
+import com.ftxeven.aircore.service.text.TextRules;
+import com.ftxeven.aircore.util.MiniText;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -13,21 +19,21 @@ import java.util.*;
 // "/itemname <set|reset>" and "/itemlore <add|set|remove|clear>"
 public final class ItemTextCommand extends BaseCommand {
 
-    private final ItemTextService.Field field;
+    private final Field field;
 
     private ItemTextCommand(Context ctx,
                             String key,
-                            ItemTextService.Field field) {
+                            Field field) {
         super(ctx, key);
         this.field = field;
     }
 
     public static ItemTextCommand displayName(Context ctx) {
-        return new ItemTextCommand(ctx, "itemname", ItemTextService.Field.NAME);
+        return new ItemTextCommand(ctx, "itemname", Field.NAME);
     }
 
     public static ItemTextCommand lore(Context ctx) {
-        return new ItemTextCommand(ctx, "itemlore", ItemTextService.Field.LORE);
+        return new ItemTextCommand(ctx, "itemlore", Field.LORE);
     }
 
     @Override
@@ -40,7 +46,7 @@ public final class ItemTextCommand extends BaseCommand {
                        String[] args) {
         return switch (action(args)) {
             case "add" -> Arity.atLeast(2);
-            case "set" -> Arity.atLeast(field == ItemTextService.Field.NAME ? 2 : 3);
+            case "set" -> Arity.atLeast(field == Field.NAME ? 2 : 3);
             case "remove" -> Arity.exactly(2);
             case "reset", "clear" -> Arity.exactly(1);
             default -> Arity.atLeast(1);
@@ -65,7 +71,7 @@ public final class ItemTextCommand extends BaseCommand {
         }
 
         ItemMeta meta = item.getItemMeta();
-        Optional<Done> result = field == ItemTextService.Field.NAME
+        Optional<Done> result = field == Field.NAME
                 ? rename(player, action, meta, invocation.args())
                 : editLore(player, action, meta, invocation.args());
 
@@ -75,6 +81,8 @@ public final class ItemTextCommand extends BaseCommand {
             reply(player, done.suffix(), done.placeholders());
         });
     }
+
+    // Editing
 
     private Optional<Done> rename(Player player,
                                   String action,
@@ -112,7 +120,7 @@ public final class ItemTextCommand extends BaseCommand {
                             Map.of("count", String.valueOf(lore.size()), "limit", String.valueOf(limit)));
                 }
 
-                Optional<ItemTextService.Verdict.Valid> text = validated(player, joinArgs(args, 1));
+                Optional<Text> text = validated(player, joinArgs(args, 1));
 
                 if (text.isEmpty()) {
                     return Optional.empty();
@@ -138,7 +146,7 @@ public final class ItemTextCommand extends BaseCommand {
                     lore.remove(line - 1);
                     suffix = "removed";
                 } else {
-                    Optional<ItemTextService.Verdict.Valid> text = validated(player, joinArgs(args, 2));
+                    Optional<Text> text = validated(player, joinArgs(args, 2));
 
                     if (text.isEmpty()) {
                         return Optional.empty();
@@ -162,19 +170,61 @@ public final class ItemTextCommand extends BaseCommand {
         return Optional.of(new Done(suffix, Map.of("line", String.valueOf(line))));
     }
 
-    // empty once the player has been told why the text was rejected
-    private Optional<ItemTextService.Verdict.Valid> validated(Player player,
-                                                              String text) {
-        return switch (services().itemText().validate(player, field, text)) {
-            case ItemTextService.Verdict.Valid valid -> Optional.of(valid);
-            case ItemTextService.Verdict.Invalid invalid -> {
-                feedback().send(player, field.langKeyFor(invalid.reason()), rejection(invalid.reason(),
-                        invalid.plain(), services().itemText().rules(field).maxLength(),
-                        "text", invalid.tagged()));
-                yield Optional.empty();
-            }
-        };
+    // Text
+
+    // the typed text as it goes on the item. Empty once the player has been told why it was rejected
+    private Optional<Text> validated(Player player,
+                                     String raw) {
+        String tagged = PlayerText.sanitize(
+                raw,
+                configs().main().formatting().messageFormat(),
+                player
+        ).strip();
+
+        Component component;
+        String plain;
+
+        try {
+            component = MiniText.mini().deserialize(tagged);
+            plain = MiniText.plain(component);
+        } catch (Exception e) {
+            return invalid(player, raw);
+        }
+
+        if (plain.isBlank()) {
+            return invalid(player, raw);
+        }
+
+        Outcome<String> checked = textRules().check(
+                plain, player, field.blacklistBypass, services().profanity(), field.errors());
+
+        if (services().notices().report(player, checked)) {
+            return Optional.empty();
+        }
+
+        Component styled = rules().italic()
+                ? component
+                : component.decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
+
+        return Optional.of(new Text(styled, tagged));
     }
+
+    private Optional<Text> invalid(Player player,
+                                   String raw) {
+        return reject(player, "errors.invalid", Map.of("text", escapeUserInput(raw.strip())));
+    }
+
+    private TextRules textRules() {
+        return rules().rules();
+    }
+
+    private MainConfig.ItemText rules() {
+        MainConfig.UtilityDefaults defaults = configs().main().utilityDefaults();
+
+        return field == Field.NAME ? defaults.itemName() : defaults.itemLore().text();
+    }
+
+    // Replies
 
     private <T> Optional<T> reject(Player player,
                                    String suffix,
@@ -186,7 +236,7 @@ public final class ItemTextCommand extends BaseCommand {
     private void reply(Player player,
                        String suffix,
                        Map<String, String> placeholders) {
-        feedback().send(player, field.langBase() + "." + suffix, placeholders);
+        feedback().send(player, field.langBase + "." + suffix, placeholders);
     }
 
     private static int lineNumber(String typed) {
@@ -196,6 +246,32 @@ public final class ItemTextCommand extends BaseCommand {
             return 0;
         }
     }
+
+    // Types
+
+    private enum Field {
+        NAME("utilities.itemname", Permissions.Bypass.ITEM_NAME_BLACKLIST),
+        LORE("utilities.itemlore", Permissions.Bypass.ITEM_LORE_BLACKLIST);
+
+        private final String langBase;
+        private final String blacklistBypass;
+
+        Field(String langBase,
+              String blacklistBypass) {
+            this.langBase = langBase;
+            this.blacklistBypass = blacklistBypass;
+        }
+
+        private TextRules.Keys errors() {
+            return new TextRules.Keys(
+                    langBase + ".errors.too-long",
+                    langBase + ".errors.invalid",
+                    langBase + ".errors.profanity");
+        }
+    }
+
+    private record Text(Component component,
+                        String tagged) {}
 
     // a successful edit: which line to send
     private record Done(String suffix,

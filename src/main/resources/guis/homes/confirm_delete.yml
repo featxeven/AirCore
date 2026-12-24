@@ -6,6 +6,8 @@
 #   Key = the GUI id that opened the search (e.g. homes/target).
 
 settings:
+  # If disabled, it won't use confirmation when using /delhome <name>
+  enabled: false
   title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Delete</bold></gradient>"
   inventory:
     rows: 3
@@ -57,8 +59,8 @@ items:
     actions:
       any:
         # Note:
-        #   flat [delete] type:home action expects a "home" context value to work.
-        - "[delete] type:home"
+        #   flat [delete_home] action expects a "home" context value to work.
+        - "[delete_home]"
         - "=is:valid_home [sound] $success"
         - "[back]"
 
@@ -84,20 +86,20 @@ items:
 # Keys must exactly match the source GUI id.
 # --------------------------------------------------
 contexts:
-  homes/player:
+  homes/homes_player:
     settings:
       title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Delete</bold></gradient> <dark_gray>- <white>Your Homes"
 
     # The rest is inherited from the base config above unless overridden here.
 
-  homes/player|homes/search:
+  homes/homes_player|homes/homes_search:
     settings:
       title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Delete</bold></gradient> <dark_gray>- <white>Your Homes <dark_gray>- <white>\"%query%\""
 
-  homes/target:
+  homes/homes_target:
     settings:
       title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Delete</bold></gradient> <dark_gray>- <white>%target%</white>'s Homes"
 
-  homes/target|homes/search:
+  homes/homes_target|homes/homes_search:
     settings:
       title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Delete</bold></gradient> <dark_gray>- <white>%target%</white>'s Homes <dark_gray>- <white>\"%query%\""

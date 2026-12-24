@@ -1,6 +1,9 @@
 package com.ftxeven.aircore.module.economy.worth;
 
+import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.core.hook.HookRegistry;
+import com.ftxeven.aircore.service.item.ItemMatcher;
+import com.ftxeven.aircore.util.ItemStacks;
 import org.bukkit.Material;
 import org.bukkit.block.ShulkerBox;
 import org.bukkit.enchantments.Enchantment;
@@ -13,47 +16,43 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionType;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.LinkedHashSet;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.Set;
-import java.util.function.Supplier;
 
+// what items are worth
 public final class WorthCalculator {
 
-    // Vanilla can't nest a shulker inside a bundle or another shulker, but this stays shallow on
-    // purpose in case a future item type allows it anyway.
+    // vanilla nests containers no deeper, this keeps a future item type in check
     private static final int MAX_CONTAINER_DEPTH = 2;
 
-    private final Supplier<WorthItemsConfig> items;
-    private final Supplier<WorthModifiersConfig> modifiers;
-    private final HookRegistry hooks;
-    private final ItemMatcher matcher;
+    public enum Sort {
+        DEFAULT(null),
+        HIGHEST_VALUE(Comparator.comparingDouble(Entry::worth).reversed()),
+        LOWEST_VALUE(Comparator.comparingDouble(Entry::worth));
 
-    public WorthCalculator(Supplier<WorthItemsConfig> items,
-                           Supplier<WorthModifiersConfig> modifiers,
-                           HookRegistry hooks) {
-        this.items = items;
-        this.modifiers = modifiers;
-        this.hooks = hooks;
-        this.matcher = new ItemMatcher(hooks);
-    }
+        private final @Nullable Comparator<Entry> order;
 
-    public record Appraisal(boolean sellable,
-                            double total,
-                            Set<String> invalidKeys) {
+        Sort(@Nullable Comparator<Entry> order) {
+            this.order = order;
+        }
 
-        private static Appraisal merge(double total,
-                                       Set<String> invalidKeys) {
-            return new Appraisal(invalidKeys.isEmpty(), total, Set.copyOf(invalidKeys));
+        // stable, so equal worths keep their items.yml order
+        private void apply(List<Entry> entries) {
+            if (order != null) {
+                entries.sort(order);
+            }
         }
     }
 
+    // one priced material of the catalog
     public record Entry(String key,
                         double worth,
                         int stackSize,
@@ -64,193 +63,153 @@ public final class WorthCalculator {
         }
 
         public boolean matches(String query) {
-            return normalize(key).contains(normalize(query));
+            return readable(key).contains(readable(query));
         }
 
-        private static String normalize(String text) {
+        private static String readable(String text) {
             return text.trim().replace('_', ' ').toLowerCase(Locale.ROOT);
         }
     }
 
-    public Appraisal appraise(ItemStack stack) {
-        return appraise(stack, 0);
+    private final ConfigManager configs;
+    private final ItemMatcher matcher;
+    private final HookRegistry hooks;
+
+    public WorthCalculator(ConfigManager configs,
+                           ItemMatcher matcher,
+                           HookRegistry hooks) {
+        this.configs = configs;
+        this.matcher = matcher;
+        this.hooks = hooks;
     }
 
-    private Appraisal appraise(ItemStack stack,
-                               int depth) {
-        if (stack == null || stack.getType().isAir()) {
-            return new Appraisal(true, 0, Set.of());
-        }
-
-        Set<String> invalid = new LinkedHashSet<>();
-        double total = 0;
-
-        OptionalDouble base = baseWorth(stack);
-
-        if (base.isPresent()) {
-            total += applyModifiers(stack, base.getAsDouble()) * stack.getAmount();
-        } else {
-            invalid.add(keyOf(stack));
-        }
-
-        if (depth < MAX_CONTAINER_DEPTH) {
-            for (ItemStack content : containerContentsOf(stack)) {
-                Appraisal inner = appraise(content, depth + 1);
-                total += inner.total();
-                invalid.addAll(inner.invalidKeys());
-            }
-        }
-
-        return Appraisal.merge(total, invalid);
+    // the whole stack with its contents, empty when any of it has no price
+    public OptionalDouble of(ItemStack item) {
+        return of(item, 0);
     }
 
-    private OptionalDouble baseWorth(ItemStack stack) {
-        for (WorthRule rule : items.get().customRules()) {
-            if (matcher.matches(stack, rule.match())) {
-                return OptionalDouble.of(rule.worth());
-            }
-        }
+    public List<Entry> catalog(Sort sort) {
+        WorthItemsConfig items = configs.worthItems();
+        List<Entry> entries = new ArrayList<>(items.materials().size());
 
-        return items.get().findMaterial(keyOf(stack));
-    }
+        items.materials().forEach((key, worth) -> {
+            Material material = Material.matchMaterial(key);
+            int stackSize = material != null ? Math.max(1, material.getMaxStackSize()) : 1;
 
-    private String keyOf(ItemStack stack) {
-        String pluginId = hooks.identify(stack);
-
-        return pluginId != null
-                ? pluginId
-                : stack.getType().getKey().getKey().toLowerCase(Locale.ROOT);
-    }
-
-    // Catalog
-
-    public List<Entry> catalog(WorthSort sort) {
-        WorthItemsConfig config = items.get();
-        Map<String, Double> materials = config.materials();
-
-        List<Entry> entries = new ArrayList<>(materials.size());
-
-        materials.forEach((key, worth) -> entries.add(
-                new Entry(key, worth, stackSizeOf(key), config.categoriesOf(key))));
-
-        sort.sort(entries);
+            entries.add(new Entry(key, worth, stackSize, items.categoriesOf(key)));
+        });
+        sort.apply(entries);
 
         return entries;
     }
 
-    private static int stackSizeOf(String key) {
-        Material material = Material.matchMaterial(key);
+    // Internals
 
-        return material != null
-                ? Math.max(1, material.getMaxStackSize())
-                : 1;
-    }
-
-    // Modifiers
-
-    private double applyModifiers(ItemStack stack,
-                                  double base) {
-        double multiplier = 1.0 + enchantmentBonus(stack) + potionBonus(stack);
-
-        return base * multiplier * durabilityFactor(stack);
-    }
-
-    private double enchantmentBonus(ItemStack stack) {
-        double bonus = 0;
-
-        for (Map.Entry<Enchantment, Integer> entry : enchantmentsOf(stack).entrySet()) {
-            bonus += modifiers.get().enchantmentModifier(entry.getKey().getKey().getKey())
-                    * entry.getValue();
+    private OptionalDouble of(ItemStack item,
+                              int depth) {
+        if (ItemStacks.isEmpty(item)) {
+            return OptionalDouble.of(0);
         }
 
-        return bonus;
-    }
+        OptionalDouble base = base(item);
 
-    private Map<Enchantment, Integer> enchantmentsOf(ItemStack stack) {
-        if (stack.getItemMeta() instanceof EnchantmentStorageMeta storageMeta) {
-            return storageMeta.getStoredEnchants();
+        if (base.isEmpty()) {
+            return base;
         }
 
-        return stack.getEnchantments();
+        double multiplier = 1 + enchantmentBonus(item) + potionBonus(item);
+        double total = base.getAsDouble() * multiplier * durability(item) * item.getAmount();
+
+        if (depth < MAX_CONTAINER_DEPTH) {
+            for (ItemStack content : contents(item)) {
+                OptionalDouble inner = of(content, depth + 1);
+
+                if (inner.isEmpty()) {
+                    return inner;
+                }
+
+                total += inner.getAsDouble();
+            }
+        }
+
+        return OptionalDouble.of(total);
     }
 
-    private double potionBonus(ItemStack stack) {
-        WorthModifiersConfig.Potions config = modifiers.get().potions();
+    // the first custom rule that matches, else the price of its plugin id or material
+    private OptionalDouble base(ItemStack item) {
+        WorthItemsConfig items = configs.worthItems();
 
-        if (!config.enabled() || !(stack.getItemMeta() instanceof PotionMeta potionMeta)) {
+        for (WorthItemsConfig.Rule rule : items.rules()) {
+            if (matcher.matchesAny(item, rule.match())) {
+                return OptionalDouble.of(rule.worth());
+            }
+        }
+
+        String id = hooks.identify(item);
+        String key = id != null ? id : item.getType().getKey().getKey();
+        Double price = items.materials().get(key.toLowerCase(Locale.ROOT));
+
+        return price != null ? OptionalDouble.of(price) : OptionalDouble.empty();
+    }
+
+    private double enchantmentBonus(ItemStack item) {
+        Map<Enchantment, Integer> enchantments = item.getItemMeta() instanceof EnchantmentStorageMeta stored
+                ? stored.getStoredEnchants()
+                : item.getEnchantments();
+        WorthModifiersConfig modifiers = configs.worthModifiers();
+
+        return enchantments.entrySet().stream()
+                .mapToDouble(entry -> modifiers.enchantment(entry.getKey().getKey().getKey()) * entry.getValue())
+                .sum();
+    }
+
+    private double potionBonus(ItemStack item) {
+        WorthModifiersConfig.Potions potions = configs.worthModifiers().potions();
+
+        if (!potions.enabled() || !(item.getItemMeta() instanceof PotionMeta meta)) {
             return 0;
         }
 
+        List<PotionEffect> effects = new ArrayList<>(meta.getCustomEffects());
+        PotionType type = meta.getBasePotionType();
         double bonus = 0;
 
-        PotionType baseType = potionMeta.getBasePotionType();
-
-        if (baseType != null) {
-            for (PotionEffect effect : baseType.getPotionEffects()) {
-                bonus += effectBonus(config, effect);
-            }
-
-            bonus += tierBonus(config, baseType);
+        if (type != null) {
+            String key = type.getKey().getKey();
+            effects.addAll(type.getPotionEffects());
+            bonus = key.startsWith("strong_") ? potions.upgradedMultiplier()
+                    : key.startsWith("long_") ? potions.extendedMultiplier()
+                      : 0;
         }
 
-        if (potionMeta.hasCustomEffects()) {
-            for (PotionEffect effect : potionMeta.getCustomEffects()) {
-                bonus += effectBonus(config, effect);
-            }
+        for (PotionEffect effect : effects) {
+            bonus += potions.effects().getOrDefault(effect.getType().getKey().getKey(), 0.0)
+                    * (effect.getAmplifier() + 1);
         }
 
         return bonus;
     }
 
-    private double effectBonus(WorthModifiersConfig.Potions config,
-                               PotionEffect effect) {
-        String key = effect.getType().getKey().getKey().toLowerCase(Locale.ROOT);
+    private double durability(ItemStack item) {
+        int max = item.getType().getMaxDurability();
 
-        return config.effects().getOrDefault(key, 0.0) * (effect.getAmplifier() + 1);
+        if (max <= 0 || !(item.getItemMeta() instanceof Damageable damageable)) {
+            return 1;
+        }
+
+        double remaining = 1 - (double) damageable.getDamage() / max;
+        double floor = configs.worthModifiers().minWorthPercent();
+
+        return floor + (1 - floor) * remaining;
     }
 
-    private double tierBonus(WorthModifiersConfig.Potions config,
-                             PotionType baseType) {
-        String key = baseType.getKey().getKey().toLowerCase(Locale.ROOT);
+    private static List<ItemStack> contents(ItemStack item) {
+        ItemMeta meta = item.getItemMeta();
 
-        if (key.startsWith("strong_")) {
-            return config.upgradedMultiplier();
+        if (meta instanceof BlockStateMeta state && state.getBlockState() instanceof ShulkerBox box) {
+            return Arrays.asList(box.getInventory().getContents());
         }
 
-        if (key.startsWith("long_")) {
-            return config.extendedMultiplier();
-        }
-
-        return 0;
-    }
-
-    private double durabilityFactor(ItemStack stack) {
-        int max = stack.getType().getMaxDurability();
-
-        if (max <= 0 || !(stack.getItemMeta() instanceof Damageable damageable)) {
-            return 1.0;
-        }
-
-        double remainingPercent = 1.0 - ((double) damageable.getDamage() / max);
-        double minPercent = modifiers.get().durability().minWorthPercent();
-
-        return minPercent + (1.0 - minPercent) * remainingPercent;
-    }
-
-    // Containers
-
-    private List<ItemStack> containerContentsOf(ItemStack stack) {
-        ItemMeta meta = stack.getItemMeta();
-
-        if (meta instanceof BlockStateMeta blockStateMeta
-                && blockStateMeta.getBlockState() instanceof ShulkerBox shulkerBox) {
-            return Arrays.asList(shulkerBox.getInventory().getContents());
-        }
-
-        if (meta instanceof BundleMeta bundleMeta) {
-            return bundleMeta.getItems();
-        }
-
-        return List.of();
+        return meta instanceof BundleMeta bundle ? bundle.getItems() : List.of();
     }
 }

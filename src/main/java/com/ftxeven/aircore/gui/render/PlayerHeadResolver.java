@@ -2,27 +2,27 @@ package com.ftxeven.aircore.gui.render;
 
 import com.ftxeven.aircore.core.gui.render.MaterialResolver;
 import com.ftxeven.aircore.database.repository.PlayerRepository;
-import com.ftxeven.aircore.service.PlayerService;
+import com.ftxeven.aircore.service.player.ProfileService;
 
 import java.util.Optional;
 import java.util.UUID;
 
 public final class PlayerHeadResolver implements MaterialResolver.HeadResolver {
 
-    private final PlayerService players;
+    private final ProfileService profiles;
 
-    public PlayerHeadResolver(PlayerService players) {
-        this.players = players;
+    public PlayerHeadResolver(ProfileService profiles) {
+        this.profiles = profiles;
     }
 
     @Override
     public Optional<MaterialResolver.CachedHead> byUuid(UUID uuid) {
-        return players.identity(uuid).map(PlayerHeadResolver::toHead);
+        return profiles.identity(uuid).map(PlayerHeadResolver::toHead);
     }
 
     @Override
     public Optional<MaterialResolver.CachedHead> byName(String name) {
-        return players.identityByName(name).map(PlayerHeadResolver::toHead);
+        return profiles.identityByName(name).map(PlayerHeadResolver::toHead);
     }
 
     private static MaterialResolver.CachedHead toHead(PlayerRepository.Identity identity) {

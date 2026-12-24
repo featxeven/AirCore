@@ -113,9 +113,7 @@ public final class SelfCommand extends BaseCommand {
                     .forEach(left -> player.getWorld().dropItemNaturally(player.getLocation(), left));
         }
 
-        Map<String, String> placeholders = new LinkedHashMap<>();
-        ItemDisplay.formatInto(placeholders, "item", placed, configs().lang());
-        feedback().send(player, "utilities.hat.success", placeholders);
+        feedback().send(player, "utilities.hat.success", ItemDisplay.placeholders(placed, configs().lang()));
         return true;
     }
 

@@ -2,19 +2,16 @@ package com.ftxeven.aircore.command.player.chat;
 
 import com.ftxeven.aircore.command.BaseCommand;
 import com.ftxeven.aircore.core.command.argument.Targets.LiveTarget;
-import com.ftxeven.aircore.module.chat.channel.ChannelMembership;
-import com.ftxeven.aircore.permission.Permissions;
+import com.ftxeven.aircore.module.chat.ChatMessages;
 import com.ftxeven.aircore.util.Scheduler;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.util.List;
-import java.util.Map;
 
 public final class ChannelCommand extends BaseCommand {
 
     private static final String KEY = "channel";
-    private static final String LANG = "chat.channel.";
 
     public ChannelCommand(Context ctx) {
         super(ctx, KEY, othersAndAllAccess(KEY));
@@ -36,77 +33,43 @@ public final class ChannelCommand extends BaseCommand {
         String channel = invocation.arg(0);
 
         if (channel == null) {
-            list(sender);
+            modules().chat().messages().channels(sender);
         } else if (!configs().chat().channels().definitions().containsKey(channel)) {
-            feedback().send(sender, LANG + "errors.not-found", Map.of("channel", escapeUserInput(channel)));
+            services().notices().send(sender, ChatMessages.channelNotFound(channel));
         } else {
             targets().resolveLive(sender, invocation.arg(1), access(), target -> {
                 switch (target) {
-                    case LiveTarget.Single single -> move(invocation, single.player(), single.self(), channel);
+                    case LiveTarget.Single single -> move(invocation, single.player(), channel);
                     case LiveTarget.Online online -> moveAll(invocation, online.players(), channel);
                 }
             });
         }
     }
 
-    private void list(CommandSender sender) {
-        var channels = configs().chat().channels();
-
-        feedback().sendList(sender, LANG + "list", "channels", channels.joinableBy(sender), key -> {
-            String description = channels.definitions().get(key).description();
-
-            return feedback().render(sender, LANG + "list.entry", Map.of(
-                    "channel", key,
-                    "description", description.isEmpty()
-                            ? feedback().text(LANG + "list.no-description")
-                            : description
-            ));
-        });
-    }
-
-    private void move(Invocation invocation,
-                      Player player,
-                      boolean self,
-                      String channel) {
+    private void move(Invocation invocation, Player player, String channel) {
         CommandSender sender = invocation.sender();
-        Map<String, String> placeholders = Map.of("channel", channel);
-
-        if (self && !Permissions.Access.hasChannel(player, channel)) {
-            feedback().send(sender, LANG + "errors.no-permission", placeholders);
-            return;
-        }
 
         Scheduler.runEntity(player, () -> {
-            ChannelMembership membership = modules().chat().channelMembership();
-
-            if (membership.current(player).equals(channel)) {
-                feedback().refuse(sender, player.getUniqueId(), self, LANG + "errors.already-in", placeholders);
+            if (services().notices().report(sender,
+                    modules().chat().channels().join(sender, player, channel))) {
                 return;
             }
 
-            membership.switchTo(player, channel);
             completeCooldown(invocation);
-            feedback().announce(sender, player.getUniqueId(), self, true,
-                    LANG + "switched", LANG + "switched-for", LANG + "switched-by", placeholders);
+            modules().chat().messages().switched(sender, player, channel);
         });
     }
 
-    private void moveAll(Invocation invocation,
-                         List<Player> players,
-                         String channel) {
+    private void moveAll(Invocation invocation, List<Player> players, String channel) {
         CommandSender sender = invocation.sender();
-        ChannelMembership membership = modules().chat().channelMembership();
-        Map<String, String> placeholders = Map.of("channel", channel);
 
         eachLive(players, player -> {
-            if (!membership.current(player).equals(channel)) {
-                membership.switchTo(player, channel);
-                feedback().notifyTarget(sender, player.getUniqueId(),
-                        configs().lang().get(LANG + "switched-by"), placeholders);
+            if (modules().chat().channels().join(sender, player, channel).ok()) {
+                modules().chat().messages().switchedBy(sender, player, channel);
             }
         });
 
         completeCooldown(invocation);
-        feedback().send(sender, LANG + "switched-all", placeholders);
+        modules().chat().messages().switchedAll(sender, channel);
     }
 }

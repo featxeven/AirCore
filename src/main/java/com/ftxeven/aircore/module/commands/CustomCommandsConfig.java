@@ -2,10 +2,13 @@ package com.ftxeven.aircore.module.commands;
 
 import com.ftxeven.aircore.config.ConfigFolder;
 import com.ftxeven.aircore.config.MapLists;
+import com.ftxeven.aircore.core.action.ActionList;
 import com.ftxeven.aircore.core.command.argument.Targets.Selector;
-import com.ftxeven.aircore.module.economy.worth.MatchRules;
 import com.ftxeven.aircore.permission.Permissions;
+import com.ftxeven.aircore.service.item.ItemMatcher;
+import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.Nullable;
 
@@ -13,13 +16,16 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import static com.ftxeven.aircore.config.SectionValues.orEmpty;
+import static com.ftxeven.aircore.config.SectionValues.stringOrList;
 
 public final class CustomCommandsConfig {
 
@@ -28,7 +34,6 @@ public final class CustomCommandsConfig {
     private static final Pattern ARG_NAME = Pattern.compile("[A-Za-z0-9_]+");
 
     private final JavaPlugin plugin;
-
     private volatile Map<String, CommandDef> commands = Map.of();
 
     public CustomCommandsConfig(JavaPlugin plugin) {
@@ -37,7 +42,7 @@ public final class CustomCommandsConfig {
 
     public void load() {
         commands = ConfigFolder.load(plugin, FOLDER)
-                .merge("commands", this::readRoot);
+                .merge("commands", (sec, key) -> readCommand(sec, key, Inherited.ROOT));
     }
 
     public Map<String, CommandDef> commands() {
@@ -46,53 +51,46 @@ public final class CustomCommandsConfig {
 
     // Commands
 
-    private CommandDef readRoot(ConfigurationSection sec,
-                                String key) {
-        return readCommand(sec, key, Inherited.ROOT);
-    }
-
-    private CommandDef readCommand(ConfigurationSection sec,
+    private CommandDef readCommand(@Nullable ConfigurationSection section,
                                    String key,
                                    Inherited parent) {
-        sec = orEmpty(sec);
-
+        ConfigurationSection sec = orEmpty(section);
         List<String> errors = new ArrayList<>();
         String id = key.toLowerCase(Locale.ROOT);
         String path = parent.path().isEmpty() ? id : parent.path() + "." + id;
-
         boolean enabled = parent.enabled() && sec.getBoolean("enabled", true);
-
         String name = sec.getString("name", id).trim().toLowerCase(Locale.ROOT);
+
         if (name.isEmpty() || name.chars().anyMatch(Character::isWhitespace)) {
             errors.add("'name' can't be empty or contain spaces");
         }
 
-        List<String> aliases = asStrings(sec.get("aliases")).stream()
+        List<String> aliases = stringOrList(sec, "aliases").stream()
                 .map(alias -> alias.trim().toLowerCase(Locale.ROOT))
                 .filter(alias -> !alias.isEmpty())
                 .toList();
 
-        // omitted -> aircore.command.<path>, "" -> no permission (null)
+        // omitted -> aircore.command.<path>, "" -> no permission
         String permission = sec.isSet("permission")
                 ? emptyToNull(sec.getString("permission", ""))
                 : Permissions.Command.of(path);
 
         Sender sender = parent.sender();
-        if (sec.isSet("sender")) {
-            Sender parsed = parseEnum(Sender.class, sec.getString("sender"));
 
-            if (parsed == null) {
+        if (sec.isSet("sender")) {
+            Sender written = parse(Sender.class, sec.getString("sender"));
+
+            if (written == null) {
                 errors.add("unknown 'sender' (use PLAYER, CONSOLE or ANY)");
             } else {
-                sender = parsed;
+                sender = written;
             }
         }
 
         Messages messages = readMessages(sec.getConfigurationSection("messages")).over(parent.messages());
-        List<ArgDef> args = readArgs(sec.getList("args"), errors);
-        List<Requirement> requirements = readRequirements(sec.getList("requirements"), errors);
-        List<ActionNode> actions = readActions(sec.getList("actions"), errors);
-
+        List<ArgDef> args = readArgs(sec.getMapList("args"), errors);
+        List<Requirement> requirements = readRequirements(sec.getMapList("requirements"), errors);
+        ActionList actions = ActionList.read(sec.get("actions"), errors::add);
         Map<String, CommandDef> subcommands = readSubcommands(
                 sec.getConfigurationSection("subcommands"),
                 new Inherited(path, enabled, sender, messages),
@@ -102,78 +100,45 @@ public final class CustomCommandsConfig {
             errors.add("a command has args or subcommands, not both");
         }
 
-        if (actions.isEmpty() && subcommands.isEmpty()) {
+        if (subcommands.isEmpty() && actions.isEmpty()) {
             errors.add("'actions' is required unless the command has subcommands");
         }
 
-        return new CommandDef(
-                id,
-                path,
-                enabled,
-                name,
-                aliases,
-                permission,
-                sender,
-                args,
-                requirements,
-                messages,
-                actions,
-                subcommands,
-                List.copyOf(errors));
+        return new CommandDef(id, path, enabled, name, aliases, permission, sender, args, requirements,
+                messages, actions, subcommands, List.copyOf(errors));
     }
 
     private Map<String, CommandDef> readSubcommands(@Nullable ConfigurationSection sec,
                                                     Inherited parent,
                                                     List<String> errors) {
-        if (sec == null) {
-            return Map.of();
-        }
-
         Map<String, CommandDef> subs = new LinkedHashMap<>();
 
-        for (String key : sec.getKeys(false)) {
-            CommandDef sub = readCommand(sec.getConfigurationSection(key), key, parent);
+        if (sec != null) {
+            for (String key : sec.getKeys(false)) {
+                CommandDef sub = readCommand(sec.getConfigurationSection(key), key, parent);
 
-            if (subs.putIfAbsent(sub.id(), sub) != null) {
-                errors.add("subcommand '" + sub.id() + "' is declared twice");
+                if (subs.putIfAbsent(sub.id(), sub) != null) {
+                    errors.add("subcommand '" + sub.id() + "' is declared twice");
+                }
             }
         }
 
         return Collections.unmodifiableMap(subs);
     }
 
-    // Messages
-
     private Messages readMessages(@Nullable ConfigurationSection sec) {
-        if (sec == null) {
-            return Messages.NONE;
-        }
-
-        return new Messages(
-                readMessage(sec, "permission"),
-                readMessage(sec, "sender"),
-                readMessage(sec, "usage"));
-    }
-
-    // a message is a string or a list; null = not set
-    private static @Nullable List<String> readMessage(ConfigurationSection sec,
-                                                      String path) {
-        return sec.isSet(path)
-                ? asStrings(sec.get(path))
-                : null;
+        return sec == null
+                ? Messages.NONE
+                : new Messages(message(sec, "permission"), message(sec, "sender"), message(sec, "usage"));
     }
 
     // Args
 
-    private List<ArgDef> readArgs(@Nullable List<?> raw,
+    private List<ArgDef> readArgs(List<Map<?, ?>> raw,
                                   List<String> errors) {
-        if (raw == null) {
-            return List.of();
-        }
-
         List<ArgDef> args = new ArrayList<>(raw.size());
-        Set<String> seen = new HashSet<>();
-        boolean optionalSeen = false;
+        Set<String> names = new HashSet<>();
+        boolean optional = false;
 
         for (int i = 0; i < raw.size(); i++) {
             ArgDef arg = readArg(MapLists.toSection(raw.get(i)), i + 1, errors);
@@ -182,7 +147,7 @@ public final class CustomCommandsConfig {
                 continue;
             }
 
-            if (!seen.add(arg.name().toLowerCase(Locale.ROOT))) {
+            if (!names.add(arg.name().toLowerCase(Locale.ROOT))) {
                 errors.add("arg '" + arg.name() + "' is declared twice");
             }
 
@@ -190,12 +155,11 @@ public final class CustomCommandsConfig {
                 errors.add("TEXT arg '" + arg.name() + "' must be the last arg");
             }
 
-            if (arg.optional()) {
-                optionalSeen = true;
-            } else if (optionalSeen) {
+            if (optional && !arg.optional()) {
                 errors.add("required arg '" + arg.name() + "' can't follow an optional one");
             }
 
+            optional |= arg.optional();
             args.add(arg);
         }
 
@@ -213,60 +177,59 @@ public final class CustomCommandsConfig {
             return null;
         }
 
-        ArgType type = parseEnum(ArgType.class, sec.getString("type"));
+        ArgType type = parse(ArgType.class, sec.getString("type"));
+
         if (type == null) {
             errors.add(where + " has a missing or unknown 'type'");
             return null;
         }
 
-        List<String> values = asStrings(sec.get("values"));
+        List<String> values = stringOrList(sec, "values");
+        Set<Selector> selectors = readSelectors(stringOrList(sec, "selectors"), where, errors);
+        List<String> message = message(sec, "message");
+        Double min = number(sec, "min");
+        Double max = number(sec, "max");
+        String fallback = sec.isSet("default") ? String.valueOf(sec.get("default")) : null;
+
         if (type == ArgType.CHOICE && values.isEmpty()) {
             errors.add(where + " is a CHOICE and needs 'values'");
         }
 
-        Set<Selector> selectors = readSelectors(sec.get("selectors"), where, errors);
+        if (type == ArgType.DURATION && message == null) {
+            errors.add(where + " is a DURATION and needs a 'message'");
+        }
+
+        if ((min != null || max != null) && !type.hasRange()) {
+            errors.add(where + ": 'min' and 'max' don't apply to " + type);
+        }
+
         if (!selectors.isEmpty() && !type.isPlayer()) {
             errors.add(where + ": 'selectors' only works on ONLINE_PLAYER and DATABASE_PLAYER");
         } else if (selectors.contains(Selector.SERVER) && type != ArgType.DATABASE_PLAYER) {
             errors.add(where + ": the SERVER selector only works on DATABASE_PLAYER");
         }
 
-        List<String> message = readMessage(sec, "message");
-        if (type == ArgType.DURATION && message == null) {
-            errors.add(where + " is a DURATION and needs a 'message'");
-        }
-
-        Double min = sec.isSet("min") ? sec.getDouble("min") : null;
-        Double max = sec.isSet("max") ? sec.getDouble("max") : null;
-        if ((min != null || max != null) && !type.hasRange()) {
-            errors.add(where + ": 'min' and 'max' don't apply to " + type);
-        }
-
-        String defaultValue = sec.isSet("default")
-                ? String.valueOf(sec.get("default"))
-                : null;
-
         return new ArgDef(
                 name,
                 type,
                 values,
-                defaultValue,
-                sec.getBoolean("optional", false) || defaultValue != null,
+                fallback,
+                sec.getBoolean("optional", false) || fallback != null,
                 sec.isSet("permission") ? emptyToNull(sec.getString("permission", "")) : null,
                 selectors,
-                asStrings(sec.get("tab-complete")),
+                stringOrList(sec, "tab-complete"),
                 message,
                 min,
                 max);
     }
 
-    private Set<Selector> readSelectors(@Nullable Object raw,
+    private Set<Selector> readSelectors(List<String> raw,
                                         String where,
                                         List<String> errors) {
         Set<Selector> selectors = new HashSet<>();
 
-        for (String token : asStrings(raw)) {
-            Selector selector = parseEnum(Selector.class, token);
+        for (String token : raw) {
+            Selector selector = parse(Selector.class, token);
 
             if (selector == null) {
                 errors.add(where + ": unknown selector '" + token + "' (use ALL or SERVER)");
@@ -280,16 +243,13 @@ public final class CustomCommandsConfig {
 
     // Requirements
 
-    private List<Requirement> readRequirements(@Nullable List<?> raw,
+    private List<Requirement> readRequirements(List<Map<?, ?>> raw,
                                                List<String> errors) {
-        if (raw == null) {
-            return List.of();
-        }
-
         List<Requirement> requirements = new ArrayList<>(raw.size());
 
         for (int i = 0; i < raw.size(); i++) {
-            Requirement requirement = readRequirement(MapLists.toSection(raw.get(i)), i + 1, errors);
+            Requirement requirement =
+                    readRequirement(MapLists.toSection(raw.get(i)), "requirement #" + (i + 1), errors);
 
             if (requirement != null) {
                 requirements.add(requirement);
@@ -300,21 +260,16 @@ public final class CustomCommandsConfig {
     }
 
     private @Nullable Requirement readRequirement(ConfigurationSection sec,
-                                                  int position,
+                                                  String where,
                                                   List<String> errors) {
-        String where = "requirement #" + position;
-        boolean conditions = sec.isSet("conditions");
-        boolean money = sec.isSet("money");
-        boolean items = sec.isSet("items");
-
-        if ((conditions ? 1 : 0) + (money ? 1 : 0) + (items ? 1 : 0) != 1) {
+        if (Stream.of("conditions", "money", "items").filter(sec::isSet).count() != 1) {
             errors.add(where + " needs exactly one of 'conditions', 'money' or 'items'");
             return null;
         }
 
-        List<String> message = readMessage(sec, "message");
+        List<String> message = message(sec, "message");
 
-        if (money) {
+        if (sec.isSet("money")) {
             return new Requirement.Money(String.valueOf(sec.get("money")).trim(), message);
         }
 
@@ -323,208 +278,78 @@ public final class CustomCommandsConfig {
             message = List.of();
         }
 
-        if (conditions) {
-            List<String> lines = asStrings(sec.get("conditions"));
+        if (sec.isSet("conditions")) {
+            List<String> conditions = stringOrList(sec, "conditions");
 
-            if (lines.isEmpty()) {
+            if (conditions.isEmpty()) {
                 errors.add(where + " has no conditions");
             }
 
-            return new Requirement.Conditions(lines, message);
+            return new Requirement.Conditions(conditions, message);
         }
 
-        List<ItemRule> rules = readItemRules(sec.getList("items"), where, errors);
+        List<ItemRule> items = new ArrayList<>();
 
-        if (rules.isEmpty()) {
+        for (Object raw : sec.getList("items", List.of())) {
+            ItemRule rule = readItem(raw, where, errors);
+
+            if (rule != null) {
+                items.add(rule);
+            }
+        }
+
+        if (items.isEmpty()) {
             errors.add(where + " has no items");
         }
 
-        return new Requirement.Items(rules, message);
+        return new Requirement.Items(List.copyOf(items), message);
     }
 
-    private List<ItemRule> readItemRules(@Nullable List<?> raw,
-                                         String where,
-                                         List<String> errors) {
-        if (raw == null) {
-            return List.of();
-        }
-
-        List<ItemRule> rules = new ArrayList<>(raw.size());
-
-        for (Object item : raw) {
-            ItemRule rule = item instanceof String text
-                    ? readItemShorthand(text, where, errors)
-                    : readItemMap(MapLists.toSection(item), where, errors);
-
-            if (rule != null) {
-                rules.add(rule);
-            }
-        }
-
-        return List.copyOf(rules);
-    }
-
-    // "DIAMOND:2" (amount defaults to 1)
-    private @Nullable ItemRule readItemShorthand(String text,
-                                                 String where,
-                                                 List<String> errors) {
-        int colon = text.lastIndexOf(':');
-        String material = (colon < 0 ? text : text.substring(0, colon)).trim();
+    // "DIAMOND:2" (the amount defaulting to 1), or a map of things to match with an 'amount'
+    private @Nullable ItemRule readItem(Object raw,
+                                        String where,
+                                        List<String> errors) {
+        ItemMatcher.Rules match;
         int amount = 1;
 
-        if (colon >= 0) {
-            try {
-                amount = Integer.parseInt(text.substring(colon + 1).trim());
-            } catch (NumberFormatException e) {
-                errors.add(where + ": item '" + text + "' must look like MATERIAL:amount");
-                return null;
+        if (raw instanceof String text) {
+            int colon = text.lastIndexOf(':');
+            String material = (colon < 0 ? text : text.substring(0, colon)).trim();
+
+            if (colon >= 0) {
+                try {
+                    amount = Integer.parseInt(text.substring(colon + 1).trim());
+                } catch (NumberFormatException e) {
+                    amount = 0;
+                }
             }
+
+            match = material.isEmpty() ? new ItemMatcher.Rules(Map.of()) : ItemMatcher.Rules.material(material);
+        } else {
+            ConfigurationSection sec = MapLists.toSection(raw);
+            match = ItemMatcher.Rules.read(sec::get);
+            amount = sec.getInt("amount", 1);
         }
 
-        if (material.isEmpty() || amount < 1) {
-            errors.add(where + ": item '" + text + "' needs a material and an amount of 1 or more");
-            return null;
-        }
-
-        return ItemRule.material(material, amount);
-    }
-
-    private @Nullable ItemRule readItemMap(ConfigurationSection sec,
-                                           String where,
-                                           List<String> errors) {
-        MatchRules match = new MatchRules(
-                asStrings(sec.get("materials")),
-                asStrings(sec.get("names")),
-                asStrings(sec.get("lores")),
-                asStrings(sec.get("enchantments")),
-                asStrings(sec.get("nbt-keys")),
-                asStrings(sec.get("custom-model-data")),
-                asStrings(sec.get("item-models")),
-                asStrings(sec.get("plugin-items")));
-
-        if (match.isEmpty()) {
-            errors.add(where + ": an item entry needs at least one of materials, names, lores, enchantments, "
-                    + "nbt-keys, custom-model-data, item-models or plugin-items");
-            return null;
-        }
-
-        int amount = sec.getInt("amount", 1);
-
-        if (amount < 1) {
-            errors.add(where + ": item 'amount' must be 1 or more");
+        if (match.isEmpty() || amount < 1) {
+            errors.add(where + ": item '" + raw + "' needs something to match and an amount of 1 or more");
             return null;
         }
 
         return new ItemRule(match, amount);
     }
 
-    // Actions
-
-    private List<ActionNode> readActions(@Nullable List<?> raw,
-                                         List<String> errors) {
-        if (raw == null) {
-            return List.of();
-        }
-
-        List<ActionNode> nodes = new ArrayList<>(raw.size());
-
-        for (Object item : raw) {
-            ActionNode node = readAction(item, errors);
-
-            if (node != null) {
-                nodes.add(node);
-            }
-        }
-
-        return List.copyOf(nodes);
-    }
-
-    private @Nullable ActionNode readAction(@Nullable Object item,
-                                            List<String> errors) {
-        if (item instanceof String line) {
-            return new ActionNode.Line(line);
-        }
-
-        if (!(item instanceof Map<?, ?>) && !(item instanceof ConfigurationSection)) {
-            errors.add("an action must be a '[action] ...' line or a block, found '" + item + "'");
-            return null;
-        }
-
-        ConfigurationSection sec = MapLists.toSection(item);
-
-        if (sec.isSet("each")) {
-            String arg = String.valueOf(sec.get("each")).trim();
-            List<ActionNode> inner = readActions(sec.getList("actions"), errors);
-
-            if (inner.isEmpty()) {
-                errors.add("'each: " + arg + "' has no actions");
-            }
-
-            return new ActionNode.Each(arg, inner);
-        }
-
-        if (sec.isSet("random")) {
-            return readRandom(sec.getList("random"), errors);
-        }
-
-        if (sec.isSet("conditions")) {
-            List<String> conditions = asStrings(sec.get("conditions"));
-            List<ActionNode> then = readActions(sec.getList("actions"), errors);
-            List<ActionNode> otherwise = readActions(sec.getList("else"), errors);
-
-            if (then.isEmpty() && otherwise.isEmpty()) {
-                errors.add("a 'conditions' block needs 'actions' and/or 'else'");
-            }
-
-            return new ActionNode.Conditional(conditions, then, otherwise);
-        }
-
-        errors.add("unknown action block, expected 'conditions', 'each' or 'random' (found " + sec.getKeys(false) + ")");
-        return null;
-    }
-
-    private ActionNode readRandom(@Nullable List<?> raw,
-                                  List<String> errors) {
-        List<ActionNode.Branch> branches = new ArrayList<>();
-
-        if (raw != null) {
-            for (Object item : raw) {
-                ConfigurationSection sec = MapLists.toSection(item);
-
-                branches.add(new ActionNode.Branch(
-                        sec.getInt("weight", 1),
-                        asStrings(sec.get("conditions")),
-                        readActions(sec.getList("actions"), errors)));
-            }
-        }
-
-        if (branches.isEmpty()) {
-            errors.add("'random' needs a list of weighted branches");
-        }
-
-        return new ActionNode.Random(List.copyOf(branches));
-    }
-
     // Helpers
 
-    private static List<String> asStrings(@Nullable Object raw) {
-        if (raw == null) {
-            return List.of();
-        }
+    // a string or a list, null when not written
+    private static @Nullable List<String> message(ConfigurationSection sec,
+                                                  String path) {
+        return sec.isSet(path) ? stringOrList(sec, path) : null;
+    }
 
-        if (raw instanceof List<?> list) {
-            List<String> values = new ArrayList<>(list.size());
-
-            for (Object item : list) {
-                if (item != null) {
-                    values.add(String.valueOf(item));
-                }
-            }
-
-            return List.copyOf(values);
-        }
-
-        return List.of(String.valueOf(raw));
+    private static @Nullable Double number(ConfigurationSection sec,
+                                           String path) {
+        return sec.isSet(path) ? sec.getDouble(path) : null;
     }
 
     private static @Nullable String emptyToNull(String value) {
@@ -533,8 +358,8 @@ public final class CustomCommandsConfig {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
-    private static <E extends Enum<E>> @Nullable E parseEnum(Class<E> type,
-                                                             @Nullable String raw) {
+    private static <E extends Enum<E>> @Nullable E parse(Class<E> type,
+                                                         @Nullable String raw) {
         if (raw == null) {
             return null;
         }
@@ -546,7 +371,7 @@ public final class CustomCommandsConfig {
         }
     }
 
-    // What a subcommand takes from the node above it
+    // what a subcommand takes from the node above it
     private record Inherited(String path,
                              boolean enabled,
                              Sender sender,
@@ -560,7 +385,11 @@ public final class CustomCommandsConfig {
     public enum Sender {
         PLAYER,
         CONSOLE,
-        ANY
+        ANY;
+
+        boolean admits(CommandSender who) {
+            return this == ANY || (this == PLAYER) == (who instanceof Player);
+        }
     }
 
     public enum ArgType {
@@ -593,7 +422,6 @@ public final class CustomCommandsConfig {
         }
     }
 
-    // min/max meaning depends on the type: length (STRING, TEXT), value (INTEGER, DOUBLE), seconds (DURATION)
     public record ArgDef(String name,
                          ArgType type,
                          List<String> values,
@@ -604,29 +432,20 @@ public final class CustomCommandsConfig {
                          List<String> tabComplete,
                          @Nullable List<String> message,
                          @Nullable Double min,
-                         @Nullable Double max) {}
+                         @Nullable Double max) {
 
-    public record ItemRule(MatchRules match,
-                           int amount) {
-
-        static ItemRule material(String material,
-                                 int amount) {
-            return new ItemRule(
-                    new MatchRules(
-                            List.of(material),
-                            List.of(),
-                            List.of(),
-                            List.of(),
-                            List.of(),
-                            List.of(),
-                            List.of(),
-                            List.of()),
-                    amount);
+        // the console has no placeholders, so it has to type an arg whose default is one
+        boolean requiredFor(CommandSender sender) {
+            return !optional
+                    || defaultValue != null && !(sender instanceof Player) && defaultValue.contains("%");
         }
     }
 
-    // money's message is optional (it falls back to a lang default), the others always have one
-    public sealed interface Requirement permits Requirement.Conditions, Requirement.Money, Requirement.Items {
+    public record ItemRule(ItemMatcher.Rules match,
+                           int amount) {}
+
+    // money's message is optional (it falls back to lang.yml), the others always have one
+    public sealed interface Requirement {
 
         @Nullable List<String> message();
 
@@ -640,7 +459,7 @@ public final class CustomCommandsConfig {
                      List<String> message) implements Requirement {}
     }
 
-    // null = not overridden here, fall back to the parent, then lang.yml
+    // null = not overridden here, falls back to the parent, then lang.yml
     public record Messages(@Nullable List<String> permission,
                            @Nullable List<String> sender,
                            @Nullable List<String> usage) {
@@ -655,29 +474,7 @@ public final class CustomCommandsConfig {
         }
     }
 
-    public sealed interface ActionNode
-            permits ActionNode.Line,
-            ActionNode.Conditional,
-            ActionNode.Each,
-            ActionNode.Random {
-
-        record Line(String raw) implements ActionNode {}
-
-        record Conditional(List<String> conditions,
-                           List<ActionNode> actions,
-                           List<ActionNode> orElse) implements ActionNode {}
-
-        record Each(String arg,
-                    List<ActionNode> actions) implements ActionNode {}
-
-        record Random(List<Branch> branches) implements ActionNode {}
-
-        record Branch(int weight,
-                      List<String> conditions,
-                      List<ActionNode> actions) {}
-    }
-
-    // permission == null means everyone. For a subcommand, the parent's permission is checked as well
+    // 'permission' null means everyone. For a subcommand, the parent's is checked as well
     public record CommandDef(String id,
                              String path,
                              boolean enabled,
@@ -688,29 +485,38 @@ public final class CustomCommandsConfig {
                              List<ArgDef> args,
                              List<Requirement> requirements,
                              Messages messages,
-                             List<ActionNode> actions,
+                             ActionList actions,
                              Map<String, CommandDef> subcommands,
                              List<String> errors) {
 
-        public boolean usable() {
-            return enabled && errors.isEmpty();
+        Set<String> labels() {
+            Set<String> labels = new LinkedHashSet<>();
+            labels.add(name);
+            labels.addAll(aliases);
+
+            return labels;
         }
 
-        CommandDef withSubcommands(Map<String, CommandDef> subcommands) {
-            return new CommandDef(
-                    id,
-                    path,
-                    enabled,
-                    name,
-                    aliases,
-                    permission,
-                    sender,
-                    args,
-                    requirements,
-                    messages,
-                    actions,
-                    Collections.unmodifiableMap(subcommands),
-                    errors);
+        // how many args the sender has to type at least
+        int minimumArgs(CommandSender who) {
+            for (int i = args.size() - 1; i >= 0; i--) {
+                if (args.get(i).requiredFor(who)) {
+                    return i + 1;
+                }
+            }
+
+            return 0;
+        }
+
+        String selectorPermission(Selector selector) {
+            return selector == Selector.ALL
+                    ? Permissions.Command.all(path)
+                    : Permissions.Command.server(path);
+        }
+
+        CommandDef withSubcommands(Map<String, CommandDef> usable) {
+            return new CommandDef(id, path, enabled, name, aliases, permission, sender, args, requirements,
+                    messages, actions, Collections.unmodifiableMap(usable), errors);
         }
     }
 }

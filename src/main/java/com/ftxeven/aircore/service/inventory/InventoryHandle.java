@@ -5,15 +5,16 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 
+// one viewer's hold on an inventory, closed when they are done with it
 public final class InventoryHandle {
 
     private final InventoryService service;
     private final UUID viewer;
-    private final UUID target;
-    private final InventoryKind kind;
+    private final InventorySession.Key key;
     private final boolean canModify;
-    private volatile boolean closed;
+    private final AtomicBoolean closed = new AtomicBoolean();
 
     InventoryHandle(InventoryService service,
                     UUID viewer,
@@ -22,8 +23,7 @@ public final class InventoryHandle {
                     boolean canModify) {
         this.service = service;
         this.viewer = viewer;
-        this.target = target;
-        this.kind = kind;
+        this.key = new InventorySession.Key(target, kind);
         this.canModify = canModify;
     }
 
@@ -32,11 +32,11 @@ public final class InventoryHandle {
     }
 
     public UUID target() {
-        return target;
+        return key.target();
     }
 
     public InventoryKind kind() {
-        return kind;
+        return key.kind();
     }
 
     public boolean canModify() {
@@ -44,37 +44,39 @@ public final class InventoryHandle {
     }
 
     public CompletableFuture<Boolean> isTargetOnline() {
-        return service.isLive(target, kind);
+        return service.isLive(key);
     }
 
     public CompletableFuture<Integer> size() {
-        return service.size(target, kind);
+        return service.size(key);
     }
 
     public CompletableFuture<ItemStack[]> snapshot() {
-        return service.snapshot(target, kind);
+        return service.snapshot(key);
     }
 
     public CompletableFuture<ItemStack> get(int slot) {
-        return service.get(target, kind, slot);
+        return service.get(key, slot);
     }
 
     public CompletableFuture<Boolean> set(int slot,
                                           @Nullable ItemStack item) {
-        if (!canModify) {
-            return CompletableFuture.completedFuture(false);
-        }
-
-        return service.set(target, kind, slot, item, viewer);
+        return canModify
+                ? service.set(key, slot, item, viewer)
+                : CompletableFuture.completedFuture(false);
     }
 
-    public synchronized void close() {
-        if (closed) {
-            return;
+    public void close() {
+        if (closed.compareAndSet(false, true)) {
+            service.release(this);
         }
-        closed = true;
-        service.release(target, kind, viewer);
     }
+
+    InventorySession.Key key() {
+        return key;
+    }
+
+    // Types
 
     public record SlotChange(int slot,
                              @Nullable ItemStack item,

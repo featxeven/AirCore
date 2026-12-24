@@ -1,7 +1,15 @@
 package com.ftxeven.aircore.module;
 
 import com.ftxeven.aircore.AirCore;
-import com.ftxeven.aircore.module.GroupResolver.VaultGroups;
+import com.ftxeven.aircore.command.Feedback;
+import com.ftxeven.aircore.command.player.PlayerLookup;
+import com.ftxeven.aircore.config.ConfigManager;
+import com.ftxeven.aircore.core.action.ActionEngine;
+import com.ftxeven.aircore.core.action.CommonActions;
+import com.ftxeven.aircore.core.action.SenderScope;
+import com.ftxeven.aircore.core.command.argument.Targets;
+import com.ftxeven.aircore.core.condition.ConditionEvaluator;
+import com.ftxeven.aircore.model.PlayerProfile;
 import com.ftxeven.aircore.module.afk.AfkModule;
 import com.ftxeven.aircore.module.announcements.AnnouncementsModule;
 import com.ftxeven.aircore.module.chat.ChatModule;
@@ -13,169 +21,94 @@ import com.ftxeven.aircore.module.kits.KitsModule;
 import com.ftxeven.aircore.module.placeholders.PlaceholdersModule;
 import com.ftxeven.aircore.module.teleport.TeleportModule;
 import com.ftxeven.aircore.module.variables.VariablesModule;
+import com.ftxeven.aircore.service.ServiceManager;
+import com.ftxeven.aircore.util.Messenger;
 import com.ftxeven.aircore.util.Scheduler;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.event.Listener;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 
+// builds the modules, and passes the server's lifecycle on to them
 public final class ModuleManager {
 
     private final AirCore plugin;
+    private final List<PluginModule> modules = new ArrayList<>(); // in dependency order
 
-    private GroupResolver groups;
     private PlaceholdersModule placeholders;
-    private EventsModule events;
-    private AfkModule afk;
-    private ChatModule chat;
     private AnnouncementsModule announcements;
     private VariablesModule variables;
-    private KitsModule kits;
-    private HomesModule homes;
-    private EconomyModule economy;
+    private AfkModule afk;
+    private ChatModule chat;
     private TeleportModule teleport;
+    private HomesModule homes;
+    private KitsModule kits;
+    private EconomyModule economy;
     private CommandsModule commands;
 
     public ModuleManager(AirCore plugin) {
         this.plugin = plugin;
     }
 
+    // Lifecycle
+
     public boolean load() {
-        groups = GroupResolver.create();
-
-        if (groups instanceof VaultGroups vault) {
-            Scheduler.runGlobalLater(() -> {
-                if (!vault.isHooked()) {
-                    plugin.getLogger().warning("Vault is present but no permission plugin ever registered with it, "
-                            + "group-based features will use _DEFAULT_ for everyone");
-                }
-            }, 100L);
-        }
-
-        return loadModule("placeholders", () -> placeholders = new PlaceholdersModule(
-                    plugin,
-                    plugin.configs().placeholders()))
-
-                && loadModule("events", () -> events = new EventsModule(
-                    plugin.configs(),
-                    plugin.messenger(),
-                    groups,
-                    plugin.services()))
-
-                && loadModule("afk", () -> afk = new AfkModule(
-                    plugin,
-                    plugin.configs(),
-                    plugin.messenger(),
-                    plugin.services()))
-
-                && loadModule("kits", () -> kits = new KitsModule(
-                    plugin,
-                    plugin.configs(),
-                    plugin.cache(),
-                    plugin.services()))
-
-                && loadModule("chat", () -> chat = new ChatModule(
-                    plugin,
-                    plugin.configs(),
-                    plugin.messenger(),
-                    groups,
-                    plugin.services(),
-                    afk,
-                    plugin.guis()))
-
-                && loadModule("homes", () -> homes = new HomesModule(
-                    plugin.configs(),
-                    plugin.cache().homes(),
-                    () -> chat))
-
-                && loadModule("economy", () -> economy = new EconomyModule(
-                    plugin,
-                    plugin.configs(),
-                    plugin.messenger(),
-                    plugin.services(),
-                    afk,
-                    plugin.hooks(),
-                    plugin.vaultEconomy()))
-
-                && loadModule("teleport", () -> teleport = new TeleportModule(
-                    plugin.configs(),
-                    plugin.cache().locations(),
-                    plugin.services(),
-                    afk,
-                    groups,
-                    plugin.messenger()))
-
-                && loadModule("announcements", () -> {
-                    announcements = new AnnouncementsModule(
-                            plugin,
-                            plugin.configs(),
-                            plugin.messenger(),
-                            plugin.database().persistentBossbar(),
-                            plugin.services());
-
-                    announcements.start();
-                })
-
-                && loadModule("variables", () -> {
-                    variables = new VariablesModule(
-                            plugin,
-                            plugin.configs(),
-                            plugin.messenger(),
-                            plugin.cache().variables(),
-                            announcements);
-
-                    variables.start();
-                })
-
-                && loadModule("commands", () -> {
-                    commands = new CommandsModule(
-                            plugin,
-                            plugin.configs(),
-                            plugin.messenger(),
-                            plugin.services(),
-                            plugin.guis(),
-                            variables,
-                            announcements,
-                            economy);
-
-                    commands.start();
-        });
-    }
-
-    @FunctionalInterface
-    private interface ModuleLoader {
-        void load() throws Exception;
-    }
-
-    private boolean loadModule(String moduleName,
-                               ModuleLoader loader) {
         try {
-            loader.load();
+            create(context());
+            modules.forEach(PluginModule::start);
+            register(new ActivityListener(this));
 
             return true;
         } catch (Exception | LinkageError e) {
-            plugin.getLogger().log(Level.SEVERE, "Failed to load the " + moduleName + " module, aborting startup", e);
+            plugin.getLogger().log(Level.SEVERE, "Failed to load the modules, aborting startup", e);
 
             return false;
         }
     }
 
-    public GroupResolver groups() {
-        return groups;
+    public void reload() {
+        modules.forEach(PluginModule::reload);
     }
+
+    public void stop() {
+        modules.reversed().forEach(PluginModule::stop);
+    }
+
+    // Players
+
+    public void join(Player player) {
+        forEnabled(module -> module.join(player));
+    }
+
+    public void ready(Player player,
+                      PlayerProfile profile,
+                      boolean firstJoin) {
+        forEnabled(module -> module.ready(player, profile, firstJoin));
+    }
+
+    public void quit(Player player) {
+        modules.forEach(module -> module.quit(player));
+    }
+
+    void forEnabled(Consumer<PluginModule> action) {
+        for (PluginModule module : modules) {
+            if (module.enabled()) {
+                action.accept(module);
+            }
+        }
+    }
+
+    // Accessors
 
     public PlaceholdersModule placeholders() {
         return placeholders;
-    }
-
-    public EventsModule events() {
-        return events;
-    }
-
-    public AfkModule afk() {
-        return afk;
-    }
-
-    public ChatModule chat() {
-        return chat;
     }
 
     public AnnouncementsModule announcements() {
@@ -186,68 +119,110 @@ public final class ModuleManager {
         return variables;
     }
 
-    public KitsModule kits() {
-        return kits;
+    public AfkModule afk() {
+        return afk;
     }
 
-    public HomesModule homes() {
-        return homes;
-    }
-
-    public EconomyModule economy() {
-        return economy;
+    public ChatModule chat() {
+        return chat;
     }
 
     public TeleportModule teleport() {
         return teleport;
     }
 
+    public HomesModule homes() {
+        return homes;
+    }
+
+    public KitsModule kits() {
+        return kits;
+    }
+
+    public EconomyModule economy() {
+        return economy;
+    }
+
     public CommandsModule commands() {
         return commands;
     }
 
+    // Internals
 
-    public void reload() {
-        if (placeholders != null) {
-            placeholders.invalidateCache();
-        }
-
-        if (chat != null) {
-            chat.reload();
-        }
-
-        if (announcements != null) {
-            announcements.reload();
-        }
-
-        if (variables != null) {
-            variables.reload();
-        }
-
-        if (economy != null) {
-            economy.reload();
-        }
-
-        if (commands != null) {
-            commands.reload();
-        }
+    // a module can only be handed the ones added above it
+    private void create(ModuleContext context) {
+        add(context.countdowns());
+        placeholders = add(new PlaceholdersModule(context));
+        add(new EventsModule(context)); // early, so join messages come first
+        announcements = add(new AnnouncementsModule(context));
+        variables = add(new VariablesModule(context));
+        afk = add(new AfkModule(context));
+        chat = add(new ChatModule(context, afk));
+        teleport = add(new TeleportModule(context, afk));
+        homes = add(new HomesModule(context, teleport));
+        kits = add(new KitsModule(context));
+        economy = add(new EconomyModule(context, afk));
+        commands = add(new CommandsModule(context, economy, variables, announcements));
     }
 
-    public void stop() {
-        if (announcements != null) {
-            announcements.stop();
+    private <M extends PluginModule> M add(M module) {
+        modules.add(module);
+
+        if (module instanceof Listener listener) {
+            register(listener);
         }
 
-        if (variables != null) {
-            variables.stop();
-        }
+        return module;
+    }
 
-        if (economy != null) {
-            economy.stop();
-        }
+    private void register(Listener listener) {
+        Bukkit.getPluginManager().registerEvents(listener, plugin);
+    }
 
-        if (commands != null) {
-            commands.stop();
-        }
+    private ModuleContext context() {
+        ConfigManager configs = plugin.configs();
+        Messenger messenger = plugin.messenger();
+        ServiceManager services = plugin.services();
+        Feedback feedback = new Feedback(configs, messenger, services);
+        ConditionEvaluator conditions = new ConditionEvaluator(plugin.getLogger()::warning);
+        Targets targets = new Targets(
+                new PlayerLookup(services.profiles(), configs::main),
+                () -> configs.commands().selectors(),
+                feedback);
+
+        return new ModuleContext(
+                plugin,
+                configs,
+                messenger,
+                services,
+                feedback,
+                GroupResolver.create(plugin),
+                conditions,
+                targets,
+                actions(conditions, services),
+                new Countdowns());
+    }
+
+    // the one engine behind every module's actions: a key registered on it works in any YAML file
+    private ActionEngine<SenderScope> actions(ConditionEvaluator conditions,
+                                              ServiceManager services) {
+        ActionEngine<SenderScope> actions = new ActionEngine<>(conditions, plugin.getLogger());
+        CommonActions.ALL.forEach(actions::register);
+
+        // %target% and %target_realname% inside an 'each' block
+        actions.members((scope, name) -> {
+            List<UUID> ids = scope.members(name);
+
+            return CompletableFuture
+                    .supplyAsync(() -> services.profiles().identities(ids), Scheduler::runAsync)
+                    .thenApply(found -> ids.stream()
+                            .map(found::get)
+                            .filter(Objects::nonNull)
+                            .map(identity -> scope.copy()
+                                    .put(values -> services.names().of(identity).writeTo(values, "target")))
+                            .toList());
+        });
+
+        return actions;
     }
 }

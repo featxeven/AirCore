@@ -149,7 +149,7 @@ public final class CommandManager {
     }
 
     private BaseCommand.Context context() {
-        PlayerLookup lookup = new PlayerLookup(plugin.services().players(), plugin.configs()::main);
+        PlayerLookup lookup = new PlayerLookup(plugin.services().profiles(), plugin.configs()::main);
         Targets targets = new Targets(lookup, () -> plugin.configs().commands().selectors(), feedback);
         DurationUnits durations = new DurationUnits(() -> plugin.configs().commands().durationUnits());
 

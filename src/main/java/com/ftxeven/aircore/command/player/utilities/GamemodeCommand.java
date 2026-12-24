@@ -1,5 +1,6 @@
 package com.ftxeven.aircore.command.player.utilities;
 
+import com.ftxeven.aircore.service.player.ProfileService;
 import org.bukkit.GameMode;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -33,7 +34,7 @@ public final class GamemodeCommand extends SettingCommand {
         }
 
         GameMode mode = GameMode.valueOf(action.toUpperCase(Locale.ROOT));
-        Map<String, String> placeholders = services().players().gameModePlaceholders(mode);
+        Map<String, String> placeholders = Map.of("gamemode", feedback().text(LANG + ".values." + action));
 
         return Optional.of(new Change(
                 invocation.arg(1),
@@ -45,18 +46,23 @@ public final class GamemodeCommand extends SettingCommand {
                         (online != null ? online.getGameMode() : stored == null ? null : stored.gameMode()) != mode,
                         () -> setMode(uuid, online, mode),
                         placeholders),
-                uuid -> services().players().updateGameMode(uuid, mode)
+                uuid -> save(uuid, mode)
         ));
     }
 
     private boolean setMode(UUID uuid,
                             @Nullable Player online,
                             GameMode mode) {
-        if (online != null) {
-            return services().players().changeGameMode(online, mode);
+        if (online != null && !services().applier().changeGameMode(online, mode)) {
+            return false; // another plugin cancelled it
         }
 
-        services().players().updateGameMode(uuid, mode);
+        save(uuid, mode);
         return true;
+    }
+
+    private void save(UUID uuid,
+                      GameMode mode) {
+        services().profiles().set(uuid, ProfileService.Setting.GAME_MODE, mode);
     }
 }

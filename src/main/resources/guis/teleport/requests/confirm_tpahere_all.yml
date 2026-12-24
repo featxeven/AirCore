@@ -1,4 +1,4 @@
-# AirCore - teleport/requests/confirm_tpahereall.yml
+# AirCore - teleport/requests/confirm_tpahere_all.yml
 # Docs: https://airdevelopment.gitbook.io/docs/
 
 settings:
@@ -26,7 +26,7 @@ items:
       - "<gray>request to <white>everyone</white>."
     actions:
       any:
-        - "[request] type:tpahere target:@a"
+        - "[tpahere_all]"
         - "=is:online [sound] $success"
         - "[close]"
 

@@ -1,7 +1,6 @@
 package com.ftxeven.aircore.gui.action;
 
 import com.ftxeven.aircore.command.player.PlayerLookup;
-import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.core.gui.action.ActionContext;
 import com.ftxeven.aircore.core.gui.action.Actions;
@@ -9,20 +8,20 @@ import com.ftxeven.aircore.gui.GuiIds;
 import com.ftxeven.aircore.gui.PluginGuiManager;
 import com.ftxeven.aircore.gui.SessionKeys;
 import com.ftxeven.aircore.gui.action.ConfirmGates.Check;
-import com.ftxeven.aircore.gui.render.GuiPlaceholders;
 import com.ftxeven.aircore.gui.screen.HoldingScreen;
 import com.ftxeven.aircore.module.ModuleManager;
 import com.ftxeven.aircore.module.economy.EconomyModule;
-import com.ftxeven.aircore.module.economy.pay.PayHandler;
-import com.ftxeven.aircore.module.economy.sell.SellHandler;
-import com.ftxeven.aircore.service.Eligibility;
+import com.ftxeven.aircore.module.economy.Payments;
+import com.ftxeven.aircore.module.economy.Sales;
+import com.ftxeven.aircore.service.Denial;
+import com.ftxeven.aircore.service.Outcome;
 import com.ftxeven.aircore.service.ServiceManager;
-import com.ftxeven.aircore.service.item.HoldingKind;
+import com.ftxeven.aircore.service.holding.HoldingKind;
+import com.ftxeven.aircore.util.Scheduler;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.UUID;
@@ -30,14 +29,13 @@ import java.util.UUID;
 final class EconomyActions {
 
     private static final String SELL_COMMAND_KEY = "sell";
+    private static final String PAY_COMMAND_KEY = "pay";
 
-    private final ConfigManager configs;
     private final ServiceManager services;
     private final ModuleManager modules;
     private final PlayerLookup players;
 
     EconomyActions(PluginGuiManager guis, PlayerLookup players) {
-        this.configs = guis.configs();
         this.services = guis.services();
         this.modules = guis.modules();
         this.players = players;
@@ -53,8 +51,6 @@ final class EconomyActions {
                 (context, args) -> checkSell(context, true));
     }
 
-    // Pay
-
     private void pay(ActionContext context, String raw) {
         Map<String, String> args = GuiActions.args(context, raw);
         Player sender = context.viewer();
@@ -64,36 +60,42 @@ final class EconomyActions {
             String name = args.get("target");
 
             if (name != null) {
-                context.messenger().send(sender,
-                        configs.lang().get("errors.access.player-not-found"), Map.of("player", name));
+                services.notices().send(sender,
+                        new Denial("errors.access.player-not-found", Map.of("player", name)));
             } else {
                 GuiActions.missing(context, "'target:<player>'");
             }
-
             return;
         }
 
         OptionalDouble amount = amount(context, args);
 
         if (amount.isEmpty()) {
-            context.messenger().send(sender, configs.lang().get("errors.general.invalid-amount"));
+            services.notices().send(sender, Denial.INVALID_AMOUNT);
             return;
         }
 
         EconomyModule economy = modules.economy();
-        PayHandler pay = economy.pay();
-        PayHandler.Verdict verdict = pay.pay(sender, target, amount.getAsDouble());
+        double value = amount.getAsDouble();
+        String[] typed = {GuiActions.targetName(context, args), args.getOrDefault("amount", String.valueOf(value))};
 
-        PayHandler.respond(context.messenger(), configs, economy.formatter(), sender, target, verdict,
-                services.players(), () -> { });
-        pay.notifyIfAfk(sender, target, verdict);
+        Scheduler.continueOn(sender, economy.balances().prepare(sender.getUniqueId(), target), (ignored, error) -> {
+            if (error != null) {
+                services.notices().send(sender, new Denial("errors.database"));
+                return;
+            }
+
+            if (!services.notices().report(sender, economy.payments().pay(sender, target, value))) {
+                services.commandCooldowns().start(PAY_COMMAND_KEY, sender, typed);
+            }
+        });
     }
 
     private Check checkPay(ActionContext context, Map<String, String> args) {
         OptionalDouble amount = amount(context, args);
 
         if (amount.isEmpty()) {
-            return Check.deny(new Eligibility.Denied("errors.general.invalid-amount"));
+            return Check.deny(Denial.INVALID_AMOUNT);
         }
 
         UUID target = payee(context, args);
@@ -103,10 +105,10 @@ final class EconomyActions {
         }
 
         Player sender = context.viewer();
-        EconomyModule economy = modules.economy();
+        Payments payments = modules.economy().payments();
         double value = amount.getAsDouble();
 
-        if (economy.pay().preview(sender, target, value).isPresent() || !economy.payConfirmationRequired(sender)) {
+        if (!payments.check(sender, target, value).ok() || !payments.confirms(sender)) {
             return Check.SKIP;
         }
 
@@ -114,7 +116,6 @@ final class EconomyActions {
                 Map.of(GuiSession.ATTR_TARGET, target, SessionKeys.PAY_AMOUNT, value));
     }
 
-    // 'target:<online player>', or else the screen's target
     private @Nullable UUID payee(ActionContext context, Map<String, String> args) {
         String name = args.get("target");
 
@@ -123,7 +124,6 @@ final class EconomyActions {
                 : players.online(name).map(Player::getUniqueId).orElse(null);
     }
 
-    // 'amount:<value>', or else what the screen was opened with
     private OptionalDouble amount(ActionContext context, Map<String, String> args) {
         String written = args.get("amount");
 
@@ -135,20 +135,18 @@ final class EconomyActions {
         return amount != null ? OptionalDouble.of(amount) : OptionalDouble.empty();
     }
 
-    // Sell
-
     private void sell(ActionContext context, boolean all) {
         Player player = context.viewer();
         ItemStack[] held = HoldingScreen.held(services.holding(), player, HoldingKind.SELL);
         ItemStack[] items = offered(player, held, all);
-        SellHandler.BatchResult result = modules.economy().sell().sellBatch(player, items, skipInvalid());
+        Outcome<Sales.Sale> outcome = modules.economy().sales().sell(player, items);
 
-        if (!(result.verdict() instanceof SellHandler.Verdict.Sold sold)) {
-            denial(result.verdict()).send(player, configs, context.messenger());
+        if (!(outcome instanceof Outcome.Ok<Sales.Sale>(Sales.Sale sale))) {
+            services.notices().report(player, outcome);
             return;
         }
 
-        boolean[] gone = result.sold();
+        boolean[] gone = sale.sold();
         ItemStack[] kept = new ItemStack[held.length];
 
         for (int i = 0; i < held.length; i++) {
@@ -164,43 +162,20 @@ final class EconomyActions {
             }
         }
 
-        services.commandCooldowns().complete(SELL_COMMAND_KEY, player, new String[0]);
-
-        Map<String, String> placeholders = new LinkedHashMap<>();
-        GuiPlaceholders.formatSellAmount(placeholders, modules.economy().formatter(), "amount", "tax", sold);
-        context.messenger().send(player, configs.lang().get("economy.sell.success"), placeholders);
+        services.commandCooldowns().start(SELL_COMMAND_KEY, player, new String[0]);
     }
 
     private Check checkSell(ActionContext context, boolean all) {
         Player player = context.viewer();
         ItemStack[] held = HoldingScreen.held(services.holding(), player, HoldingKind.SELL);
-        SellHandler.Verdict verdict = modules.economy().sell()
-                .previewBatch(player, offered(player, held, all), skipInvalid());
+        Outcome<Sales.Sale> sale = modules.economy().sales().preview(player, offered(player, held, all));
 
-        return verdict instanceof SellHandler.Verdict.Sold
-                ? Check.ask(all ? GuiIds.CONFIRM_SELL_ALL : GuiIds.CONFIRM_SELL)
-                : Check.deny(denial(verdict));
+        return sale instanceof Outcome.Denied<Sales.Sale> denied
+                ? Check.deny(denied.denial())
+                : Check.ask(all ? GuiIds.CONFIRM_SELL_ALL : GuiIds.CONFIRM_SELL);
     }
 
     private static ItemStack[] offered(Player player, ItemStack[] held, boolean all) {
         return all ? HoldingScreen.combined(held, HoldingScreen.ownedStorage(player)) : held;
-    }
-
-    private boolean skipInvalid() {
-        return configs.economy().gui().sell().skipInvalidItems();
-    }
-
-    private Eligibility.Denied denial(SellHandler.Verdict verdict) {
-        return switch (verdict) {
-            case SellHandler.Verdict.Nothing ignored -> new Eligibility.Denied("economy.sell.errors.nothing");
-            case SellHandler.Verdict.Invalid ignored -> new Eligibility.Denied("economy.sell.errors.some-invalid");
-            case SellHandler.Verdict.ExceedsMax(double limit) -> {
-                Map<String, String> placeholders = new LinkedHashMap<>();
-                modules.economy().formatter().formatInto(placeholders, "limit", limit);
-
-                yield new Eligibility.Denied("economy.sell.errors.exceed-max", placeholders);
-            }
-            case SellHandler.Verdict.Sold ignored -> throw new IllegalStateException("Sold is not a denial");
-        };
     }
 }

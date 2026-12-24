@@ -3,9 +3,10 @@ package com.ftxeven.aircore.command.player.chat;
 import com.ftxeven.aircore.command.BaseCommand;
 import com.ftxeven.aircore.core.command.argument.Targets.Access;
 import com.ftxeven.aircore.core.command.argument.Targets.LiveTarget;
-import com.ftxeven.aircore.module.chat.PlayerTextRenderer;
-import com.ftxeven.aircore.module.chat.pm.PrivateMessageHandler;
+import com.ftxeven.aircore.module.chat.DirectMessages;
 import com.ftxeven.aircore.permission.Permissions;
+import com.ftxeven.aircore.service.Outcome;
+import com.ftxeven.aircore.service.text.PlayerText;
 import net.kyori.adventure.text.Component;
 import org.bukkit.command.CommandSender;
 
@@ -20,11 +21,7 @@ public final class MessageCommand extends BaseCommand {
     private final boolean playerOnly;
     private final BiConsumer<MessageCommand, Invocation> delivery;
 
-    private MessageCommand(Context ctx,
-                           String key,
-                           Access access,
-                           int minArgs,
-                           boolean playerOnly,
+    private MessageCommand(Context ctx, String key, Access access, int minArgs, boolean playerOnly,
                            BiConsumer<MessageCommand, Invocation> delivery) {
         super(ctx, key, access);
         this.minArgs = minArgs;
@@ -65,37 +62,40 @@ public final class MessageCommand extends BaseCommand {
         String message = joinArgs(invocation.args(), 1);
 
         targets().resolveLive(sender, invocation.args()[0], access(), target -> {
-            var messages = modules().chat().privateMessages();
-            boolean sent = switch (target) {
-                case LiveTarget.Single single ->
-                        messages.sendToPlayer(sender, single.player(), message) == PrivateMessageHandler.SendResult.SENT;
-                case LiveTarget.Online ignored ->
-                        requireOtherPlayersOnline(sender).isPresent() && messages.sendToEveryone(sender, message) >= 0;
-            };
+            DirectMessages direct = modules().chat().direct();
 
-            if (sent) {
-                completeCooldown(invocation);
+            switch (target) {
+                case LiveTarget.Single single ->
+                        finish(invocation, direct.send(sender, single.player(), message));
+                case LiveTarget.Online ignored -> {
+                    if (requireOtherPlayersOnline(sender).isPresent()) {
+                        finish(invocation, direct.sendToAll(sender, message));
+                    }
+                }
             }
         });
     }
 
     private void toLast(Invocation invocation) {
-        if (modules().chat().privateMessages().reply(invocation.player(), joinArgs(invocation.args(), 0))) {
-            completeCooldown(invocation);
-        }
+        finish(invocation, modules().chat().direct().reply(invocation.player(), joinArgs(invocation.args(), 0)));
     }
 
     private void toServer(Invocation invocation) {
-        Component message = PlayerTextRenderer.render(
+        Component message = PlayerText.render(
                 joinArgs(invocation.args(), 0),
                 configs().main().formatting().messageFormat(),
-                invocation.sender()
-        );
+                invocation.sender());
         List<String> template = configs().lang().get("chat.broadcast").stream()
                 .map(line -> line.replace("%message%", "<message>"))
                 .toList();
 
         messenger().broadcastWithInsertion(template, Map.of(), "message", message);
         completeCooldown(invocation);
+    }
+
+    private void finish(Invocation invocation, Outcome<?> outcome) {
+        if (!services().notices().report(invocation.sender(), outcome)) {
+            completeCooldown(invocation);
+        }
     }
 }

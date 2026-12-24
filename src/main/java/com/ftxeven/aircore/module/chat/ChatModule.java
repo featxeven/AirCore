@@ -1,294 +1,198 @@
 package com.ftxeven.aircore.module.chat;
 
-import com.ftxeven.aircore.config.ConfigManager;
-import com.ftxeven.aircore.gui.PluginGuiManager;
-import com.ftxeven.aircore.module.GroupResolver;
+import com.ftxeven.aircore.module.ModuleContext;
+import com.ftxeven.aircore.module.PluginModule;
 import com.ftxeven.aircore.module.afk.AfkModule;
-import com.ftxeven.aircore.module.chat.channel.ChannelMembership;
-import com.ftxeven.aircore.module.chat.channel.ChannelResolver;
-import com.ftxeven.aircore.module.chat.displaytag.DisplayTagClickHandler;
-import com.ftxeven.aircore.module.chat.displaytag.DisplayTagClickRegistry;
-import com.ftxeven.aircore.module.chat.displaytag.DisplayTagHandler;
-import com.ftxeven.aircore.module.chat.displaytag.DisplayTagRenderer;
-import com.ftxeven.aircore.module.chat.displaytag.handler.EnderchestDisplayTagHandler;
-import com.ftxeven.aircore.module.chat.displaytag.handler.InventoryDisplayTagHandler;
-import com.ftxeven.aircore.module.chat.displaytag.handler.ItemDisplayTagHandler;
-import com.ftxeven.aircore.module.chat.displaytag.handler.ShulkerDisplayTagHandler;
-import com.ftxeven.aircore.module.chat.filter.ChatFilterPipeline;
-import com.ftxeven.aircore.module.chat.filter.WarningLadder;
-import com.ftxeven.aircore.module.chat.format.ChatLineTemplateResolver;
-import com.ftxeven.aircore.module.chat.format.GroupFormatResolver;
-import com.ftxeven.aircore.module.chat.input.PlayerInputFormatter;
-import com.ftxeven.aircore.module.chat.mention.MentionApplier;
-import com.ftxeven.aircore.module.chat.mention.MentionResolver;
-import com.ftxeven.aircore.module.chat.nickname.NicknameHandler;
-import com.ftxeven.aircore.module.chat.pm.PrivateMessageHandler;
-import com.ftxeven.aircore.module.chat.pm.ReplyTracker;
-import com.ftxeven.aircore.module.chat.url.UrlFormatter;
-import com.ftxeven.aircore.permission.Permissions;
-import com.ftxeven.aircore.service.ServiceManager;
-import com.ftxeven.aircore.util.Cooldowns;
-import com.ftxeven.aircore.util.Messenger;
-import com.ftxeven.aircore.util.TimeFormatter;
+import com.ftxeven.aircore.service.text.PlayerText;
+import com.ftxeven.aircore.util.MiniText;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import io.papermc.paper.event.player.PlayerCustomClickEvent;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventPriority;
+import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.SignChangeEvent;
 import org.bukkit.event.inventory.PrepareAnvilEvent;
 import org.bukkit.event.player.PlayerEditBookEvent;
-import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.BookMeta;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.view.AnvilView;
+import org.bukkit.permissions.Permissible;
 
-import java.time.Duration;
-import java.util.Map;
-import java.util.UUID;
+import java.util.List;
 
-public final class ChatModule implements Listener {
+// chat: what players say to everyone and to each other, and what they type elsewhere
+public final class ChatModule implements PluginModule, Listener {
 
-    private final JavaPlugin plugin;
-    private final ConfigManager configs;
-    private final Messenger messenger;
+    private final ModuleContext context;
+    private final ChatConfig config;
+    private final ChatMessages messages;
+    private final ChatGuard guard;
+    private final Channels channels;
+    private final ChatFormat format;
+    private final ChatDecorations decorations;
+    private final PublicChat publicChat;
+    private final DirectMessages direct;
+    private final Nicknames nicknames;
+    private final Listener chatListener = new Listener() {}; // apart, for its configured priority
 
-    private final GroupFormatResolver groupFormats;
-    private final ChannelMembership channelMembership;
-    private final ChannelResolver channels;
-    private final ChatLineTemplateResolver lineTemplates;
-    private final UrlFormatter urlFormatter;
-    private final WarningLadder infractions;
-    private final ChatFilterPipeline filters;
-    private final PrivateMessageHandler privateMessages;
-    private final DisplayTagRenderer displayTagRenderer;
-    private final DisplayTagClickHandler displayTagClickHandler;
-    private final PlayerInputFormatter playerInput;
-    private final NicknameHandler nicknames;
-    private final ChatPipeline pipeline;
-    private final Cooldowns<UUID> cooldowns = new Cooldowns<>();
-
-    public ChatModule(JavaPlugin plugin,
-                      ConfigManager configs,
-                      Messenger messenger,
-                      GroupResolver groups,
-                      ServiceManager services,
-                      AfkModule afk,
-                      PluginGuiManager guiManager) {
-        this.plugin = plugin;
-        this.configs = configs;
-        this.messenger = messenger;
-
-        this.groupFormats = new GroupFormatResolver(configs::chat, groups, plugin);
-        this.channelMembership = new ChannelMembership(configs, messenger, services.players());
-        this.channels = new ChannelResolver(configs::chat, channelMembership);
-        this.lineTemplates = new ChatLineTemplateResolver(configs::chat, plugin);
-        this.urlFormatter = new UrlFormatter(configs::chat);
-        this.infractions = new WarningLadder(configs::chat, messenger, services.players());
-        this.filters = new ChatFilterPipeline(configs::chat, services.profanity());
-        this.playerInput = new PlayerInputFormatter(configs);
-        this.nicknames = new NicknameHandler(configs, services.players(), services.profanity());
-
-        Map<String, DisplayTagHandler> displayTagHandlers = Map.of(
-                "item", new ItemDisplayTagHandler(configs::lang),
-                "inventory", new InventoryDisplayTagHandler(),
-                "enderchest", new EnderchestDisplayTagHandler(),
-                "shulker", new ShulkerDisplayTagHandler(configs::lang));
-
-        DisplayTagClickRegistry displayTagClicks = new DisplayTagClickRegistry();
-
-        this.displayTagRenderer = new DisplayTagRenderer(
-                configs::chat,
-                displayTagHandlers,
-                displayTagClicks,
-                services.players(),
-                guiManager.guis(),
-                plugin.getLogger());
-
-        this.displayTagClickHandler = new DisplayTagClickHandler(
-                displayTagClicks,
-                configs,
-                messenger,
-                guiManager);
-
-        this.privateMessages = new PrivateMessageHandler(
-                configs,
-                messenger,
-                services.players(),
-                services.blocks(),
-                afk,
-                filters,
-                infractions,
-                this::checkCooldown,
-                this::recordCooldown,
-                new ReplyTracker(),
-                displayTagRenderer,
-                urlFormatter);
-
-        MentionResolver mentionResolver = new MentionResolver(configs::chat, services.players());
-
-        MentionApplier mentionApplier = new MentionApplier(
-                configs::chat,
-                messenger,
-                services.players(),
-                services.blocks(),
-                afk);
-
-        this.pipeline = new ChatPipeline(
-                configs,
-                messenger,
-                services,
-                channelMembership,
-                channels,
-                filters,
-                infractions,
-                groupFormats,
-                lineTemplates,
-                mentionResolver,
-                mentionApplier,
-                urlFormatter,
-                displayTagRenderer);
-
-        registerChatListener();
+    public ChatModule(ModuleContext context,
+                      AfkModule afk) {
+        this.context = context;
+        this.config = context.configs().chat();
+        this.messages = new ChatMessages(context);
+        this.guard = new ChatGuard(context);
+        this.channels = new Channels(context, messages);
+        this.format = new ChatFormat(context);
+        this.decorations = new ChatDecorations(context, messages);
+        this.publicChat = new PublicChat(context, guard, channels, format, new Mentions(context, afk), decorations);
+        this.direct = new DirectMessages(context, guard, decorations, messages, afk);
+        this.nicknames = new Nicknames(context, messages);
     }
 
-    public boolean enabled() {
-        return configs.chat().enabled();
+    public ChatMessages messages() {
+        return messages;
     }
 
-    public ChatFilterPipeline filters() {
-        return filters;
-    }
-
-    public WarningLadder infractions() {
-        return infractions;
-    }
-
-    public PrivateMessageHandler privateMessages() {
-        return privateMessages;
-    }
-
-    public NicknameHandler nicknames() {
-        return nicknames;
-    }
-
-    public ChannelResolver channelResolver() {
+    public Channels channels() {
         return channels;
     }
 
-    public ChannelMembership channelMembership() {
-        return channelMembership;
+    public DirectMessages direct() {
+        return direct;
     }
 
-    public void reload() {
-        lineTemplates.invalidate();
-        groupFormats.resetWarnings();
-        filters.reload();
-
-        unregisterChatListener();
-        registerChatListener();
+    public Nicknames nicknames() {
+        return nicknames;
     }
 
-    // Chat listener registration
+    // as if 'player' had typed it
+    public void say(Player player,
+                    Component message) {
+        publicChat.accept(player, message);
+    }
 
-    private void registerChatListener() {
-        EventPriority priority = configs.chat().general().eventPriority();
+    // Lifecycle
+
+    @Override
+    public boolean enabled() {
+        return config.enabled();
+    }
+
+    @Override
+    public void start() {
+        config.actions().forEach(actions -> context.actions().check(actions, problem ->
+                context.logger().warning(config.fileName() + ": " + problem)));
 
         Bukkit.getPluginManager().registerEvent(
                 AsyncChatEvent.class,
-                this,
-                priority,
-                (listener, event) -> onChatEvent((AsyncChatEvent) event),
-                plugin,
+                chatListener,
+                config.general().eventPriority(),
+                (listener, event) -> {
+                    if (event instanceof AsyncChatEvent chat && enabled()) {
+                        chat.setCancelled(true);
+                        publicChat.accept(chat.getPlayer(), chat.message());
+                    }
+                },
+                context.plugin(),
                 true);
     }
 
-    private void unregisterChatListener() {
-        HandlerList.unregisterAll(this);
+    @Override
+    public void reload() {
+        stop();
+        format.reset();
+        start();
     }
 
-    private void onChatEvent(AsyncChatEvent event) {
-        if (!enabled()) {
+    @Override
+    public void stop() {
+        HandlerList.unregisterAll(chatListener);
+    }
+
+    @Override
+    public void quit(Player player) {
+        guard.quit(player.getUniqueId());
+        channels.quit(player.getUniqueId());
+        direct.quit(player.getUniqueId());
+    }
+
+    // Events
+
+    @EventHandler
+    public void onClick(PlayerCustomClickEvent event) {
+        decorations.click(event);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onSign(SignChangeEvent event) {
+        if (!formats(config.playerInput().signs())) {
             return;
         }
 
-        event.setCancelled(true);
-        handleChat(event.getPlayer(), event.message());
+        for (int i = 0; i < event.lines().size(); i++) {
+            Component line = event.line(i);
+
+            if (line != null && !MiniText.plain(line).isEmpty()) {
+                event.line(i, typed(line, event.getPlayer()));
+            }
+        }
     }
 
-    public void handleChat(Player player,
-                           Component message) {
-        if (!checkCooldown(player)) {
+    @EventHandler
+    public void onAnvil(PrepareAnvilEvent event) {
+        AnvilView view = event.getView();
+        String text = view.getRenameText();
+        ItemStack result = event.getResult();
+
+        if (!formats(config.playerInput().anvil())
+                || text == null || text.isEmpty()
+                || result == null
+                || !(view.getPlayer() instanceof Player player)) {
             return;
         }
 
-        pipeline.accept(player, message, () -> recordCooldown(player));
-    }
+        ItemMeta meta = result.getItemMeta();
 
-    public void handleCustomClick(PlayerCustomClickEvent event) {
-        displayTagClickHandler.handle(event);
-    }
-
-    // Player input (signs, anvils, books)
-
-    public void handleSignChange(SignChangeEvent event) {
-        playerInput.handleSignChange(event);
-    }
-
-    public void handleAnvilRename(PrepareAnvilEvent event) {
-        playerInput.handleAnvilRename(event);
-    }
-
-    public void handleBookEdit(PlayerEditBookEvent event) {
-        playerInput.handleBookEdit(event);
-    }
-
-    public void handleQuit(UUID uuid) {
-        filters.handleQuit(uuid);
-        infractions.handleQuit(uuid);
-        privateMessages.handleQuit(uuid);
-        channelMembership.handleQuit(uuid);
-    }
-
-    public boolean checkCooldown(Player player) {
-        if (player.hasPermission(Permissions.Bypass.CHAT_COOLDOWN)) {
-            return true;
-        }
-
-        double remainingSeconds = cooldownRemaining(player);
-
-        if (remainingSeconds > 0) {
-            sendTimingMessage(player, "chat.errors.cooldown", remainingSeconds);
-            return false;
-        }
-
-        return true;
-    }
-
-    public void recordCooldown(Player player) {
-        if (player.hasPermission(Permissions.Bypass.CHAT_COOLDOWN)) {
+        if (meta == null) {
             return;
         }
 
-        cooldowns.hit(player.getUniqueId());
+        // the result's name is the rename text as the server and other plugins left it
+        Component renamed = meta.displayName() != null ? meta.displayName() : Component.text(text);
+
+        meta.displayName(typed(renamed, player));
+        result.setItemMeta(meta);
+        event.setResult(result);
     }
 
-    private double cooldownRemaining(Player player) {
-        return cooldowns.remainingSeconds(
-                player.getUniqueId(),
-                configs.chat().general().cooldown());
+    @EventHandler(ignoreCancelled = true)
+    public void onBook(PlayerEditBookEvent event) {
+        if (!event.isSigning() || !formats(config.playerInput().books())) {
+            return;
+        }
+
+        BookMeta meta = event.getNewBookMeta();
+        List<Component> pages = meta.pages();
+
+        for (int i = 0; i < pages.size(); i++) {
+            meta.page(i + 1, typed(pages.get(i), event.getPlayer()));
+        }
+
+        event.setNewBookMeta(meta);
     }
 
-    private void sendTimingMessage(Player player,
-                                   String langKey,
-                                   double remainingSeconds) {
-        Duration remaining = Duration.ofNanos(Math.round(remainingSeconds * 1_000_000_000L));
+    // Internals
 
-        messenger.send(
-                player,
-                configs.lang().get(langKey),
-                Map.of(
-                        "timeout",
-                        TimeFormatter.duration(remaining, configs.main().formatting(), configs.lang())));
+    private boolean formats(boolean input) {
+        return enabled() && input;
+    }
+
+    private Component typed(Component original,
+                            Permissible sender) {
+        return PlayerText.render(original, context.configs().main().formatting().messageFormat(), sender);
     }
 }

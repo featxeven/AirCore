@@ -7,12 +7,14 @@ import com.ftxeven.aircore.core.gui.render.Lines;
 import com.ftxeven.aircore.gui.GuiIds;
 import com.ftxeven.aircore.gui.SessionKeys;
 import com.ftxeven.aircore.module.economy.EconomyModule;
-import com.ftxeven.aircore.module.economy.pay.PayHandler;
+import com.ftxeven.aircore.module.economy.Payments;
+import com.ftxeven.aircore.service.Outcome;
 import com.ftxeven.aircore.util.Scheduler;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.UUID;
 
@@ -50,9 +52,7 @@ public final class PayCommand extends BaseCommand {
         });
     }
 
-    private void prepare(Invocation invocation,
-                         UUID target,
-                         double amount) {
+    private void prepare(Invocation invocation, UUID target, double amount) {
         Player payer = invocation.player();
 
         Scheduler.continueOn(payer,
@@ -70,48 +70,38 @@ public final class PayCommand extends BaseCommand {
                 });
     }
 
-    private void confirm(Invocation invocation,
-                         UUID target,
-                         double amount) {
+    private void confirm(Invocation invocation, UUID target, double amount) {
         Player payer = invocation.player();
         EconomyModule economy = modules().economy();
+        Payments payments = economy.payments();
 
         Map<String, String> placeholders = feedback().targetPlaceholders(target);
         economy.formatter().formatInto(placeholders, "amount", amount);
-        economy.formatter().formatOptionalInto(placeholders, "tax", economy.pay().tax(payer, amount),
-                "placeholders.empty.tax");
+        economy.formatter().formatTaxInto(placeholders, "tax", configs().economy().taxOn(payer, amount));
 
         screens().confirm(payer,
-                economy.payConfirmationRequired(payer),
-                new Screens.Request(
-                        KEY,
-                        new Payment(target, amount),
+                payments.confirms(payer),
+                new Screens.Request(KEY, new Payment(target, amount),
                         configs().economy().pay().confirmationTimeout(),
                         "economy.pay.confirmation.request",
-                        "economy.pay.confirmation.expired"
-                ),
-                new Screens.Screen(
-                        GuiIds.CONFIRM_PAY,
+                        "economy.pay.confirmation.expired"),
+                new Screens.Screen(GuiIds.CONFIRM_PAY,
                         Map.of(GuiSession.ATTR_TARGET, target, SessionKeys.PAY_AMOUNT, amount),
                         placeholders,
-                        Lines.NO_FLAGS // the screen sets its own
-                ),
-                () -> economy.pay().preview(payer, target, amount)
-                        .map(verdict -> (Runnable) () -> respond(invocation, target, verdict)),
+                        Lines.NO_FLAGS),
+                () -> refusal(payer, payments.check(payer, target, amount)),
                 () -> {
-                    PayHandler.Verdict verdict = economy.pay().pay(payer, target, amount);
-                    respond(invocation, target, verdict);
-                    economy.pay().notifyIfAfk(payer, target, verdict);
+                    if (!services().notices().report(payer, payments.pay(payer, target, amount))) {
+                        completeCooldown(invocation);
+                    }
                 });
     }
 
-    private void respond(Invocation invocation,
-                         UUID target,
-                         PayHandler.Verdict verdict) {
-        PayHandler.respond(messenger(), configs(), modules().economy().formatter(), invocation.player(), target,
-                verdict, services().players(), () -> completeCooldown(invocation));
+    private Optional<Runnable> refusal(Player payer, Outcome<?> outcome) {
+        return outcome.ok()
+                ? Optional.empty()
+                : Optional.of(() -> services().notices().report(payer, outcome));
     }
 
-    private record Payment(UUID target,
-                           double amount) {}
+    private record Payment(UUID target, double amount) {}
 }

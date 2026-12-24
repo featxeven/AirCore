@@ -147,7 +147,7 @@ public final class Feedback implements CommandDispatcher.Messages {
         }
 
         Map<String, String> withPlayer = new LinkedHashMap<>(placeholders);
-        services.players().formatSender(withPlayer, "player", sender);
+        services.names().cached(sender).writeTo(withPlayer, "player");
         messenger.send(recipient, template, withPlayer);
     }
 
@@ -199,13 +199,13 @@ public final class Feedback implements CommandDispatcher.Messages {
 
     public Map<String, String> targetPlaceholders(UUID targetUuid) {
         Map<String, String> placeholders = new LinkedHashMap<>();
-        services.players().formatDisplayName(placeholders, "target", targetUuid);
+        services.names().lookup(targetUuid).writeTo(placeholders, "target");
         return placeholders;
     }
 
     public Map<String, String> targetPlaceholders(Player target) {
         Map<String, String> placeholders = new LinkedHashMap<>();
-        services.players().formatDisplayName(placeholders, "target", target); // cache-only
+        services.names().cached(target).writeTo(placeholders, "target"); // cache-only
         return placeholders;
     }
 }

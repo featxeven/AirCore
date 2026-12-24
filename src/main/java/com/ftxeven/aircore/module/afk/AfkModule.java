@@ -1,412 +1,333 @@
 package com.ftxeven.aircore.module.afk;
 
-import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.config.MainConfig;
 import com.ftxeven.aircore.model.Position;
-import com.ftxeven.aircore.module.Activity;
-import com.ftxeven.aircore.module.Activity.Rules;
-import com.ftxeven.aircore.module.Activity.Trigger;
-import com.ftxeven.aircore.module.NameValidator;
-import com.ftxeven.aircore.module.Positions;
-import com.ftxeven.aircore.module.afk.AfkConfig.General;
-import com.ftxeven.aircore.module.afk.AfkConfig.Notice;
-import com.ftxeven.aircore.module.afk.AfkConfig.NotifyAction;
-import com.ftxeven.aircore.module.afk.AfkConfig.Reason;
-import com.ftxeven.aircore.module.chat.filter.ProfanityFilter;
+import com.ftxeven.aircore.module.ActivityRules;
+import com.ftxeven.aircore.module.ModuleContext;
+import com.ftxeven.aircore.module.PluginModule;
 import com.ftxeven.aircore.permission.Permissions;
-import com.ftxeven.aircore.service.PlayerService;
-import com.ftxeven.aircore.service.ServiceManager;
+import com.ftxeven.aircore.service.Outcome;
 import com.ftxeven.aircore.util.Cooldowns;
-import com.ftxeven.aircore.util.Messenger;
-import com.ftxeven.aircore.util.MiniText;
 import com.ftxeven.aircore.util.Scheduler;
-import com.ftxeven.aircore.util.TimeFormatter;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.player.PlayerCommandPreprocessEvent;
-import org.bukkit.event.player.PlayerInteractEntityEvent;
-import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
-import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.Nullable;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-public final class AfkModule {
+// who is away: set by /afk or by sitting idle, ended by activity
+public final class AfkModule implements PluginModule, Listener {
 
-    private static final String COMMAND_KEY = "afk";
+    // 'reason' is empty when none was given
+    public record Session(Instant since,
+                          String reason,
+                          boolean auto) {
 
-    private final ConfigManager configs;
-    private final Messenger messenger;
-    private final PlayerService players;
-    private final ProfanityFilter profanity;
-    private final AfkActionRunner actions;
-
-    private final Map<UUID, AfkSession> sessions = new ConcurrentHashMap<>();
-    private final Map<UUID, Long> lastActivityMillis = new ConcurrentHashMap<>();
-    private final Map<UUID, ScheduledTask> idleChecks = new ConcurrentHashMap<>();
-
-    // where a player last counted as active
-    private final Map<UUID, Position> anchors = new ConcurrentHashMap<>();
-
-    // initiator -> (target -> last notice)
-    private final Map<UUID, Cooldowns<UUID>> notified = new ConcurrentHashMap<>();
-
-    public sealed interface ToggleResult {
-
-        record Enabled() implements ToggleResult {}
-
-        record Disabled() implements ToggleResult {}
-
-        record Restricted(String world) implements ToggleResult {}
+        public long seconds() {
+            return Math.max(0, Duration.between(since, Instant.now()).getSeconds());
+        }
     }
 
-    public sealed interface ReasonVerdict {
+    private final ModuleContext context;
+    private final AfkConfig config;
+    private final AfkMessages messages;
+    private final Map<UUID, State> states = new ConcurrentHashMap<>();
 
-        record Accepted() implements ReasonVerdict {}
-
-        record TooLong(int length, int max) implements ReasonVerdict {}
-
-        record Disallowed() implements ReasonVerdict {}
+    public AfkModule(ModuleContext context) {
+        this.context = context;
+        this.config = context.configs().afk();
+        this.messages = new AfkMessages(context);
     }
 
-    public AfkModule(JavaPlugin plugin,
-                     ConfigManager configs,
-                     Messenger messenger,
-                     ServiceManager services) {
-        this.configs = configs;
-        this.messenger = messenger;
-        this.players = services.players();
-        this.profanity = services.profanity();
-        this.actions = new AfkActionRunner(plugin.getLogger(), configs, messenger);
+    // Lifecycle
+
+    @Override
+    public void start() {
+        config.steps().forEach(step -> context.actions().check(step.actions(), problem ->
+                context.logger().warning("AFK actions-after " + step.seconds() + "s: " + problem)));
     }
 
-    public ToggleResult toggle(Player player,
-                               @Nullable String reason) {
+    @Override
+    public void reload() {
+        start();
+    }
+
+    // Players
+
+    @Override
+    public void join(Player player) {
+        State state = state(player.getUniqueId());
+
+        Scheduler.runEntityTimer(player, () -> tick(player, state), 20L, 20L)
+                .ifPresent(timer -> state.timer = timer);
+    }
+
+    @Override
+    public void quit(Player player) {
+        State state = states.remove(player.getUniqueId());
+        ScheduledTask timer = state != null ? state.timer : null;
+
+        if (timer != null) {
+            timer.cancel();
+        }
+    }
+
+    // API
+
+    // true when they are now afk, false when they are back
+    public Outcome<Boolean> toggle(Player player,
+                                   @Nullable String reason) {
         if (isAfk(player.getUniqueId())) {
-            endAfk(player);
-            return new ToggleResult.Disabled();
+            end(player);
+            return Outcome.success(false);
         }
 
-        if (players.isFeatureRestricted(player, MainConfig.RestrictedFeature.AFK)) {
-            return new ToggleResult.Restricted(player.getWorld().getName());
+        if (restricted(player)) {
+            return Outcome.denied(AfkMessages.restricted(player.getWorld().getName()));
         }
 
-        beginAfk(player, reason, false);
-
-        return new ToggleResult.Enabled();
-    }
-
-    public ReasonVerdict validateReason(Player player,
-                                        String reason) {
-        Reason settings = configs.afk().reason();
-
-        if (settings.maxLength() > 0 && reason.length() > settings.maxLength()) {
-            return new ReasonVerdict.TooLong(reason.length(), settings.maxLength());
-        }
-
-        String wordsFile = configs.chat().filters().profanity().wordsFile();
-        boolean disallowed = NameValidator.isBlacklisted(
+        Outcome<String> checked = reason == null || reason.isBlank() || !config.reason().enabled()
+                ? Outcome.success("")
+                : config.reason().rules().check(
+                reason,
                 player,
                 Permissions.Bypass.AFK_BLACKLIST,
-                settings.blacklist(),
-                reason)
-                || profanity.containsExtendedProfanity(
-                player,
-                settings.extendProfanityWords(),
-                wordsFile,
-                reason);
+                context.services().profanity(),
+                AfkMessages.REASON_ERRORS);
 
-        return disallowed
-                ? new ReasonVerdict.Disallowed()
-                : new ReasonVerdict.Accepted();
+        return switch (checked) {
+            case Outcome.Denied<String> denied -> denied.as();
+            case Outcome.Ok<String>(String text) -> {
+                begin(player, text, false);
+                yield Outcome.success(true);
+            }
+        };
+    }
+
+    public Optional<Session> session(UUID uuid) {
+        State state = states.get(uuid);
+
+        return Optional.ofNullable(state != null ? state.afk : null);
     }
 
     public boolean isAfk(UUID uuid) {
-        return sessions.containsKey(uuid);
+        return session(uuid).isPresent();
     }
 
-    public boolean isAuto(UUID uuid) {
-        AfkSession session = sessions.get(uuid);
-
-        return session != null && session.auto();
-    }
-
-    public int count() {
-        return sessions.size();
-    }
-
+    // the reason as it is shown
     public Optional<String> reason(UUID uuid) {
-        return Optional.ofNullable(sessions.get(uuid))
-                .map(this::resolveReason);
+        return session(uuid).map(messages::reason);
     }
 
-    public Optional<Instant> since(UUID uuid) {
-        return Optional.ofNullable(sessions.get(uuid))
-                .map(AfkSession::since);
+    public long count() {
+        return states.values().stream()
+                .filter(state -> state.afk != null)
+                .count();
     }
 
-    public Optional<Duration> duration(UUID uuid) {
-        return since(uuid)
-                .map(start -> Duration.between(start, Instant.now()));
-    }
+    // tells whoever reaches out to an afk player that they are away
+    public void notifyIfAfk(CommandSender initiator,
+                            UUID target,
+                            AfkConfig.NotifyAction action) {
+        AfkConfig.Notice notice = config.notice();
+        Session session = session(target).orElse(null);
 
-    // tells a player who interacted with an afk target that the target is away
-    public boolean notifyIfAfk(CommandSender initiator,
-                               UUID targetUuid,
-                               NotifyAction action) {
-        Notice notice = configs.afk().notice();
-
-        if (!notice.applies(action)) {
-            return false;
+        if (session == null || !notice.applies(action)) {
+            return;
         }
 
-        AfkSession session = sessions.get(targetUuid);
-
-        if (session == null) {
-            return false;
+        if (initiator instanceof Player player
+                && (player.getUniqueId().equals(target)
+                || state(player.getUniqueId()).told.checkAndStart(target, notice.cooldown()) > 0)) {
+            return;
         }
 
-        if (initiator instanceof Player player) {
-            UUID initiatorUuid = player.getUniqueId();
-
-            if (initiatorUuid.equals(targetUuid)) {
-                return false;
-            }
-
-            Cooldowns<UUID> cooldown = notified.computeIfAbsent(
-                    initiatorUuid,
-                    ignored -> new Cooldowns<>());
-
-            if (cooldown.checkAndStart(targetUuid, notice.cooldown()) > 0) {
-                return false;
-            }
-        }
-
-        messenger.send(
-                initiator,
-                configs.lang().get("afk.interaction"),
-                placeholders(targetUuid, session));
-
-        return true;
+        messages.interaction(initiator, target, session);
     }
 
-    // Activity triggers
+    // Activity
 
-    public void handleMove(PlayerMoveEvent event) {
-        Rules rules = configs.afk().activity();
+    @Override
+    public void activity(Player player,
+                         ActivityRules.Trigger trigger) {
+        if (config.activity().has(trigger)) {
+            wake(player);
+        }
+    }
+
+    // /afk itself never counts
+    @Override
+    public void command(Player player,
+                        String label) {
+        if (!context.configs().commands().spec("afk").matches(label)) {
+            PluginModule.super.command(player, label);
+        }
+    }
+
+    @Override
+    public void moved(PlayerMoveEvent event) {
+        ActivityRules rules = config.activity();
 
         if (!rules.tracksMovement()) {
             return;
         }
 
-        Player player = event.getPlayer();
-        Position anchor = anchors.computeIfAbsent(
-                player.getUniqueId(),
-                ignored -> Positions.of(event.getFrom()));
+        State state = state(event.getPlayer().getUniqueId());
+        Position anchor = state.anchor;
 
-        if (rules.movement(anchor, Positions.of(event.getTo())) != null) {
-            onActivity(player);
+        if (anchor == null) {
+            anchor = Position.of(event.getFrom());
+            state.anchor = anchor;
+        }
+
+        if (rules.movement(anchor, Position.of(event.getTo())) != null) {
+            wake(event.getPlayer());
         }
     }
 
     // being moved by something else isn't activity
-    public void handleTeleport(PlayerTeleportEvent event) {
-        anchors.remove(event.getPlayer().getUniqueId());
-    }
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTeleport(PlayerTeleportEvent event) {
+        State state = states.get(event.getPlayer().getUniqueId());
 
-    public void handleInteract(PlayerInteractEvent event) {
-        if (configs.afk().activity().has(Trigger.INTERACT) && Activity.isInteraction(event)) {
-            onActivity(event.getPlayer());
+        if (state != null) {
+            state.anchor = null;
         }
     }
 
-    public void handleInteractEntity(PlayerInteractEntityEvent event) {
-        if (configs.afk().activity().has(Trigger.INTERACT)) {
-            onActivity(event.getPlayer());
+    @EventHandler
+    public void onWorldChange(PlayerChangedWorldEvent event) {
+        Player player = event.getPlayer();
+
+        if (isAfk(player.getUniqueId()) && restricted(player)) {
+            end(player);
         }
     }
 
-    public void handleInventoryClick(InventoryClickEvent event) {
-        if (configs.afk().activity().has(Trigger.INVENTORY)
-                && event.getWhoClicked() instanceof Player player) {
-            onActivity(player);
-        }
-    }
+    // Internals
 
-    public void handleChatActivity(Player player) {
-        if (configs.afk().activity().has(Trigger.CHAT)) {
-            onActivity(player);
-        }
-    }
-
-    public void handleCommandPreprocess(PlayerCommandPreprocessEvent event) {
-        if (configs.afk().activity().has(Trigger.COMMAND) && !isAfkCommand(event.getMessage())) {
-            onActivity(event.getPlayer()); // /afk itself never counts
-        }
-    }
-
-    // Lifecycle
-
-    public void handleJoin(Player player) {
-        UUID uuid = player.getUniqueId();
-
-        lastActivityMillis.put(uuid, System.currentTimeMillis());
-
-        Scheduler.runEntityTimer(player, () -> checkIdle(player), 20L, 20L)
-                .ifPresent(task -> idleChecks.put(uuid, task));
-    }
-
-    public void handleQuit(UUID uuid) {
-        AfkSession session = sessions.remove(uuid);
+    // every second, on the player's thread
+    private void tick(Player player,
+                      State state) {
+        Session session = state.afk;
 
         if (session != null) {
-            actions.cancel(session.scheduledActions());
+            runDueSteps(player, state, session);
+            return;
         }
 
-        ScheduledTask idleCheck = idleChecks.remove(uuid);
+        int timeout = config.general().idleTimeout();
 
-        if (idleCheck != null) {
-            idleCheck.cancel();
+        if (timeout <= 0) {
+            return;
         }
 
-        lastActivityMillis.remove(uuid);
-        anchors.remove(uuid);
-        notified.remove(uuid);
-    }
+        long now = System.currentTimeMillis();
 
-    public void handleWorldChange(Player player) {
-        if (isAfk(player.getUniqueId())
-                && players.isFeatureRestricted(player, MainConfig.RestrictedFeature.AFK)) {
-            endAfk(player);
+        if (player.hasPermission(Permissions.Bypass.AFK_IDLE) || restricted(player)) {
+            state.lastActive = now; // time spent exempt doesn't count against them later
+        } else if (now - state.lastActive >= timeout * 1000L) {
+            begin(player, "", true);
         }
     }
 
-    // Internal
+    private void wake(Player player) {
+        State state = state(player.getUniqueId());
+        state.lastActive = System.currentTimeMillis();
+        state.anchor = null;
 
-    private void onActivity(Player player) {
-        UUID uuid = player.getUniqueId();
-
-        markActive(uuid);
-
-        if (sessions.containsKey(uuid)) {
-            endAfk(player);
+        if (state.afk != null) {
+            end(player);
         }
     }
 
-    private void markActive(UUID uuid) {
-        lastActivityMillis.put(uuid, System.currentTimeMillis());
-        anchors.remove(uuid);
+    private void begin(Player player,
+                       String reason,
+                       boolean auto) {
+        State state = state(player.getUniqueId());
+        Session session = new Session(Instant.now(), reason, auto);
+
+        state.nextStep = 0;
+        state.anchor = null;
+        state.afk = session;
+
+        messages.enabled(player, session);
+        runDueSteps(player, state, session);
     }
 
-    private void beginAfk(Player player, @Nullable String reason, boolean auto) {
-        UUID uuid = player.getUniqueId();
-        List<ScheduledTask> scheduled = actions.schedule(player, () -> placeholdersFor(uuid));
-        AfkSession session = new AfkSession(Instant.now(), reason, auto, scheduled);
-
-        sessions.put(uuid, session);
-        anchors.remove(uuid);
-
-        announce(player, "afk.enabled", placeholders(uuid, session));
-    }
-
-    private void endAfk(Player player) {
-        UUID uuid = player.getUniqueId();
-        AfkSession session = sessions.remove(uuid);
+    private void end(Player player) {
+        State state = state(player.getUniqueId());
+        Session session = state.afk;
 
         if (session == null) {
             return;
         }
 
-        actions.cancel(session.scheduledActions());
-        markActive(uuid);
+        state.afk = null;
+        state.anchor = null;
+        state.lastActive = System.currentTimeMillis();
 
-        announce(player, "afk.disabled", placeholders(uuid, session));
+        messages.disabled(player, session);
     }
 
-    private void announce(Player player,
-                          String langKey,
-                          Map<String, String> placeholders) {
-        List<String> lines = configs.lang().get(langKey);
-
-        if (configs.afk().general().broadcast()) {
-            messenger.broadcast(lines, placeholders);
-        } else {
-            messenger.send(player, lines, placeholders);
-        }
-    }
-
-    private void checkIdle(Player player) {
-        General settings = configs.afk().general();
-        UUID uuid = player.getUniqueId();
-
-        if (!settings.idleEnabled() || sessions.containsKey(uuid)) {
+    private void runDueSteps(Player player,
+                             State state,
+                             Session session) {
+        if (player.hasPermission(Permissions.Bypass.AFK_ACTIONS)) {
             return;
         }
 
-        long now = System.currentTimeMillis();
-        boolean exempt = player.hasPermission(Permissions.Bypass.AFK_IDLE)
-                || players.isFeatureRestricted(player, MainConfig.RestrictedFeature.AFK);
+        List<AfkConfig.Step> steps = config.steps();
+        long elapsed = session.seconds();
 
-        if (exempt) {
-            lastActivityMillis.put(uuid, now); // time spent exempt doesn't count against them later
-            return;
-        }
-
-        Long last = lastActivityMillis.putIfAbsent(uuid, now);
-
-        if (last != null && now - last >= settings.idleTimeout() * 1000L) {
-            beginAfk(player, null, true);
+        // a step may itself end the session
+        while (state.afk == session
+                && state.nextStep < steps.size()
+                && steps.get(state.nextStep).seconds() <= elapsed) {
+            run(player, session, steps.get(state.nextStep++));
         }
     }
 
-    private @Nullable Map<String, String> placeholdersFor(UUID uuid) {
-        AfkSession session = sessions.get(uuid);
-
-        return session != null ? placeholders(uuid, session) : null;
+    private void run(Player player,
+                     Session session,
+                     AfkConfig.Step step) {
+        context.actions().run(step.actions(), context.scope(player, "afk step " + step.seconds() + "s")
+                .put(values -> messages.writeTime(values, session))
+                .putTyped("reason", messages.plainReason(session))
+                .bossBar("afk:" + step.seconds()));
     }
 
-    private Map<String, String> placeholders(UUID uuid,
-                                             AfkSession session) {
-        Map<String, String> placeholders = new LinkedHashMap<>();
-        Duration elapsed = Duration.between(session.since(), Instant.now());
-        String duration = TimeFormatter.duration(
-                elapsed,
-                configs.main().formatting(),
-                configs.lang());
-
-        players.formatDisplayName(placeholders, "player", uuid);
-        placeholders.put("reason", resolveReason(session));
-        placeholders.put("duration", duration);
-        placeholders.put("duration_raw", String.valueOf(Math.max(0, elapsed.getSeconds())));
-
-        return placeholders;
+    private boolean restricted(Player player) {
+        return context.services().applier().restricts(player, player, MainConfig.RestrictedFeature.AFK);
     }
 
-    private String resolveReason(AfkSession session) {
-        String reason = session.reason();
-
-        if (reason == null || reason.isBlank() || !configs.afk().reason().enabled()) {
-            return configs.lang().get("placeholders.no-reason").getFirst();
-        }
-
-        return MiniText.mini().escapeTags(reason);
+    private State state(UUID uuid) {
+        return states.computeIfAbsent(uuid, ignored -> new State());
     }
 
-    private boolean isAfkCommand(String rawMessage) {
-        String label = rawMessage.substring(rawMessage.startsWith("/") ? 1 : 0).split(" ", 2)[0];
+    // Types
 
-        // the namespaced form is the same command
-        return configs.commands().spec(COMMAND_KEY).matches(label.substring(label.indexOf(':') + 1));
+    // everything kept about one online player
+    private static final class State {
+
+        private final Cooldowns<UUID> told = new Cooldowns<>(); // afk players they were told about
+        private volatile long lastActive = System.currentTimeMillis();
+        private volatile @Nullable Position anchor; // where they last counted as active
+        private volatile @Nullable Session afk;
+        private volatile @Nullable ScheduledTask timer;
+        private int nextStep;
     }
 }

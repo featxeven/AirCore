@@ -4,14 +4,15 @@ import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.core.command.CommandDispatcher;
 import com.ftxeven.aircore.core.command.CommandHandler;
 import com.ftxeven.aircore.core.command.CommandHandler.Invocation;
-import com.ftxeven.aircore.service.CommandCooldownService;
 import com.ftxeven.aircore.service.ServiceManager;
+import com.ftxeven.aircore.service.cooldown.CommandCooldownService;
 import com.ftxeven.aircore.util.Messenger;
 import com.ftxeven.aircore.util.TimeFormatter;
 import org.bukkit.command.CommandSender;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 public final class CooldownGate implements CommandDispatcher.Gate {
 
@@ -37,22 +38,24 @@ public final class CooldownGate implements CommandDispatcher.Gate {
     public boolean check(String commandKey,
                          CommandSender sender,
                          String[] args) {
-        CommandCooldownService.Verdict verdict = services.commandCooldowns().check(commandKey, sender, args);
+        Optional<CommandCooldownService.Active> active =
+                services.commandCooldowns().active(commandKey, sender, args);
 
-        if (!(verdict instanceof CommandCooldownService.Verdict.Blocked blocked)) {
-            return true;
-        }
+        active.ifPresent(running -> refuse(sender, running));
+        return active.isEmpty();
+    }
 
+    private void refuse(CommandSender sender,
+                        CommandCooldownService.Active running) {
         String timeout = TimeFormatter.duration(
-                blocked.expiresAt(),
+                running.expiresAt(),
                 configs.main().formatting(),
                 configs.lang()
         );
-        List<String> template = blocked.customMessage() != null
-                ? List.of(blocked.customMessage())
+        List<String> template = running.message() != null
+                ? List.of(running.message())
                 : configs.lang().get("errors.general.command-cooldown");
 
         messenger.send(sender, template, Map.of("timeout", timeout));
-        return false;
     }
 }

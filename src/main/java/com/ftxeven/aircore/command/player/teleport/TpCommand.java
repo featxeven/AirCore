@@ -4,15 +4,16 @@ import com.ftxeven.aircore.core.command.argument.Targets.Access;
 import com.ftxeven.aircore.core.command.argument.Targets.LiveTarget;
 import com.ftxeven.aircore.model.Position;
 import com.ftxeven.aircore.model.TeleportType;
+import com.ftxeven.aircore.module.teleport.Teleport;
+import com.ftxeven.aircore.module.teleport.TeleportMessages;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.util.Optional;
 import java.util.function.Consumer;
 
-// "/tp [player] <destination>", "/tphere <player>" and "/tpoffline <player>"
 public final class TpCommand extends TeleportCommand {
 
     private enum Mode {
@@ -23,10 +24,7 @@ public final class TpCommand extends TeleportCommand {
 
     private final Mode mode;
 
-    private TpCommand(Context ctx,
-                      String key,
-                      Access access,
-                      Mode mode) {
+    private TpCommand(Context ctx, String key, Access access, Mode mode) {
         super(ctx, key, access);
         this.mode = mode;
     }
@@ -65,7 +63,7 @@ public final class TpCommand extends TeleportCommand {
     private void goTo(Invocation invocation) {
         CommandSender sender = invocation.sender();
         String[] args = invocation.args();
-        boolean named = args.length > 1; // the first argument is who moves
+        boolean named = args.length > 1;
 
         withOnline(sender, named ? args[0] : null, access(), mover ->
                 withOnline(sender, args[named ? 1 : 0], Access.ANY_PLAYER,
@@ -80,14 +78,15 @@ public final class TpCommand extends TeleportCommand {
                 case LiveTarget.Single single ->
                         travel(invocation, TeleportType.TPHERE, single.player(), anchor);
                 case LiveTarget.Online ignored -> requireOtherPlayersOnline(anchor).ifPresent(movers ->
-                        toPlayer(TeleportType.TPHERE, anchor, trip -> moveEveryone(invocation, movers,
-                                mover -> Optional.of(trip),
-                                "teleport.tp.by.to-self", "teleport.tp.all", Map.of())));
+                        moveEveryone(invocation, movers,
+                                mover -> Optional.of(
+                                        Teleport.toPlayer(mover, anchor.getUniqueId(), TeleportType.TPHERE)),
+                                TeleportMessages.Move.HERE, teleportMessages().destination(anchor),
+                                "teleport.tp.cancelled"));
             }
         });
     }
 
-    // to the player when they are on, to where they logged out otherwise
     private void goToOffline(Invocation invocation) {
         Player mover = invocation.player();
 
@@ -99,59 +98,33 @@ public final class TpCommand extends TeleportCommand {
                 return;
             }
 
-            Map<String, String> placeholders = new LinkedHashMap<>();
-            services().players().formatDisplayName(placeholders, "target", profile);
             Position last = profile.lastLocation();
 
             if (last == null) {
-                feedback().send(mover, "teleport.tpoffline.errors.no-location", placeholders);
+                services().notices().send(mover, teleportMessages().noLastKnown(target.uuid()));
                 return;
             }
 
-            locate(mover, last).ifPresent(spot -> begin(mover, mover,
-                    toSpot(TeleportType.TPOFFLINE, spot, "teleport.tpoffline.cancelled", placeholders),
-                    () -> {
-                        completeCooldown(invocation);
-                        feedback().send(mover, "teleport.tpoffline.success", placeholders);
-                    }));
+            teleport().teleport(teleportMessages()
+                    .toLastKnown(Teleport.to(mover, last, TeleportType.TPOFFLINE), target.uuid())
+                    .then(() -> completeCooldown(invocation)));
         });
     }
 
-    private void withOnline(CommandSender sender,
-                            @Nullable String typed,
-                            Access access,
-                            Consumer<Player> action) {
+    private void travel(Invocation invocation, TeleportType type, Player mover, Player destination) {
+        boolean here = isSelf(invocation.sender(), destination.getUniqueId());
+
+        move(invocation, mover, Teleport.toPlayer(mover, destination.getUniqueId(), type),
+                here ? TeleportMessages.Move.HERE : TeleportMessages.Move.TO_PLAYER,
+                teleportMessages().destination(destination),
+                "teleport.tp.self", "teleport.tp.cancelled");
+    }
+
+    private void withOnline(CommandSender sender, @Nullable String typed, Access access, Consumer<Player> action) {
         targets().resolveLive(sender, typed, access, target -> {
             if (target instanceof LiveTarget.Single single) {
                 action.accept(single.player());
             }
         });
-    }
-
-    private void travel(Invocation invocation,
-                        TeleportType type,
-                        Player mover,
-                        Player destination) {
-        toPlayer(type, destination, trip -> begin(invocation.sender(), mover, trip, () -> {
-            completeCooldown(invocation);
-            arrived(invocation.sender(), mover.getUniqueId(), destination.getUniqueId());
-        }));
-    }
-
-    private void arrived(CommandSender sender,
-                         UUID mover,
-                         UUID destination) {
-        Map<String, String> placeholders = feedback().targetPlaceholders(destination);
-
-        if (isSelf(sender, mover)) {
-            feedback().send(sender, "teleport.tp.self", placeholders);
-            return;
-        }
-
-        services().players().formatDisplayName(placeholders, "player", mover);
-        String direction = isSelf(sender, destination) ? "to-self" : "to-player";
-
-        feedback().send(sender, "teleport.tp.other." + direction, placeholders);
-        feedback().notifyTarget(sender, mover, "teleport.tp.by." + direction, placeholders);
     }
 }

@@ -6,8 +6,7 @@ settings:
   inventory:
     rows: 6
     # Set to true to show live placeholders in the title (e.g. %worth%, %worth_all%).
-    # Only enable this with the PacketEvents plugin installed, which updates the title in place.
-    # Without it the GUI is reopened on every refresh, which causes flicker.
+    # Only enable this with the PacketEvents plugin installed.
     force-reopen: false
     refresh-interval: 20 # For placeholders to update
 
@@ -38,7 +37,7 @@ items:
       - "<gray>Tax: <red>%tax_plain%"
     actions:
       any:
-        - "[item] type:sell scope:selected gui:economy/sell/confirm_selected"
+        - "[confirm:sell]"
         - "=can:sell [sound] $click"
 
   worth:
@@ -52,7 +51,7 @@ items:
       - "<yellow>Click <gray>to open"
     actions:
       any:
-        - "[preview] type:worth gui:economy/sell/worth page:1"
+        - "[open] gui:economy/sell/worth page:1"
         - "[sound] $click"
 
   confirm-all:
@@ -66,7 +65,7 @@ items:
       - "<gray>Tax: <red>%tax_all_plain%"
     actions:
       any:
-        - "[item] type:sell scope:all gui:economy/sell/confirm_all"
+        - "[confirm:sell_all]"
         - "=can:sell_all [sound] $click"
 
   close:

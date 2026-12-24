@@ -6,16 +6,20 @@ import com.ftxeven.aircore.core.command.argument.FlagTokens;
 import com.ftxeven.aircore.core.command.argument.Targets;
 import com.ftxeven.aircore.core.command.argument.Targets.Known;
 import com.ftxeven.aircore.core.condition.ExprEvaluator;
-import com.ftxeven.aircore.module.variables.VariableFeedback;
+import com.ftxeven.aircore.module.variables.VariableWrite;
+import com.ftxeven.aircore.module.variables.VariableWrite.Kind;
 import com.ftxeven.aircore.module.variables.VariablesConfig.VariableDefinition;
 import com.ftxeven.aircore.module.variables.VariablesConfig.VariableScope;
 import com.ftxeven.aircore.module.variables.VariablesConfig.VariableType;
 import com.ftxeven.aircore.module.variables.VariablesModule;
+import com.ftxeven.aircore.util.Scheduler;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 
 final class VariableCommand extends Subcommand {
 
@@ -24,17 +28,19 @@ final class VariableCommand extends Subcommand {
 
     // 'playerIndex' is where the player goes, so everything before it is required
     private enum Action {
-        GET(2),
-        SET(3),
-        ADD(3),
-        RESET(2),
-        TOGGLE(2),
-        LIST(1);
+        GET(2, null),
+        SET(3, Kind.SET),
+        ADD(3, Kind.ADD),
+        RESET(2, Kind.RESET),
+        TOGGLE(2, Kind.TOGGLE),
+        LIST(1, null);
 
         private final int playerIndex;
+        private final @Nullable Kind kind;
 
-        Action(int playerIndex) {
+        Action(int playerIndex, @Nullable Kind kind) {
             this.playerIndex = playerIndex;
+            this.kind = kind;
         }
 
         String key() {
@@ -48,15 +54,11 @@ final class VariableCommand extends Subcommand {
 
     private final AirCore plugin;
     private final Targets targets;
-    private final VariableFeedback notices;
 
-    VariableCommand(AirCore plugin,
-                    Feedback feedback,
-                    Targets targets) {
+    VariableCommand(AirCore plugin, Feedback feedback, Targets targets) {
         super(feedback, "variable", "<get|set|add|reset|toggle|list> [key] [value] [player] [-s]", Arity.atLeast(1));
         this.plugin = plugin;
         this.targets = targets;
-        this.notices = new VariableFeedback(plugin.configs(), feedback);
     }
 
     @Override
@@ -75,12 +77,7 @@ final class VariableCommand extends Subcommand {
         }
     }
 
-    // One variable
-
-    private void run(CommandSender sender,
-                     Action action,
-                     String[] args,
-                     boolean silent) {
+    private void run(CommandSender sender, Action action, String[] args, boolean silent) {
         if (args.length < action.playerIndex) {
             String missing = args.length == 1 ? "key" : action == Action.ADD ? "amount" : "value";
             fail(sender, "argument.missing-argument", Map.of("argument", missing));
@@ -89,7 +86,7 @@ final class VariableCommand extends Subcommand {
 
         String key = args[1];
         String input = action.playerIndex == 3 ? args[2] : null;
-        String typed = args.length > action.playerIndex ? args[action.playerIndex] : null;
+        String name = args.length > action.playerIndex ? args[action.playerIndex] : null;
         VariableDefinition variable = plugin.modules().variables().definition(key).orElse(null);
 
         if (variable == null) {
@@ -101,16 +98,21 @@ final class VariableCommand extends Subcommand {
             return;
         }
 
+        // only "true" is read as true when stored
+        if (input != null && variable.type() == VariableType.BOOLEAN) {
+            input = String.valueOf(FlagTokens.parseBoolean(input));
+        }
+
         Query query = new Query(action, key, variable, input, silent);
 
         if (variable.scope() == VariableScope.GLOBAL) {
-            if (typed != null) {
+            if (name != null) {
                 fail(sender, "data.not-player-scoped", Map.of("variable", key));
             } else {
                 apply(sender, query, null);
             }
-        } else if (typed != null) {
-            targets.find(sender, typed, owner -> apply(sender, query, owner));
+        } else if (name != null) {
+            targets.find(sender, name, owner -> apply(sender, query, owner));
         } else if (sender instanceof Player player) {
             apply(sender, query, new Known(player.getUniqueId(), player.getName()));
         } else {
@@ -118,21 +120,16 @@ final class VariableCommand extends Subcommand {
         }
     }
 
-    // tells the sender why when the action or its input doesn't fit the variable
-    private boolean accepts(CommandSender sender,
-                            Action action,
-                            String key,
-                            VariableDefinition variable,
-                            @Nullable String input) {
+    private boolean accepts(CommandSender sender, Action action, String key,
+                            VariableDefinition variable, @Nullable String input) {
         VariableType type = variable.type();
-        boolean numeric = type == VariableType.INTEGER || type == VariableType.DOUBLE;
+        boolean numeric = variable.isNumeric();
 
         if (action == Action.ADD && !numeric || action == Action.TOGGLE && type != VariableType.BOOLEAN) {
             return fail(sender, "data.wrong-type", Map.of(
                     "variable", key,
                     "type", lower(type),
-                    "expected", action == Action.ADD ? "integer or double" : "boolean"
-            ));
+                    "expected", action == Action.ADD ? "integer or double" : "boolean"));
         }
 
         if (input == null) {
@@ -158,42 +155,32 @@ final class VariableCommand extends Subcommand {
     }
 
     // a null 'owner' is a global variable
-    private void apply(CommandSender sender,
-                       Query query,
-                       @Nullable Known owner) {
+    private void apply(CommandSender sender, Query query, @Nullable Known owner) {
         VariablesModule module = plugin.modules().variables();
         UUID uuid = owner == null ? null : owner.uuid();
-        String key = query.key();
-        String input = query.input();
+        Kind kind = query.action().kind;
 
-        boolean applied = switch (query.action()) {
-            case SET -> uuid == null ? module.set(key, input) : module.set(uuid, key, input);
-            case ADD -> {
-                double amount = ExprEvaluator.parseNumber(input);
-                yield uuid == null ? module.add(key, amount) : module.add(uuid, key, amount);
-            }
-            case RESET -> uuid == null ? module.reset(key) : module.reset(uuid, key);
-            case TOGGLE -> uuid == null ? module.toggle(key) : module.toggle(uuid, key);
-            case GET, LIST -> true;
-        };
-
-        String fallback = query.variable().defaultValue();
-
-        if (!applied) {
-            String rejected = query.action() == Action.RESET ? fallback : input != null ? input : key;
-            fail(sender, "argument.invalid-argument", Map.of("value", rejected, "argument", key));
+        if (kind == null) {
+            await(sender, read(module, uuid, query.key()), found ->
+                    report(sender, query, owner, found.orElse(query.variable().defaultValue()), null));
             return;
         }
 
-        String value = query.action() == Action.RESET ? fallback : read(module, uuid, key).orElse(fallback);
-        report(sender, query, owner, value);
+        VariableWrite write = new VariableWrite(kind, query.input() != null ? query.input() : "true");
+
+        await(sender, module.write(query.key(), uuid, write), result -> {
+            if (!result.applied()) {
+                fail(sender, "argument.invalid-argument",
+                        Map.of("value", write.value(), "argument", query.key()));
+                return;
+            }
+
+            report(sender, query, owner, result.value(), write);
+        });
     }
 
-    // the line for the sender, then the one for the player whose value changed
-    private void report(CommandSender sender,
-                        Query query,
-                        @Nullable Known owner,
-                        String value) {
+    private void report(CommandSender sender, Query query, @Nullable Known owner,
+                        String value, @Nullable VariableWrite write) {
         Action action = query.action();
         boolean self = owner != null && sender instanceof Player player && player.getUniqueId().equals(owner.uuid());
         boolean other = owner != null && !self;
@@ -211,29 +198,18 @@ final class VariableCommand extends Subcommand {
             }
         }
 
-        Map<String, String> shown = new LinkedHashMap<>(placeholders);
-
         if (other) {
-            shown.put("target", owner.name());
+            placeholders.put("target", owner.name());
         }
 
-        feedback.send(sender, LANG + action.key() + "." + line, shown);
+        feedback.send(sender, LANG + action.key() + "." + line, placeholders);
 
-        if (!other || query.silent() || action == Action.GET) {
-            return;
-        }
-
-        if (action == Action.TOGGLE) {
-            notices.notifyToggle(sender, owner.uuid(), Boolean.parseBoolean(value), placeholders);
-        } else {
-            notices.notifyWrite(sender, owner.uuid(), action.key(), placeholders);
+        if (other && write != null && !query.silent()) {
+            plugin.modules().variables().notifyOwner(sender, owner.uuid(), query.key(), write, value);
         }
     }
 
-    // Listing
-
-    private void list(CommandSender sender,
-                      @Nullable String typed) {
+    private void list(CommandSender sender, @Nullable String typed) {
         if (typed == null) {
             sendList(sender, null);
         } else {
@@ -241,33 +217,31 @@ final class VariableCommand extends Subcommand {
         }
     }
 
-    private void sendList(CommandSender sender,
-                          @Nullable UUID owner) {
+    private void sendList(CommandSender sender, @Nullable UUID owner) {
         VariablesModule module = plugin.modules().variables();
         List<String> keys = new TreeSet<>(module.keys()).stream()
                 .filter(key -> owner == null || module.definition(key)
-                        .filter(variable -> variable.scope() == VariableScope.PLAYER)
+                        .filter(VariableDefinition::isPlayer)
                         .isPresent())
                 .toList();
 
-        feedback.sendList(sender, LANG + "list", "variables", keys, key -> {
-            VariableDefinition variable = module.definition(key).orElseThrow();
-            Optional<String> stored = owner != null || variable.scope() == VariableScope.GLOBAL
-                    ? read(module, owner, key)
-                    : Optional.empty();
+        Map<String, CompletableFuture<Optional<String>>> reads = new HashMap<>();
+        keys.forEach(key -> reads.put(key, read(module, owner, key)));
 
-            return feedback.render(sender, LANG + "list.entry", Map.of(
-                    "variable", key,
-                    "type", lower(variable.type()),
-                    "scope", lower(variable.scope()),
-                    "value", stored.orElse(variable.defaultValue())
-            ));
-        });
+        await(sender, CompletableFuture.allOf(reads.values().toArray(CompletableFuture[]::new)), ignored ->
+                feedback.sendList(sender, LANG + "list", "variables", keys, key -> {
+                    VariableDefinition variable = module.definition(key).orElseThrow();
+
+                    return feedback.render(sender, LANG + "list.entry", Map.of(
+                            "variable", key,
+                            "type", lower(variable.type()),
+                            "scope", lower(variable.scope()),
+                            "value", reads.get(key).join().orElse(variable.defaultValue())));
+                }));
     }
 
     @Override
-    protected Collection<String> suggestions(CommandSender sender,
-                                             String[] args) {
+    protected Collection<String> suggestions(CommandSender sender, String[] args) {
         if (args.length == 1) {
             return Arrays.stream(Action.values()).map(Action::key).toList();
         }
@@ -286,7 +260,7 @@ final class VariableCommand extends Subcommand {
 
         int current = args.length - 1;
         boolean silenceable = action != Action.GET && action != Action.LIST && module.definition(args[1])
-                .filter(variable -> variable.scope() != VariableScope.GLOBAL)
+                .filter(VariableDefinition::isPlayer)
                 .isPresent();
 
         if (current == action.playerIndex) {
@@ -305,27 +279,34 @@ final class VariableCommand extends Subcommand {
         return afterPlayer ? List.of(SILENT) : List.of();
     }
 
-    // Helpers
-
     // always false, so a check can return it
-    private boolean fail(CommandSender sender,
-                         String key,
-                         Map<String, String> placeholders) {
+    private boolean fail(CommandSender sender, String key, Map<String, String> placeholders) {
         feedback.send(sender, LANG + "errors." + key, placeholders);
         return false;
     }
 
-    private static Optional<String> read(VariablesModule module,
-                                         @Nullable UUID owner,
-                                         String key) {
-        return owner == null ? module.get(key) : module.get(owner, key);
+    private <T> void await(CommandSender sender, CompletableFuture<T> future, Consumer<T> done) {
+        Scheduler.continueOn(sender, future, (value, error) -> {
+            if (error != null) {
+                feedback.send(sender, "errors.database");
+            } else {
+                done.accept(value);
+            }
+        });
+    }
+
+    private static CompletableFuture<Optional<String>> read(VariablesModule module,
+                                                            @Nullable UUID owner,
+                                                            String key) {
+        return owner == null
+                ? CompletableFuture.completedFuture(module.get(key, null))
+                : module.getAsync(key, owner);
     }
 
     private static String lower(Enum<?> value) {
         return value.name().toLowerCase(Locale.ROOT);
     }
 
-    // one read or write, kept while an offline player is looked up
     private record Query(Action action,
                          String key,
                          VariableDefinition variable,

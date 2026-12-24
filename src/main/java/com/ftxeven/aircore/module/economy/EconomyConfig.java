@@ -1,7 +1,10 @@
 package com.ftxeven.aircore.module.economy;
 
 import com.ftxeven.aircore.config.BaseConfig;
+import com.ftxeven.aircore.permission.PermissionTiers;
+import com.ftxeven.aircore.permission.Permissions;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.permissions.Permissible;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.List;
@@ -24,12 +27,12 @@ public final class EconomyConfig extends BaseConfig {
     @Override
     protected void read(ConfigurationSection yaml) {
         enabled = getBoolean(yaml, "enabled", true);
-        general = readGeneral(yaml.getConfigurationSection("general"));
-        balance = readBalance(yaml.getConfigurationSection("balance"));
-        baltop = readBaltop(yaml.getConfigurationSection("baltop"));
-        pay = readPay(yaml.getConfigurationSection("pay"));
-        tax = readTax(yaml.getConfigurationSection("tax"));
-        gui = readGui(yaml.getConfigurationSection("gui"));
+        general = readGeneral(orEmpty(yaml.getConfigurationSection("general")));
+        balance = readBalance(orEmpty(yaml.getConfigurationSection("balance")));
+        baltop = readBaltop(orEmpty(yaml.getConfigurationSection("baltop")));
+        pay = readPay(orEmpty(yaml.getConfigurationSection("pay")));
+        tax = readTax(orEmpty(yaml.getConfigurationSection("tax")));
+        gui = readGui(orEmpty(yaml.getConfigurationSection("gui")));
     }
 
     public boolean enabled() {
@@ -60,11 +63,31 @@ public final class EconomyConfig extends BaseConfig {
         return gui;
     }
 
+    // what 'payer' is taxed on 'amount'
+    public double taxOn(Permissible payer,
+                        double amount) {
+        if (!tax.enabled() || payer.hasPermission(Permissions.Bypass.TAX)) {
+            return 0;
+        }
+
+        double rate = PermissionTiers.resolve(payer, Permissions.Bypass.TAX, PermissionTiers.Pick.LOWEST)
+                .orElse(tax.defaultValue());
+        double due = rate;
+
+        if (tax.type() == TaxType.PERCENTAGE) {
+            due = Math.max(amount * rate / 100, tax.minTax());
+
+            if (tax.maxTax() >= 0) {
+                due = Math.min(due, tax.maxTax());
+            }
+        }
+
+        return general.round(due);
+    }
+
     // Section readers
 
     private General readGeneral(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
         return new General(
                 getString(sec, "format", "<green>$%amount%</green>"),
                 getBoolean(sec, "allow-decimals", true),
@@ -75,8 +98,6 @@ public final class EconomyConfig extends BaseConfig {
     }
 
     private Balance readBalance(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
         return new Balance(
                 getDouble(sec, "default-balance", 500),
                 getDouble(sec, "min-balance", 0),
@@ -84,15 +105,13 @@ public final class EconomyConfig extends BaseConfig {
     }
 
     private Baltop readBaltop(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
         return new Baltop(
                 getInt(sec, "entries", 10),
                 getDouble(sec, "min-balance", -1));
     }
 
     private Pay readPay(ConfigurationSection sec) {
-        sec = orEmpty(sec);
+        ConfigurationSection notifications = orEmpty(sec.getConfigurationSection("notifications"));
 
         return new Pay(
                 getBoolean(sec, "require-confirmation", true),
@@ -100,21 +119,13 @@ public final class EconomyConfig extends BaseConfig {
                 getBoolean(sec, "allow-self-pay", false),
                 getDouble(sec, "min-pay-amount", 3),
                 getDouble(sec, "max-pay-amount", 1000000),
-                readPayNotifications(sec.getConfigurationSection("notifications")));
-    }
-
-    private PayNotifications readPayNotifications(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
-        return new PayNotifications(
-                getBoolean(sec, "enabled", true),
-                getInt(sec, "join-delay", 40),
-                getDouble(sec, "min-amount", 0));
+                new PayNotifications(
+                        getBoolean(notifications, "enabled", true),
+                        getInt(notifications, "join-delay", 40),
+                        getDouble(notifications, "min-amount", 0)));
     }
 
     private Tax readTax(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
         return new Tax(
                 getBoolean(sec, "enabled", false),
                 enumOr(sec, "type", TaxType.class, TaxType.PERCENTAGE),
@@ -124,23 +135,12 @@ public final class EconomyConfig extends BaseConfig {
     }
 
     private Gui readGui(ConfigurationSection sec) {
-        sec = orEmpty(sec);
+        ConfigurationSection sell = orEmpty(sec.getConfigurationSection("sell"));
+        ConfigurationSection sort = orEmpty(sell.getConfigurationSection("sort"));
 
-        return new Gui(readSell(sec.getConfigurationSection("sell")));
-    }
-
-    private Sell readSell(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
-        return new Sell(
-                getBoolean(sec, "skip-invalid-items", false),
-                readSort(sec.getConfigurationSection("sort")));
-    }
-
-    private Sort readSort(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
-        return new Sort(readLabelMap(sec.getConfigurationSection("worth")));
+        return new Gui(new Sell(
+                getBoolean(sell, "skip-invalid-items", false),
+                new Sort(readLabelMap(sort.getConfigurationSection("worth")))));
     }
 
     // Section types
@@ -150,7 +150,12 @@ public final class EconomyConfig extends BaseConfig {
                           NumberFormat numberFormat,
                           List<String> formatShortSuffix,
                           boolean allowShorthandInput,
-                          DecimalHandling decimalHandling) {}
+                          DecimalHandling decimalHandling) {
+
+        public double round(double amount) {
+            return allowDecimals ? amount : Math.round(amount);
+        }
+    }
 
     public enum NumberFormat {
         SHORT,

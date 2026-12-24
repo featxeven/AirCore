@@ -57,12 +57,11 @@ layout:
     actions:
       left:
         # You can include gui:... param if you want to add a 'confirm' GUI before teleporting.
-        # Requires role: homes-confirm
-        - "=has:aircore.command.playerhome.teleport [teleport] type:home id:%home%"
+        - "=has:aircore.command.playerhome.teleport [teleport_home] id:%home%"
         - "=has:aircore.command.playerhome.teleport =is:valid_home [sound] $success"
         - "=has:aircore.command.playerhome.teleport =is:valid_home [close]"
       right:
-        - "=has:aircore.command.playerhome.delete [delete] type:home gui:homes/confirm_delete id:%home%"
+        - "=has:aircore.command.playerhome.delete [confirm:delete_home] id:%home%"
         - "=has:aircore.command.playerhome.delete =is:valid_home [sound] $click"
 
   # Slots where available home slots are rendered
@@ -121,7 +120,7 @@ items:
     actions:
       any:
         - "[sound] $click"
-        - "[search] type:home target:current page:1"
+        - "[search_homes] target:current page:1"
 
   sort-homes:
     template: homes-sort

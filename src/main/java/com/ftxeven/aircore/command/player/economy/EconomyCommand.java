@@ -3,8 +3,8 @@ package com.ftxeven.aircore.command.player.economy;
 import com.ftxeven.aircore.command.BaseCommand;
 import com.ftxeven.aircore.core.command.argument.Targets.Access;
 import com.ftxeven.aircore.core.command.argument.Targets.Target;
-import com.ftxeven.aircore.module.economy.balance.BalanceLedger;
-import com.ftxeven.aircore.module.economy.balance.BalanceLedger.Verdict;
+import com.ftxeven.aircore.module.economy.Balances;
+import com.ftxeven.aircore.module.economy.Balances.Result;
 import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.util.Scheduler;
 import org.bukkit.Bukkit;
@@ -13,7 +13,6 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
 
 public final class EconomyCommand extends BaseCommand {
 
@@ -30,8 +29,7 @@ public final class EconomyCommand extends BaseCommand {
     }
 
     @Override
-    public Arity arity(CommandSender sender,
-                       String[] args) {
+    public Arity arity(CommandSender sender, String[] args) {
         return switch (action(args)) {
             case RESET -> Arity.exactly(2);
             case "" -> Arity.between(2, 3);
@@ -77,8 +75,7 @@ public final class EconomyCommand extends BaseCommand {
     }
 
     // 0 for a reset, which takes none
-    private OptionalDouble amount(String action,
-                                  String[] args) {
+    private OptionalDouble amount(String action, String[] args) {
         if (action.equals(RESET)) {
             return OptionalDouble.of(0);
         }
@@ -87,21 +84,21 @@ public final class EconomyCommand extends BaseCommand {
         return action.equals(SET) ? formatter.parseSigned(args[2]) : formatter.parse(args[2]);
     }
 
-    // Applying
-
-    private void applyToOne(Invocation invocation,
-                            UUID target,
-                            String action,
-                            double amount) {
+    private void applyToOne(Invocation invocation, UUID target, String action, double amount) {
         CommandSender sender = invocation.sender();
-        BalanceLedger balances = modules().economy().balances();
+        Balances balances = balances();
 
-        Scheduler.continueOn(sender, balances.prepareBypassFlags(target), (ignored, error) -> {
+        Scheduler.continueOn(sender, balances.prepare(target), (ignored, error) -> {
+            if (error != null) {
+                feedback().send(sender, "errors.database");
+                return;
+            }
+
             double before = balances.balance(target);
-            Verdict verdict = apply(balances, action, target, amount);
+            Result result = apply(balances, action, target, amount);
 
-            if (verdict != null && !(verdict instanceof Verdict.Success)) {
-                sendBoundsError(sender, verdict);
+            if (result != null && !result.ok()) {
+                refuse(sender, result);
                 return;
             }
 
@@ -112,21 +109,20 @@ public final class EconomyCommand extends BaseCommand {
         });
     }
 
-    private void applyToOnline(Invocation invocation,
-                               List<Player> players,
-                               String action,
-                               double amount) {
+    private void applyToOnline(Invocation invocation, List<Player> players, String action, double amount) {
         CommandSender sender = invocation.sender();
-        BalanceLedger balances = modules().economy().balances();
-        CompletableFuture<?>[] prepared = players.stream()
-                .map(player -> balances.prepareBypassFlags(player.getUniqueId()))
-                .toArray(CompletableFuture[]::new);
+        Balances balances = balances();
+        UUID[] uuids = players.stream().map(Player::getUniqueId).toArray(UUID[]::new);
 
-        Scheduler.continueOn(sender, CompletableFuture.allOf(prepared), (ignored, error) -> {
+        Scheduler.continueOn(sender, balances.prepare(uuids), (ignored, error) -> {
+            if (error != null) {
+                feedback().send(sender, "errors.database");
+                return;
+            }
+
             Map<String, String> placeholders = placeholders(action, amount);
 
-            for (Player player : players) {
-                UUID uuid = player.getUniqueId();
+            for (UUID uuid : uuids) {
                 double before = balances.balance(uuid);
                 apply(balances, action, uuid, amount);
 
@@ -140,17 +136,15 @@ public final class EconomyCommand extends BaseCommand {
         });
     }
 
-    private void applyToServer(Invocation invocation,
-                               String action,
-                               double amount) {
+    private void applyToServer(Invocation invocation, String action, double amount) {
         CommandSender sender = invocation.sender();
-        BalanceLedger balances = modules().economy().balances();
+        Balances balances = balances();
 
         if (action.equals(SET)) {
-            Verdict bounds = balances.checkServerWideSet(amount);
+            Result bounds = balances.checkSetAll(amount);
 
-            if (!(bounds instanceof Verdict.Success)) {
-                sendBoundsError(sender, bounds);
+            if (!bounds.ok()) {
+                refuse(sender, bounds);
                 return;
             }
         }
@@ -162,10 +156,10 @@ public final class EconomyCommand extends BaseCommand {
         Scheduler.runAsync(() -> {
             try {
                 switch (action) {
-                    case GIVE -> balances.depositAllServerWide(amount);
-                    case TAKE -> balances.withdrawAllServerWide(amount);
-                    case SET -> balances.setAllServerWide(amount);
-                    default -> balances.resetAllServerWide();
+                    case GIVE -> balances.addToAll(amount);
+                    case TAKE -> balances.addToAll(-amount);
+                    case SET -> balances.setAll(amount);
+                    default -> balances.resetAll();
                 }
             } catch (RuntimeException e) {
                 Scheduler.runTargetAware(sender, () -> feedback().send(sender, "errors.database"));
@@ -187,10 +181,7 @@ public final class EconomyCommand extends BaseCommand {
     }
 
     // null for a reset, which can't be refused
-    private static @Nullable Verdict apply(BalanceLedger balances,
-                                           String action,
-                                           UUID uuid,
-                                           double amount) {
+    private static @Nullable Result apply(Balances balances, String action, UUID uuid, double amount) {
         return switch (action) {
             case GIVE -> balances.deposit(uuid, amount);
             case TAKE -> balances.withdraw(uuid, amount);
@@ -202,10 +193,7 @@ public final class EconomyCommand extends BaseCommand {
         };
     }
 
-    // Messaging
-
-    private Map<String, String> placeholders(String action,
-                                             double amount) {
+    private Map<String, String> placeholders(String action, double amount) {
         Map<String, String> placeholders = new LinkedHashMap<>();
 
         if (!action.equals(RESET)) {
@@ -215,29 +203,15 @@ public final class EconomyCommand extends BaseCommand {
         return placeholders;
     }
 
-    private void notifyChange(CommandSender sender,
-                              UUID uuid,
-                              String action,
-                              Map<String, String> placeholders) {
+    private void notifyChange(CommandSender sender, UUID uuid, String action, Map<String, String> placeholders) {
         feedback().notifyTarget(sender, uuid, configs().lang().get(LANG + action + ".by"), placeholders);
     }
 
-    private void sendBoundsError(CommandSender sender,
-                                 Verdict verdict) {
-        var formatter = modules().economy().formatter();
-        Map<String, String> placeholders = new LinkedHashMap<>();
+    private void refuse(CommandSender sender, Result result) {
+        services().notices().send(sender, modules().economy().messages().limit(result));
+    }
 
-        switch (verdict) {
-            case Verdict.BelowMin below -> {
-                formatter.formatInto(placeholders, "min", below.min());
-                feedback().send(sender, "economy.errors.below-min", placeholders);
-            }
-            case Verdict.AboveMax above -> {
-                formatter.formatInto(placeholders, "max", above.max());
-                feedback().send(sender, "economy.errors.above-max", placeholders);
-            }
-            case Verdict.Success ignored -> {
-            }
-        }
+    private Balances balances() {
+        return modules().economy().balances();
     }
 }

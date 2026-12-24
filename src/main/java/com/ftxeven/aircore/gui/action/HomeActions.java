@@ -10,15 +10,11 @@ import com.ftxeven.aircore.gui.SessionKeys;
 import com.ftxeven.aircore.gui.action.ConfirmGates.Check;
 import com.ftxeven.aircore.model.Home;
 import com.ftxeven.aircore.module.ModuleManager;
-import com.ftxeven.aircore.module.homes.HomeTeleporter;
 import com.ftxeven.aircore.permission.Permissions;
-import com.ftxeven.aircore.service.Eligibility;
+import com.ftxeven.aircore.service.Denial;
 import com.ftxeven.aircore.service.ServiceManager;
-import com.ftxeven.aircore.util.Scheduler;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -26,6 +22,12 @@ import java.util.UUID;
 final class HomeActions {
 
     private static final String TARGET_PERMISSION = Permissions.Command.of("playerhome");
+    private static final String TELEPORT_PERMISSION = Permissions.Command.teleport("playerhome");
+    private static final String DELETE_PERMISSION = Permissions.Command.of("playerhome.delete");
+
+    private static final String HOME_COMMAND_KEY = "home";
+    private static final String PLAYER_HOME_COMMAND_KEY = "playerhome";
+    private static final String DELETE_COMMAND_KEY = "deletehome";
 
     private final ConfigManager configs;
     private final ServiceManager services;
@@ -47,8 +49,6 @@ final class HomeActions {
                 .register("set_home_icon", this::setIcon);
     }
 
-    // Teleport
-
     private void teleport(ActionContext context, String raw) {
         String name = GuiActions.requireId(context, GuiActions.args(context, raw));
 
@@ -57,35 +57,28 @@ final class HomeActions {
         }
 
         Player player = context.viewer();
-        UUID owner = GuiActions.owner(context);
-        Home home = reachable(player, owner, name).orElse(null);
+        Home home = reachable(player, GuiActions.owner(context), name).orElse(null);
 
         if (home == null) {
-            stale(name).send(player, configs, context.messenger());
+            services.notices().send(player, stale(name));
             return;
         }
 
-        boolean self = GuiActions.isOwn(context);
-        Map<String, String> placeholders = new LinkedHashMap<>();
+        boolean own = GuiActions.isOwn(context);
 
-        if (!self) {
-            services.players().formatDisplayName(placeholders, "target", owner);
+        if (!own && !player.hasPermission(TELEPORT_PERMISSION)) {
+            services.notices().send(player, noPermission(TELEPORT_PERMISSION));
+            return;
         }
 
-        placeholders.put("name", home.name());
+        String commandKey = own ? HOME_COMMAND_KEY : PLAYER_HOME_COMMAND_KEY;
+        String[] typed = own
+                ? new String[]{home.name()}
+                : new String[]{context.placeholders().get("target_realname"), home.name()};
 
-        Scheduler.runEntity(player, () -> HomeTeleporter.to(
-                context.messenger(),
-                configs,
-                services,
-                modules::homes,
-                modules::teleport,
-                player,
-                home.position(),
-                self ? "homes.teleported.self" : "homes.teleported.other",
-                self ? "homes.cancelled.self" : "homes.cancelled.other",
-                placeholders,
-                () -> { }));
+        // the callback only runs once the player has arrived
+        services.notices().report(player, modules.homes().teleport(player, home,
+                () -> services.commandCooldowns().start(commandKey, player, typed)));
     }
 
     private Check checkTeleport(ActionContext context, Map<String, String> args) {
@@ -105,11 +98,9 @@ final class HomeActions {
         String world = home.position().world();
 
         return modules.homes().blocksWorld(player, world)
-                ? Check.deny(new Eligibility.Denied("homes.errors.blocked-world", Map.of("world", world)))
+                ? Check.deny(new Denial("homes.errors.blocked-world", Map.of("world", world)))
                 : Check.ask(GuiIds.CONFIRM_HOME, Map.of(SessionKeys.ID, name));
     }
-
-    // Delete
 
     private void delete(ActionContext context, String raw) {
         String name = GuiActions.requireId(context, GuiActions.args(context, raw));
@@ -120,30 +111,24 @@ final class HomeActions {
 
         Player player = context.viewer();
         UUID owner = GuiActions.owner(context);
+        boolean own = GuiActions.isOwn(context);
+
+        if (!own && !player.hasPermission(DELETE_PERMISSION)) {
+            services.notices().send(player, noPermission(DELETE_PERMISSION));
+            return;
+        }
 
         if (reachable(player, owner, name).isEmpty() || !modules.homes().delete(owner, name)) {
-            stale(name).send(player, configs, context.messenger());
+            services.notices().send(player, stale(name));
             return;
         }
 
-        if (GuiActions.isOwn(context)) {
-            context.messenger().send(player, configs.lang().get("homes.deleted.self"), Map.of("name", name));
-            return;
+        // /deletehome only removes your own homes, so removing someone else's has no command to cool down
+        if (own) {
+            services.commandCooldowns().start(DELETE_COMMAND_KEY, player, new String[]{name});
         }
 
-        Map<String, String> forAdmin = new LinkedHashMap<>();
-        services.players().formatDisplayName(forAdmin, "target", owner);
-        forAdmin.put("name", name);
-        context.messenger().send(player, configs.lang().get("homes.deleted.other"), forAdmin);
-
-        Player target = Bukkit.getPlayer(owner);
-
-        if (target != null) {
-            Map<String, String> forTarget = new LinkedHashMap<>();
-            services.players().formatDisplayName(forTarget, "player", player.getUniqueId());
-            forTarget.put("name", name);
-            context.messenger().send(target, configs.lang().get("homes.deleted.by"), forTarget);
-        }
+        modules.homes().messages().deleted(player, owner, name);
     }
 
     private Check checkDelete(ActionContext context, Map<String, String> args) {
@@ -153,8 +138,6 @@ final class HomeActions {
                 ? Check.SKIP
                 : Check.ask(GuiIds.CONFIRM_DELETE_HOME, Map.of(SessionKeys.ID, name));
     }
-
-    // The viewer's own homes. The screen redraws itself after actions
 
     private void favorite(ActionContext context, String raw, boolean favorite) {
         String name = GuiActions.requireId(context, GuiActions.args(context, raw));
@@ -201,16 +184,17 @@ final class HomeActions {
         }
     }
 
-    // Shared
-
-    // someone else's homes need a permission, which may be gone since the screen opened
     private Optional<Home> reachable(Player viewer, UUID owner, String name) {
         return owner.equals(viewer.getUniqueId()) || viewer.hasPermission(TARGET_PERMISSION)
                 ? modules.homes().find(owner, name)
                 : Optional.empty();
     }
 
-    private static Eligibility.Denied stale(String name) {
-        return new Eligibility.Denied("errors.general.stale-entry", Map.of("name", name));
+    private static Denial stale(String name) {
+        return new Denial("errors.general.stale-entry", Map.of("name", name));
+    }
+
+    private static Denial noPermission(String permission) {
+        return new Denial("errors.access.no-permission", Map.of("permission", permission));
     }
 }

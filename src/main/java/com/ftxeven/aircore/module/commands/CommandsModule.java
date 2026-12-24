@@ -1,175 +1,98 @@
 package com.ftxeven.aircore.module.commands;
 
-import com.ftxeven.aircore.command.Feedback;
-import com.ftxeven.aircore.command.player.PlayerLookup;
-import com.ftxeven.aircore.config.ConfigManager;
+import com.ftxeven.aircore.core.action.ActionHandler;
+import com.ftxeven.aircore.core.action.SenderScope;
 import com.ftxeven.aircore.core.command.CommandRegistrar;
 import com.ftxeven.aircore.core.command.argument.DurationUnits;
-import com.ftxeven.aircore.core.command.argument.Targets;
 import com.ftxeven.aircore.core.command.tabcomplete.TabCompleteEngine;
-import com.ftxeven.aircore.core.condition.ConditionEvaluator;
-import com.ftxeven.aircore.gui.PluginGuiManager;
-import com.ftxeven.aircore.gui.action.GuiActions;
+import com.ftxeven.aircore.core.gui.GuiSession;
+import com.ftxeven.aircore.core.gui.action.ActionArgs;
+import com.ftxeven.aircore.module.ModuleContext;
+import com.ftxeven.aircore.module.PluginModule;
 import com.ftxeven.aircore.module.announcements.AnnouncementsModule;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.CommandDef;
 import com.ftxeven.aircore.module.economy.EconomyModule;
-import com.ftxeven.aircore.module.variables.VariableFeedback;
 import com.ftxeven.aircore.module.variables.VariablesModule;
-import com.ftxeven.aircore.service.ServiceManager;
-import com.ftxeven.aircore.util.Messenger;
-import org.bukkit.plugin.java.JavaPlugin;
+import com.ftxeven.aircore.util.Scheduler;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.permissions.Permission;
+import org.bukkit.permissions.PermissionDefault;
+import org.bukkit.plugin.PluginManager;
+import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-public final class CommandsModule {
+// custom commands: loading and registering them. Also brings the [open] action, usable in any YAML file
+public final class CommandsModule implements PluginModule {
 
-    private final JavaPlugin plugin;
-    private final ConfigManager configs;
-    private final Messenger messenger;
-    private final ServiceManager services;
-    private final PluginGuiManager guis;
-    private final VariablesModule variables;
-    private final AnnouncementsModule announcements;
-    private final EconomyModule economy;
-    private final CommandPermissions permissions = new CommandPermissions();
-    private final DurationUnits durations;
-    private final ArgParser parser;
-    private final CommandActions actions;
-    private final CommandRequirements requirements;
+    private static final String PERMISSION_NOTE = "Defined by a custom command in modules/commands";
+    private static final CompletableFuture<Void> DONE = CompletableFuture.completedFuture(null);
+
+    private final ModuleContext context;
+    private final CommandValidator validator;
+    private final CommandRunner runner;
+    private final Set<String> permissions = new HashSet<>(); // global thread only
 
     private volatile CommandCatalog catalog = CommandCatalog.EMPTY;
-    // the labels built-in commands hold, which a custom one can't take
-    private volatile Map<String, String> reserved = Map.of();
-    // root path -> the labels it was registered under, null until register()
-    private volatile Map<String, Set<String>> registered;
+    private volatile Map<String, String> reserved = Map.of(); // labels the built-in commands hold
+    private volatile @Nullable Map<String, Set<String>> registered; // root path -> labels, null until register()
 
-    public CommandsModule(JavaPlugin plugin,
-                          ConfigManager configs,
-                          Messenger messenger,
-                          ServiceManager services,
-                          PluginGuiManager guis,
+    public CommandsModule(ModuleContext context,
+                          EconomyModule economy,
                           VariablesModule variables,
-                          AnnouncementsModule announcements,
-                          EconomyModule economy) {
-        this.plugin = plugin;
-        this.configs = configs;
-        this.messenger = messenger;
-        this.services = services;
-        this.guis = guis;
-        this.variables = variables;
-        this.announcements = announcements;
-        this.economy = economy;
-        this.durations = new DurationUnits(() -> configs.commands().durationUnits());
+                          AnnouncementsModule announcements) {
+        this.context = context;
 
-        ConditionEvaluator conditions = new ConditionEvaluator(plugin.getLogger()::warning);
-        PlayerLookup resolver = new PlayerLookup(services.players(), configs::main);
-        Feedback feedback = new Feedback(configs, messenger, services);
-        Targets targets = new Targets(resolver, () -> configs.commands().selectors(), feedback);
+        DurationUnits durations = new DurationUnits(() -> context.configs().commands().durationUnits());
+        CommandMessages messages = new CommandMessages(context, economy.formatter());
 
-        this.parser = new ArgParser(configs, services.players(), resolver, targets, durations);
-        this.actions = new CommandActions(
-                conditions,
-                guis,
-                services.players(),
-                targets,
-                variables,
-                new VariableFeedback(configs, feedback),
-                announcements,
-                plugin.getLogger());
-        this.requirements = new CommandRequirements(
-                configs,
-                conditions,
-                economy,
-                services.itemTaker(),
-                plugin.getLogger());
+        this.validator = new CommandValidator(context, economy, variables, announcements, durations);
+        this.runner = new CommandRunner(
+                context,
+                new ArgParser(context, messages, durations),
+                new CommandRequirements(context, economy, messages),
+                messages,
+                () -> catalog);
+
+        context.actions().register("open", ActionHandler.<SenderScope>awaited(this::open));
     }
 
-    // Lifecycle
+    // Lifecycle: loading first waits for register(), when the built-in labels are known
 
-    public void start() {
-        // loading waits for register(), the first moment the built-in labels are known
-    }
-
+    @Override
     public void reload() {
         load();
     }
 
+    @Override
     public void stop() {
-        permissions.sync(Set.of());
+        syncPermissions(Set.of());
     }
 
-    private void load() {
-        CommandValidator.Environment environment = new CommandValidator.Environment(
-                reserved,
-                durations,
-                actions::knows,
-                this::guiEnabled,
-                variables,
-                announcements,
-                economy);
-
-        CommandCatalog built = CommandCatalog.build(
-                configs.customCommands(),
-                environment,
-                plugin.getLogger()::warning);
-
-        catalog = built;
-        permissions.sync(built.permissions());
-        warnLate(built);
-    }
-
-    // Once, at startup and after the built-in commands (CommandManager). A root label can't be added later, but
-    // everything else in the files applies on reload
+    // once, at startup, after the built-in commands. New root labels need a restart, the rest applies on reload
     public void register(CommandRegistrar registrar,
                          TabCompleteEngine completer) {
         reserved = registrar.labels().stream()
                 .collect(Collectors.toUnmodifiableMap(Function.identity(), label -> "a built-in command"));
         load();
 
-        CommandInvoker invoker = new CommandInvoker(
-                configs,
-                messenger,
-                services,
-                parser,
-                requirements,
-                actions,
-                completer,
-                () -> catalog,
-                plugin.getLogger());
         Map<String, Set<String>> labels = new HashMap<>();
 
         for (CommandDef root : catalog.roots()) {
-            registrar.register(invoker.handler(root));
-            labels.put(root.path(), labelsOf(root));
+            registrar.register(runner.handler(root, completer));
+            labels.put(root.path(), root.labels());
         }
 
         registered = labels;
-    }
-
-    private void warnLate(CommandCatalog built) {
-        Map<String, Set<String>> known = registered;
-
-        if (known == null) {
-            return;
-        }
-
-        for (CommandDef root : built.roots()) {
-            if (!labelsOf(root).equals(known.get(root.path()))) {
-                plugin.getLogger().warning("Custom command '" + root.path() + "' was added or has new labels since "
-                        + "startup - they will not work until the server restarts");
-            }
-        }
-    }
-
-    private static Set<String> labelsOf(CommandDef def) {
-        Set<String> labels = new LinkedHashSet<>();
-
-        labels.add(def.name());
-        labels.addAll(def.aliases());
-
-        return labels;
     }
 
     // API
@@ -184,9 +107,118 @@ public final class CommandsModule {
         return Optional.ofNullable(catalog.find(path));
     }
 
-    // Environment
+    // Action
 
-    private boolean guiEnabled(String id) {
-        return GuiActions.enabled(guis.guis(), id);
+    // [open] gui:<id> [page:<n>] [target:<real name>]
+    private CompletableFuture<Void> open(SenderScope scope,
+                                         String args) {
+        if (!(scope.sender() instanceof Player viewer)) {
+            return DONE;
+        }
+
+        Map<String, String> params = ActionArgs.parse(args);
+        params.replaceAll((name, value) -> scope.resolve(value).trim()); // after splitting, so typed text can't add params
+
+        String gui = params.getOrDefault("gui", "");
+        String target = params.get("target");
+        Map<String, Object> attributes = new HashMap<>();
+
+        if (params.containsKey("page")) {
+            attributes.put(GuiSession.ATTR_PAGE, page(scope, params.get("page")));
+        }
+
+        if (target == null) {
+            context.plugin().guis().open(viewer, gui, null, attributes);
+            return DONE;
+        }
+
+        if (target.isEmpty()) {
+            return DONE;
+        }
+
+        CompletableFuture<Void> opened = new CompletableFuture<>();
+
+        Scheduler.continueOn(viewer, context.services().profiles().resolveUuid(target), (found, error) -> {
+            if (error != null) {
+                opened.completeExceptionally(error);
+                return;
+            }
+
+            found.ifPresentOrElse(
+                    uuid -> context.plugin().guis().open(viewer, gui, uuid, attributes),
+                    () -> context.logger().warning("[open] on " + scope.origin() + " has a target '" + target
+                            + "' that has never joined"));
+            opened.complete(null);
+        });
+
+        return opened;
+    }
+
+    private int page(SenderScope scope,
+                     String written) {
+        try {
+            return Math.max(1, Integer.parseInt(written));
+        } catch (NumberFormatException e) {
+            context.logger().warning("[open] on " + scope.origin() + " has an invalid 'page:" + written
+                    + "', using the first page");
+            return 1;
+        }
+    }
+
+    // Internals
+
+    private void load() {
+        CommandCatalog built = CommandCatalog.build(
+                context.configs().customCommands().commands().values(),
+                validator,
+                reserved,
+                context.logger()::warning);
+
+        catalog = built;
+        syncPermissions(built.permissions());
+        warnNewLabels(built);
+    }
+
+    // makes the nodes registered here equal 'nodes': new ones are added (default op), gone ones removed
+    private void syncPermissions(Set<String> nodes) {
+        Runnable sync = () -> {
+            PluginManager manager = Bukkit.getPluginManager();
+
+            permissions.removeIf(node -> {
+                if (nodes.contains(node)) {
+                    return false;
+                }
+
+                manager.removePermission(node);
+                return true;
+            });
+
+            for (String node : nodes) {
+                // a node defined elsewhere (plugin.yml, another plugin) keeps its own definition
+                if (manager.getPermission(node) == null) {
+                    manager.addPermission(new Permission(node, PERMISSION_NOTE, PermissionDefault.OP));
+                    permissions.add(node);
+                }
+            }
+        };
+
+        if (Bukkit.isGlobalTickThread()) {
+            sync.run();
+        } else {
+            Scheduler.runGlobal(sync);
+        }
+    }
+
+    private void warnNewLabels(CommandCatalog built) {
+        Map<String, Set<String>> known = registered;
+
+        if (known == null) {
+            return;
+        }
+
+        built.roots().stream()
+                .filter(root -> !root.labels().equals(known.get(root.path())))
+                .forEach(root -> context.logger().warning("Custom command '" + root.path()
+                        + "' was added or has new labels since startup, they will not work until a restart"));
     }
 }

@@ -1,5 +1,6 @@
 package com.ftxeven.aircore.config;
 
+import com.ftxeven.aircore.service.text.TextRules;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -245,17 +246,8 @@ public final class MainConfig extends BaseConfig {
                                   int defaultMaxLength) {
         sec = orEmpty(sec);
 
-        NameValidation validation = readNameValidation(
-                sec,
-                defaultMaxLength,
-                ITEM_TEXT_REGEX
-        );
-
         return new ItemText(
-                validation.maxLength(),
-                validation.validationRegex(),
-                validation.blacklist(),
-                validation.extendProfanityWords(),
+                readTextRules(sec, defaultMaxLength, ITEM_TEXT_REGEX),
                 getBoolean(sec, "italic", false)
         );
     }
@@ -437,12 +429,8 @@ public final class MainConfig extends BaseConfig {
         }
     }
 
-    public record ItemText(int maxLength,
-                           Pattern validationRegex,
-                           List<Pattern> blacklist,
-                           boolean extendProfanityWords,
-                           boolean italic
-    ) {}
+    public record ItemText(TextRules rules,
+                           boolean italic) {}
 
     public record ItemLore(ItemText text, int maxLines) {}
 

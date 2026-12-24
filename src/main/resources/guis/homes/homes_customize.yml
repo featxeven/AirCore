@@ -46,8 +46,8 @@ layout:
       - "=is:favorite_home <red>Left-Click <gray>to remove home from favorites"
     actions:
       left:
-        - "!=is:favorite_home [favorite] type:home scope:add id:%home%"
-        - "=is:favorite_home [favorite] type:home scope:remove id:%home%"
+        - "!=is:favorite_home [favorite_home] id:%home%"
+        - "=is:favorite_home [unfavorite_home] id:%home%"
         - "=is:valid_home [sound] $success"
     cooldown: 0.2
 
@@ -80,7 +80,7 @@ layout:
       - "=can:use_icon !=is:selected_icon <green>Click <gray>to apply"
     actions:
       any:
-        - "=can:use_icon !=is:selected_icon [customize] type:home icon:%icon_id%"
+        - "=can:use_icon !=is:selected_icon [set_home_icon] icon:%icon_id%"
         - "=can:use_icon !=is:selected_icon [sound] $success"
     priority:
       # Already applied
@@ -173,7 +173,7 @@ items:
       - "!=is:selected_icon:all <white>Click <gray>to reset"
     actions:
       any:
-        - "!=is:selected_icon:all [customize] type:home icon:all"
+        - "!=is:selected_icon:all [set_home_icon] icon:all"
         - "!=is:selected_icon:all [sound] $success"
 
   # --- Manual placement (optional) ---
@@ -190,7 +190,7 @@ items:
   #     - "=can:use_icon:beach <green>Click <gray>to apply"
   #   actions:
   #     any:
-  #       - "=can:use_icon:beach [customize] type:home id:%home% icon:beach"
+  #       - "=can:use_icon:beach [set_home_icon] id:%home% icon:beach"
   #       - "=can:use_icon:beach [sound] $success"
 
 # --------------------------------------------------
@@ -199,7 +199,7 @@ items:
 # Keys must exactly match the source GUI id.
 # --------------------------------------------------
 contexts:
-  homes/player|homes/search:
+  homes/homes_player|homes/homes_search:
     settings:
       title: "<gradient:#5AD1F2:#736EFE><bold>Customize</bold></gradient> <dark_gray>- <white>%home% <dark_gray>- <white>\"%query%\" <dark_gray>(%page%/%pages%)"
 

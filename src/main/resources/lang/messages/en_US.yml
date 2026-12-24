@@ -69,7 +69,7 @@ general:
       add:
         self: "<ref:prefix> <gray>Added <white>%amount%</white> to variable <white>%variable%</white>. <dark_gray>(<gray>Now: <white>%value%<dark_gray>)"
         other: "<ref:prefix> <gray>Added <white>%amount%</white> to <white>%target%</white>'s variable <white>%variable%</white>. <dark_gray>(<gray>Now: <white>%value%<dark_gray>)"
-        by: "<ref:prefix> <gray><white>%player%</white> added <white>%amount%</white> to your variable <white>%variable%</white>."
+        by: "<ref:prefix> <gray><white>%player%</white> changed your variable <white>%variable%</white> by <white>%amount%</white>."
         global: "<ref:prefix> <gray>Added <white>%amount%</white> to global variable <white>%variable%</white>. <dark_gray>(<gray>Now: <white>%value%<dark_gray>)"
 
       reset:

@@ -4,17 +4,17 @@ package com.ftxeven.aircore.gui;
 public final class GuiIds {
 
     // Homes
-    public static final String HOMES = "homes/player";
-    public static final String PLAYER_HOMES = "homes/target";
-    public static final String HOME_SEARCH = "homes/search";
-    public static final String CUSTOMIZE_HOME = "homes/customize_home";
+    public static final String HOMES = "homes/homes_player";
+    public static final String PLAYER_HOMES = "homes/homes_target";
+    public static final String HOME_SEARCH = "homes/homes_search";
+    public static final String CUSTOMIZE_HOME = "homes/homes_customize";
     public static final String CONFIRM_HOME = "homes/confirm_teleport";
     public static final String CONFIRM_PLAYER_HOME = CONFIRM_HOME;
     public static final String CONFIRM_DELETE_HOME = "homes/confirm_delete";
 
     // Kits
     public static final String KITS = "kits/main";
-    public static final String KIT_PREVIEW = "kits/preview";
+    public static final String KIT_PREVIEW = "kits/kit_preview";
     public static final String CONFIRM_KIT = "kits/confirm_claim";
 
     // Teleport
@@ -23,7 +23,7 @@ public final class GuiIds {
     public static final String CONFIRM_BACK = "teleport/back/confirm_teleport";
     public static final String CONFIRM_TPA = "teleport/requests/confirm_tpa";
     public static final String CONFIRM_TPAHERE = "teleport/requests/confirm_tpahere";
-    public static final String CONFIRM_TPAHERE_ALL = "teleport/requests/confirm_tpahereall";
+    public static final String CONFIRM_TPAHERE_ALL = "teleport/requests/confirm_tpahere_all";
 
     // Economy
     public static final String BALTOP = "leaderboards/baltop";

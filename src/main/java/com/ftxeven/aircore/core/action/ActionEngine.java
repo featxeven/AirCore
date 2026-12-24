@@ -3,24 +3,41 @@ package com.ftxeven.aircore.core.action;
 import com.ftxeven.aircore.core.condition.ConditionEvaluator;
 import com.ftxeven.aircore.core.gui.render.Lines;
 import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.util.WeightedRandom;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
-// every '[key]' there is for one kind of run, and how lines of them run: flags decide which lines apply,
-// [requirement] can stop the rest, [delay] runs a line later, and an awaited action holds up the lines after it
+// every '[key]' there is for one kind of run, and how lists of them run: flags decide which lines apply,
+// [requirement] can stop the rest, [delay] runs a line later, blocks choose or repeat what is inside them,
+// and an awaited action holds up what comes after it
 public final class ActionEngine<C extends ActionScope> {
+
+    // the rounds of an 'each: <name>' block, one context each
+    @FunctionalInterface
+    public interface Members<C> {
+        CompletableFuture<List<C>> of(C context,
+                                      String name);
+    }
 
     private static final String REQUIREMENT = "requirement";
     private static final String DELAY = "delay";
+    private static final int EACH_CHUNK = 100; // rounds per tick
     private static final Pattern TICKS = Pattern.compile("-?\\d{1,18}");
+    private static final CompletableFuture<Void> DONE = CompletableFuture.completedFuture(null);
     private static final CompletableFuture<Boolean> PROCEED = CompletableFuture.completedFuture(true);
     private static final CompletableFuture<Boolean> STOP = CompletableFuture.completedFuture(false);
     private static final Line INVALID = new Line("", "");
@@ -29,6 +46,7 @@ public final class ActionEngine<C extends ActionScope> {
     private final Map<String, Line> parsed = new ConcurrentHashMap<>();
     private final ConditionEvaluator conditions;
     private final Logger logger;
+    private Members<C> members = (context, name) -> CompletableFuture.completedFuture(List.of());
 
     public ActionEngine(ConditionEvaluator conditions,
                         Logger logger) {
@@ -43,87 +61,136 @@ public final class ActionEngine<C extends ActionScope> {
         actions.put(key, action);
     }
 
+    public void members(Members<C> members) {
+        this.members = members;
+    }
+
     public @Nullable ActionHandler<? super C> resolve(String key) {
         return actions.get(key);
     }
 
-    public boolean knows(String key) {
-        return key.equals(REQUIREMENT) || key.equals(DELAY) || actions.containsKey(key);
+    // hands 'errors' every line that could never run. For once everything is registered
+    public void check(ActionList list,
+                      Consumer<String> errors) {
+        list.walk(node -> {
+            if (!(node instanceof ActionList.Line(String raw))) {
+                return;
+            }
+
+            Line line = Line.target(raw);
+
+            if (line == null) {
+                errors.accept("malformed action '" + raw + "', it has to start with '[key]'");
+            } else if (!knows(line.key())) {
+                errors.accept("unknown action '[" + line.key() + "]'");
+            }
+        });
     }
 
     // Running
 
-    // 'lines' in order. A failed one is logged and the rest still run. Completes on the sender's thread
     public CompletableFuture<Void> run(List<String> lines,
                                        C context) {
-        Function<String, String> flags = snapshot(context);
-        List<String> applied = lines.stream()
-                .map(line -> Lines.apply(line, flags))
-                .flatMap(Optional::stream)
-                .toList();
-        CompletableFuture<Void> done = new CompletableFuture<>();
-
-        runFrom(applied, 0, context, done);
-        return done;
+        return run(ActionList.of(lines), context);
     }
 
-    // one line, for a caller that walks its own structure. Completes on the sender's thread, with false when what
-    // follows is to be skipped, and fails when the action does
-    public CompletableFuture<Boolean> step(String line,
-                                           C context) {
-        CompletableFuture<Boolean> step = Lines.apply(line, snapshot(context))
-                .map(applied -> perform(applied, context))
-                .orElse(PROCEED);
+    // on the sender's thread, straight away when already there. A failed action is logged and the rest still run
+    public CompletableFuture<Void> run(ActionList list,
+                                       C context) {
+        boolean here = context.sender() instanceof Player player
+                ? Bukkit.isOwnedByCurrentRegion(player)
+                : Bukkit.isGlobalTickThread();
 
-        if (step.isDone()) {
-            return step;
+        if (here) {
+            return walk(list, context, snapshot(context));
         }
 
-        CompletableFuture<Boolean> back = new CompletableFuture<>();
-
-        Scheduler.continueOn(context.sender(), step, (proceed, error) -> {
-            if (error != null) {
-                back.completeExceptionally(error);
-            } else {
-                back.complete(proceed);
-            }
-        });
-
-        return back;
+        return CompletableFuture
+                .supplyAsync(() -> walk(list, context, snapshot(context)),
+                        task -> Scheduler.runTargetAware(context.sender(), task))
+                .thenCompose(Function.identity());
     }
 
     // Internals
 
-    private void runFrom(List<String> lines,
-                         int from,
-                         C context,
-                         CompletableFuture<Void> done) {
-        for (int i = from; i < lines.size(); i++) {
-            String line = lines.get(i);
-            CompletableFuture<Boolean> step = perform(line, context).exceptionally(failure -> {
-                logger.log(Level.WARNING, "Action '" + line + "' failed on " + context.origin(), failure);
-                return true;
-            });
+    // one list: its flags are settled before any of it runs
+    private CompletableFuture<Void> walk(ActionList list,
+                                         C context,
+                                         Function<String, String> flags) {
+        List<ActionList.Node> applied = list.nodes().stream()
+                .flatMap(node -> node instanceof ActionList.Line(String raw)
+                        ? Lines.apply(raw, flags).<ActionList.Node>map(ActionList.Line::new).stream()
+                        : Stream.of(node))
+                .toList();
 
-            if (!step.isDone()) {
+        return sequence(applied, 0, context, node -> step(node, context, flags).exceptionally(failure -> {
+            String what = node instanceof ActionList.Line(String raw) ? "'" + raw + "'" : "block";
+            logger.log(Level.WARNING, "Action " + what + " failed on " + context.origin(), failure);
+
+            return true;
+        }));
+    }
+
+    // false when a [requirement] skips the rest of the list it is written in
+    private CompletableFuture<Boolean> step(ActionList.Node node,
+                                            C context,
+                                            Function<String, String> flags) {
+        return switch (node) {
+            case ActionList.Line line -> perform(line.raw(), context);
+            case ActionList.When when -> proceed(walk(
+                    conditions.evaluate(when.conditions(), context.placeholderResolver())
+                            ? when.then()
+                            : when.otherwise(),
+                    context,
+                    flags));
+            case ActionList.Random random -> {
+                Function<String, String> resolver = context.placeholderResolver();
+                ActionList.Branch picked = WeightedRandom.pick(
+                        random.branches().stream()
+                                .filter(branch -> conditions.evaluate(branch.conditions(), resolver))
+                                .toList(),
+                        ActionList.Branch::weight);
+
+                yield picked != null ? proceed(walk(picked.actions(), context, flags)) : PROCEED;
+            }
+            case ActionList.Each each -> proceed(onSender(context, members.of(context, each.members()))
+                    .thenCompose(rounds -> rounds(each.actions(), rounds, 0, context)));
+        };
+    }
+
+    // a chunk per tick, so a large 'each' doesn't stall one
+    private CompletableFuture<Void> rounds(ActionList list,
+                                           List<C> scopes,
+                                           int from,
+                                           C context) {
+        int to = Math.min(scopes.size(), from + EACH_CHUNK);
+
+        return sequence(scopes.subList(from, to), 0, context, scope -> proceed(walk(list, scope, snapshot(scope))))
+                .thenCompose(ignored -> to < scopes.size()
+                        ? nextTick(context).thenCompose(tick -> rounds(list, scopes, to, context))
+                        : DONE);
+    }
+
+    private <T> CompletableFuture<Void> sequence(List<T> items,
+                                                 int from,
+                                                 C context,
+                                                 Function<T, CompletableFuture<Boolean>> step) {
+        for (int i = from; i < items.size(); i++) {
+            CompletableFuture<Boolean> result = step.apply(items.get(i));
+
+            if (!result.isDone()) {
                 int next = i + 1;
 
-                Scheduler.continueOn(context.sender(), step, (proceed, error) -> {
-                    if (Boolean.FALSE.equals(proceed)) {
-                        done.complete(null);
-                    } else {
-                        runFrom(lines, next, context, done);
-                    }
-                });
-                return;
+                return onSender(context, result)
+                        .thenCompose(proceed -> proceed ? sequence(items, next, context, step) : DONE);
             }
 
-            if (!step.join()) {
+            if (!result.join()) {
                 break;
             }
         }
 
-        done.complete(null);
+        return DONE;
     }
 
     private CompletableFuture<Boolean> perform(String raw,
@@ -180,15 +247,9 @@ public final class ActionEngine<C extends ActionScope> {
             return;
         }
 
-        List<String> later = List.of(args.substring(space + 1).trim());
-        Runnable task = () -> run(later, context).thenRun(context::onSettled);
-        long wait = Math.max(1, Long.parseLong(ticks));
+        List<String> delayed = List.of(args.substring(space + 1).trim());
 
-        if (context.sender() instanceof Player player) {
-            Scheduler.runEntityLater(player, task, wait);
-        } else {
-            Scheduler.runGlobalLater(task, wait);
-        }
+        later(context, () -> run(delayed, context).thenRun(context::onSettled), Math.max(1, Long.parseLong(ticks)));
     }
 
     // each flag is asked once per run
@@ -197,6 +258,51 @@ public final class ActionEngine<C extends ActionScope> {
         Map<String, String> cache = new HashMap<>();
 
         return key -> cache.computeIfAbsent(key, k -> resolver.apply(context.resolve(k)));
+    }
+
+    private boolean knows(String key) {
+        return key.equals(REQUIREMENT) || key.equals(DELAY) || actions.containsKey(key);
+    }
+
+    private static CompletableFuture<Boolean> proceed(CompletableFuture<Void> run) {
+        return run.thenApply(ignored -> true);
+    }
+
+    // 'future', completing on the sender's thread when it has to be waited for
+    private static <T> CompletableFuture<T> onSender(ActionScope context,
+                                                     CompletableFuture<T> future) {
+        if (future.isDone()) {
+            return future;
+        }
+
+        CompletableFuture<T> back = new CompletableFuture<>();
+
+        Scheduler.continueOn(context.sender(), future, (value, error) -> {
+            if (error != null) {
+                back.completeExceptionally(error);
+            } else {
+                back.complete(value);
+            }
+        });
+
+        return back;
+    }
+
+    private static CompletableFuture<Void> nextTick(ActionScope context) {
+        CompletableFuture<Void> tick = new CompletableFuture<>();
+        later(context, () -> tick.complete(null), 1L);
+
+        return tick;
+    }
+
+    private static void later(ActionScope context,
+                              Runnable task,
+                              long ticks) {
+        if (context.sender() instanceof Player player) {
+            Scheduler.runEntityLater(player, task, ticks);
+        } else {
+            Scheduler.runGlobalLater(task, ticks);
+        }
     }
 
     // Types

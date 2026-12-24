@@ -3,68 +3,37 @@ package com.ftxeven.aircore.service.inventory;
 import com.ftxeven.aircore.core.cache.WriteBehind;
 import com.ftxeven.aircore.database.repository.PlayerInventoryRepository;
 import com.ftxeven.aircore.model.PlayerInventory;
+import com.ftxeven.aircore.util.ItemStacks;
 import com.ftxeven.aircore.util.Scheduler;
-import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.logging.Logger;
 
+// other players' inventories and ender chests, online or not. Sessions belong to the global thread,
+// an online player's items to their own
 public final class InventoryService {
 
     private static final long EVICTION_DELAY_TICKS = 20L;
-    private static final int LIVE_WRITE_ATTEMPTS = 2;
-
-    private record SessionKey(UUID target,
-                              InventoryKind kind) {}
-
-    // one slot a staff member edited while the player was offline: what the slot held when the session opened
-    // (expected), and what it should hold now (item)
-    private record Edit(int slot,
-                        @Nullable ItemStack expected,
-                        @Nullable ItemStack item) {}
-
-    // immutable copy of a session's offline edits, so it can be applied on the player's thread while the session itself
-    // keeps living on the global one
-    private record PendingEdits(List<Edit> edits,
-                                int heldSlot) {
-
-        static PendingEdits snapshot(Session.Backing.Offline offline) {
-            List<Edit> edits = new ArrayList<>(offline.dirtySlots().size());
-
-            for (int slot : offline.dirtySlots()) {
-
-                if (slot < 0
-                        || slot >= offline.items().length
-                        || slot >= offline.baseline().length) {
-                    continue;
-                }
-
-                edits.add(new Edit(
-                        slot,
-                        ItemStackSync.clone(offline.baseline()[slot]),
-                        ItemStackSync.clone(offline.items()[slot])));
-            }
-            return new PendingEdits(
-                    List.copyOf(edits),
-                    offline.heldSlot());
-        }
-    }
+    private static final int WRITE_ATTEMPTS = 2;
 
     private final Logger logger;
     private final PlayerInventoryRepository repository;
-    private final Map<SessionKey, Session> sessions = new ConcurrentHashMap<>();
-    private final Map<SessionKey, LiveInventoryWatcher> liveWatchers = new ConcurrentHashMap<>();
-
     private final WriteBehind writes;
+    private final Map<InventorySession.Key, InventorySession> sessions = new ConcurrentHashMap<>();
 
     public InventoryService(Logger logger,
                             PlayerInventoryRepository repository,
@@ -74,636 +43,429 @@ public final class InventoryService {
         this.writes = writes;
     }
 
-    // GUI-facing API
+    // Opening
 
-    public CompletableFuture<InventoryHandle.Opened> open(UUID viewer, UUID target,
-                                                          InventoryKind kind,
-                                                          boolean canModify) {
-        return open(viewer, target, kind, canModify, null);
-    }
-
+    // 'onRemoteChange' hears what anyone else changes, until the handle is closed
     public CompletableFuture<InventoryHandle.Opened> open(UUID viewer,
                                                           UUID target,
                                                           InventoryKind kind,
                                                           boolean canModify,
-                                                          @Nullable Consumer<InventoryHandle.SlotChange> onRemoteChange) {
-        CompletableFuture<InventoryHandle.Opened> future = new CompletableFuture<>();
+                                                          Consumer<InventoryHandle.SlotChange> onRemoteChange) {
+        InventoryHandle handle = new InventoryHandle(this, viewer, target, kind, canModify);
 
-        Scheduler.runGlobal(() -> {
-            SessionKey key = new SessionKey(target, kind);
-            Session session = sessions.computeIfAbsent(key, k -> new Session(
-                    k,
-                    repository,
-                    () -> refreshLiveWatcher(k)));
-            session.acquire(viewer);
-            if (onRemoteChange != null) {
-                session.addListener(viewer, onRemoteChange);
-            }
-            session.whenReady(() -> {
-                InventoryHandle handle = new InventoryHandle(
-                        this,
-                        viewer,
-                        target,
-                        kind,
-                        canModify);
+        return onGlobal(() -> {
+            InventorySession session = session(handle.key());
+            session.add(handle, onRemoteChange);
 
-                snapshotOf(session, kind).whenComplete((contents, error) -> {
+            return session.loaded().thenCompose(ignored -> contents(session));
+        })
+                .whenComplete((contents, error) -> {
                     if (error != null) {
-                        future.completeExceptionally(error);
-                    } else {
-                        future.complete(new InventoryHandle.Opened(handle, contents));
+                        handle.close();
                     }
-                });
-            });
-        });
-
-        return future;
+                })
+                .thenApply(contents -> new InventoryHandle.Opened(handle, contents));
     }
 
-    void release(UUID target, InventoryKind kind,
-                 UUID viewer) {
-        Scheduler.runGlobal(() -> releaseInternal(new SessionKey(target, kind), viewer));
-    }
+    // Joining, quitting and shutting down
 
-    public void handleViewerDisconnect(UUID viewer) {
+    public void join(Player player) {
         Scheduler.runGlobal(() -> {
-            for (SessionKey key : sessions.keySet()) {
-                releaseInternal(key, viewer);
+            for (InventoryKind kind : InventoryKind.values()) {
+                resume(player, new InventorySession.Key(player.getUniqueId(), kind));
             }
         });
     }
 
-    private void releaseInternal(SessionKey key,
-                                 UUID viewer) {
-        Session session = sessions.get(key);
+    // on the player's thread
+    public void quit(Player player) {
+        int heldSlot = player.getInventory().getHeldItemSlot();
 
-        if (session == null) {
-            return;
-        }
+        for (InventoryKind kind : InventoryKind.values()) {
+            InventorySession.Key key = new InventorySession.Key(player.getUniqueId(), kind);
+            ItemStack[] items = captureAndPersist(player, key, heldSlot);
 
-        session.removeListener(viewer);
+            Scheduler.runGlobal(() -> {
+                InventorySession session = sessions.get(key);
 
-        if (session.release(viewer)) {
-            Scheduler.runGlobalLater(() -> evictIfUnused(key), EVICTION_DELAY_TICKS);
-        }
-    }
-
-    private void evictIfUnused(SessionKey key) {
-        Session session = sessions.get(key);
-
-        if (session != null && session.isUnused()) {
-            sessions.remove(key);
-            stopWatcher(key);
+                if (session != null && session.source() != null) {
+                    session.detach(items, heldSlot);
+                    session.notifyContents(items);
+                }
+            });
         }
     }
 
-    CompletableFuture<Boolean> isLive(UUID target,
-                                      InventoryKind kind) {
-        CompletableFuture<Boolean> future = new CompletableFuture<>();
+    // stores what everyone online holds, without scheduling anything
+    public void saveAll() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            int heldSlot = player.getInventory().getHeldItemSlot();
 
-        Scheduler.runGlobal(() -> {
-            Session session = sessions.get(new SessionKey(target, kind));
-            future.complete(session != null && session.backing instanceof Session.Backing.Live);
+            for (InventoryKind kind : InventoryKind.values()) {
+                captureAndPersist(player, new InventorySession.Key(player.getUniqueId(), kind), heldSlot);
+            }
+        }
+    }
+
+    public void closeViewer(UUID viewer) {
+        Scheduler.runGlobal(() -> sessions.values().forEach(session -> {
+            session.removeViewer(viewer);
+            evictLater(session);
+        }));
+    }
+
+    // Reached through InventoryHandle
+
+    CompletableFuture<Boolean> isLive(InventorySession.Key key) {
+        return onGlobal(() -> {
+            InventorySession session = sessions.get(key);
+
+            return CompletableFuture.completedFuture(
+                    session != null && session.source() instanceof InventorySession.Online);
         });
-
-        return future;
     }
 
-    CompletableFuture<Integer> size(UUID target,
-                                    InventoryKind kind) {
-        return dispatch(target, kind,
-                player -> containerFor(player, kind).getSize(),
-                offline -> offline.items().length);
+    CompletableFuture<Integer> size(InventorySession.Key key) {
+        return onGlobal(() -> read(require(key),
+                player -> key.kind().of(player).getSize(),
+                InventorySession.Offline::size));
     }
 
-    CompletableFuture<ItemStack> get(UUID target,
-                                     InventoryKind kind,
+    CompletableFuture<ItemStack> get(InventorySession.Key key,
                                      int slot) {
-        return dispatch(target, kind,
-                player -> ItemStackSync.clone(containerFor(player, kind).getItem(slot)),
-                offline -> ItemStackSync.clone((slot >= 0 && slot < offline.items().length)
-                        ? offline.items()[slot]
-                        : null));
+        return onGlobal(() -> read(require(key),
+                player -> ItemStacks.copy(key.kind().of(player).getItem(slot)),
+                offline -> offline.get(slot)));
     }
 
-    CompletableFuture<ItemStack[]> snapshot(UUID target,
-                                            InventoryKind kind) {
-        return dispatch(target, kind,
-                player -> captureLive(player, kind),
-                offline -> cloneArray(offline.items()));
+    CompletableFuture<ItemStack[]> snapshot(InventorySession.Key key) {
+        return onGlobal(() -> contents(require(key)));
     }
 
-    private CompletableFuture<ItemStack[]> snapshotOf(Session session,
-                                                      InventoryKind kind) {
-        return dispatchOnBacking(session.backing,
-                player -> captureLive(player, kind),
-                offline -> cloneArray(offline.items()));
-    }
-
-    CompletableFuture<Boolean> set(UUID target,
-                                   InventoryKind kind,
+    CompletableFuture<Boolean> set(InventorySession.Key key,
                                    int slot,
                                    @Nullable ItemStack item,
                                    UUID editor) {
-        ItemStack toStore = sanitize(item);
-        CompletableFuture<Boolean> future = new CompletableFuture<>();
+        ItemStack sanitized = sanitize(item);
 
-        Scheduler.runGlobal(() -> setOnGlobalThread(
-                target,
-                kind,
-                slot,
-                toStore,
-                editor,
-                future,
-                LIVE_WRITE_ATTEMPTS));
-
-        return future;
+        return onGlobal(() -> write(key, slot, sanitized, editor, WRITE_ATTEMPTS));
     }
 
-    private void setOnGlobalThread(UUID target,
-                                   InventoryKind kind,
-                                   int slot,
-                                   @Nullable ItemStack item,
-                                   UUID editor,
-                                   CompletableFuture<Boolean> future,
-                                   int attemptsLeft) {
-        SessionKey key = new SessionKey(target, kind);
-        Session session = sessions.get(key);
+    void release(InventoryHandle handle) {
+        Scheduler.runGlobal(() -> {
+            InventorySession session = sessions.get(handle.key());
 
-        if (session == null || session.backing == null) {
-            future.complete(false);
-
-            return;
-        }
-
-        switch (session.backing) {
-            case Session.Backing.Offline offline -> {
-                if (slot < 0 || slot >= offline.items().length) {
-                    future.complete(false);
-
-                    return;
-                }
-
-                offline.items()[slot] = item;
-                offline.dirtySlots().add(slot);
-                session.notifyChange(slot, item, editor);
-                enqueuePersist(target, kind, offline.items(), offline.heldSlot());
-                future.complete(true);
-            }
-
-            case Session.Backing.Live live -> {
-                Optional<ScheduledTask> scheduled = Scheduler.runEntity(live.player(), () -> {
-                    Inventory container = containerFor(live.player(), kind);
-
-                    if (slot < 0 || slot >= container.getSize()) {
-                        future.complete(false);
-                        return;
-                    }
-
-                    container.setItem(slot, item);
-                    LiveInventoryWatcher watcher = liveWatchers.get(key);
-
-                    if (watcher != null) {
-                        watcher.acknowledge(slot, item);
-                    }
-
-                    Scheduler.runGlobal(() -> {
-                        session.notifyChange(slot, item, editor);
-                        future.complete(true);
-                    });
-                }, () -> retryOrFail(
-                        target,
-                        kind,
-                        slot,
-                        item,
-                        editor,
-                        future,
-                        attemptsLeft));
-                if (scheduled.isEmpty()) {
-                    retryOrFail(
-                            target,
-                            kind,
-                            slot,
-                            item,
-                            editor,
-                            future,
-                            attemptsLeft);
-                }
-            }
-        }
-    }
-
-    private void retryOrFail(UUID target,
-                             InventoryKind kind,
-                             int slot,
-                             @Nullable ItemStack item,
-                             UUID editor,
-                             CompletableFuture<Boolean> future,
-                             int attemptsLeft) {
-        if (attemptsLeft <= 1) {
-            future.complete(false);
-
-            return;
-        }
-
-        Scheduler.runGlobalLater(
-                () -> setOnGlobalThread(
-                        target,
-                        kind,
-                        slot,
-                        item,
-                        editor,
-                        future,
-                        attemptsLeft - 1), 1L);
-    }
-
-    // Live-inventory watching
-
-    private void refreshLiveWatcher(SessionKey key) {
-        stopWatcher(key);
-        Session session = sessions.get(key);
-
-        if (session != null && session.backing instanceof Session.Backing.Live live) {
-            LiveInventoryWatcher watcher = new LiveInventoryWatcher(
-                    live.player(),
-                    () -> containerFor(live.player(),
-                    key.kind()),
-                    (slot, item) -> session.notifyChange(slot, item, null));
-            watcher.start();
-
-            liveWatchers.put(key, watcher);
-        }
-    }
-
-    private void stopWatcher(SessionKey key) {
-        LiveInventoryWatcher watcher = liveWatchers.remove(key);
-
-        if (watcher != null) {
-            watcher.stop();
-        }
-    }
-
-    // Durable persistence
-
-    private void enqueuePersist(UUID target,
-                                InventoryKind kind,
-                                ItemStack[] snapshot,
-                                int heldSlot) {
-        ItemStack[] copy = cloneArray(snapshot);
-
-        writes.submit(new SessionKey(target, kind), () -> {
-            if (kind == InventoryKind.MAIN) {
-                repository.saveContents(target, copy, heldSlot);
-            } else {
-                repository.saveEnderChest(target, copy);
+            if (session != null) {
+                session.remove(handle);
+                evictLater(session);
             }
         });
     }
 
-    private <T> CompletableFuture<T> dispatch(UUID target,
-                                              InventoryKind kind,
-                                              Function<Player, T> onLive,
-                                              Function<Session.Backing.Offline, T> onOffline) {
-        CompletableFuture<T> future = new CompletableFuture<>();
-        Scheduler.runGlobal(() -> {
-            Session session = sessions.get(new SessionKey(target, kind));
+    // Sessions
 
-            if (session == null || session.backing == null) {
-                future.completeExceptionally(new IllegalStateException("No open session for " + target + "/" + kind));
+    private InventorySession session(InventorySession.Key key) {
+        InventorySession session = sessions.get(key);
+
+        if (session == null) {
+            session = new InventorySession(key);
+            sessions.put(key, session);
+            load(session);
+        }
+
+        return session;
+    }
+
+    private InventorySession require(InventorySession.Key key) {
+        InventorySession session = sessions.get(key);
+
+        if (session == null || session.source() == null) {
+            throw new IllegalStateException("No open session for " + key);
+        }
+
+        return session;
+    }
+
+    // straight from the player when online, from storage otherwise
+    private void load(InventorySession session) {
+        InventorySession.Key key = session.key();
+        Player online = Bukkit.getPlayer(key.target());
+
+        if (online != null) {
+            session.attach(online);
+            session.loaded().complete(null);
+            return;
+        }
+
+        Scheduler.runAsync(() -> {
+            try {
+                writes.flush(); // a save may still be queued, as when the target only just left
+
+                Optional<PlayerInventory> found = repository.find(key.target());
+                ItemStack[] items = stored(found, key.kind());
+                int heldSlot = found.map(PlayerInventory::heldSlot).orElse(0);
+
+                Scheduler.runGlobal(() -> {
+                    Player joined = Bukkit.getPlayer(key.target());
+
+                    if (joined != null) {
+                        session.attach(joined);
+                    } else {
+                        session.detach(items, heldSlot);
+                    }
+
+                    session.loaded().complete(null);
+                    evictLater(session); // everyone may have left while it loaded
+                });
+            } catch (RuntimeException e) {
+                Scheduler.runGlobal(() -> {
+                    sessions.remove(key, session); // so the next open tries again
+                    session.loaded().completeExceptionally(e);
+                });
+            }
+        });
+    }
+
+    // the edits are queued on the player before the session goes live, so every later write lands after them
+    private void resume(Player player,
+                        InventorySession.Key key) {
+        InventorySession session = sessions.get(key);
+
+        if (session == null || !(session.source() instanceof InventorySession.Offline offline)) {
+            return;
+        }
+
+        List<InventorySession.Edit> edits = offline.edits();
+        int heldSlot = offline.heldSlot();
+
+        Scheduler.runEntity(player, () -> {
+            applyEdits(player, key.kind(), edits, heldSlot);
+            ItemStack[] actual = key.kind().capture(player);
+
+            Scheduler.runGlobal(() -> session.notifyContents(actual));
+        });
+
+        session.attach(player);
+        evictLater(session);
+    }
+
+    private void evictLater(InventorySession session) {
+        if (!session.disposable()) {
+            return;
+        }
+
+        Scheduler.runGlobalLater(() -> {
+            if (session.disposable() && sessions.remove(session.key(), session)) {
+                session.close();
+            }
+        }, EVICTION_DELAY_TICKS);
+    }
+
+    // Reading and writing
+
+    private CompletableFuture<ItemStack[]> contents(InventorySession session) {
+        InventoryKind kind = session.key().kind();
+
+        return read(session, kind::capture, InventorySession.Offline::contents);
+    }
+
+    // 'online' runs on the player's thread, 'offline' right here
+    private <T> CompletableFuture<T> read(InventorySession session,
+                                          Function<Player, T> online,
+                                          Function<InventorySession.Offline, T> offline) {
+        return switch (session.source()) {
+            case InventorySession.Offline copy -> CompletableFuture.completedFuture(offline.apply(copy));
+            case InventorySession.Online live -> {
+                CompletableFuture<T> result = new CompletableFuture<>();
+                Runnable gone = () -> result.completeExceptionally(new IllegalStateException("Target went offline"));
+
+                if (Scheduler.runEntity(live.player(), () -> result.complete(online.apply(live.player())), gone)
+                        .isEmpty()) {
+                    gone.run();
+                }
+
+                yield result;
+            }
+        };
+    }
+
+    private CompletableFuture<Boolean> write(InventorySession.Key key,
+                                             int slot,
+                                             @Nullable ItemStack item,
+                                             UUID editor,
+                                             int attempts) {
+        InventorySession session = sessions.get(key);
+
+        if (session == null) {
+            return CompletableFuture.completedFuture(false);
+        }
+
+        return switch (session.source()) {
+            case null -> CompletableFuture.completedFuture(false);
+            case InventorySession.Online live -> writeLive(session, live, slot, item, editor, attempts);
+            case InventorySession.Offline offline ->
+                    CompletableFuture.completedFuture(writeStored(session, offline, slot, item, editor));
+        };
+    }
+
+    private boolean writeStored(InventorySession session,
+                                InventorySession.Offline offline,
+                                int slot,
+                                @Nullable ItemStack item,
+                                UUID editor) {
+        if (!offline.contains(slot)) {
+            return false;
+        }
+
+        offline.set(slot, item);
+        session.notifyChange(slot, item, editor);
+        persist(session.key(), offline.contents(), offline.heldSlot());
+
+        return true;
+    }
+
+    private CompletableFuture<Boolean> writeLive(InventorySession session,
+                                                 InventorySession.Online live,
+                                                 int slot,
+                                                 @Nullable ItemStack item,
+                                                 UUID editor,
+                                                 int attempts) {
+        CompletableFuture<Boolean> result = new CompletableFuture<>();
+
+        Runnable task = () -> {
+            Inventory inventory = session.key().kind().of(live.player());
+
+            if (slot < 0 || slot >= inventory.getSize()) {
+                result.complete(false);
                 return;
             }
 
-            relay(dispatchOnBacking(session.backing, onLive, onOffline), future);
-        });
+            inventory.setItem(slot, item);
+            live.watcher().acknowledge(slot, item);
 
-        return future;
-    }
+            Scheduler.runGlobal(() -> {
+                session.notifyChange(slot, item, editor);
+                result.complete(true);
+            });
+        };
 
-    private <T> CompletableFuture<T> dispatchOnBacking(Session.Backing backing,
-                                                       Function<Player, T> onLive,
-                                                       Function<Session.Backing.Offline, T> onOffline) {
-        CompletableFuture<T> future = new CompletableFuture<>();
-        switch (backing) {
-            case Session.Backing.Offline offline -> future.complete(onOffline.apply(offline));
-
-            case Session.Backing.Live live -> {
-                Optional<ScheduledTask> scheduled = Scheduler.runEntity(live.player(),
-                        () -> future.complete(onLive.apply(live.player())),
-                        () -> future.completeExceptionally(new IllegalStateException("Target went offline")));
-
-                if (scheduled.isEmpty()) {
-                    future.completeExceptionally(new IllegalStateException("Target went offline"));
-                }
+        // the player left before the write ran. A tick later the session holds their stored inventory
+        Runnable retry = () -> {
+            if (attempts <= 1) {
+                result.complete(false);
+                return;
             }
+
+            Scheduler.runGlobalLater(
+                    () -> relay(write(session.key(), slot, item, editor, attempts - 1), result),
+                    1L);
+        };
+
+        if (Scheduler.runEntity(live.player(), task, retry).isEmpty()) {
+            retry.run();
         }
-        return future;
+
+        return result;
     }
 
-    private static <T> void relay(CompletableFuture<T> source,
-                                  CompletableFuture<T> target) {
-        source.whenComplete((value, error) -> {
-            if (error != null) {
-                target.completeExceptionally(error);
+    // Storage
+
+    // on the player's thread
+    private ItemStack[] captureAndPersist(Player player,
+                                          InventorySession.Key key,
+                                          int heldSlot) {
+        ItemStack[] items = key.kind().capture(player);
+        persist(key, items, heldSlot);
+
+        return items;
+    }
+
+    // 'items' must not change afterwards, as the write happens later
+    private void persist(InventorySession.Key key,
+                         ItemStack[] items,
+                         int heldSlot) {
+        writes.submit(key, () -> {
+            if (key.kind() == InventoryKind.MAIN) {
+                repository.saveContents(key.target(), items, heldSlot);
             } else {
-                target.complete(value);
+                repository.saveEnderChest(key.target(), items);
             }
         });
     }
 
-    private static Inventory containerFor(Player player,
-                                          InventoryKind kind) {
-        return kind == InventoryKind.MAIN
-                ? player.getInventory()
-                : player.getEnderChest();
+    private static ItemStack[] stored(Optional<PlayerInventory> found,
+                                      InventoryKind kind) {
+        return found
+                .map(inventory -> kind == InventoryKind.MAIN ? inventory.contents() : inventory.enderChest())
+                .map(items -> Arrays.copyOf(items, kind.size()))
+                .orElseGet(() -> new ItemStack[kind.size()]);
     }
 
-    private static ItemStack[] cloneArray(ItemStack[] source) {
-        ItemStack[] copy = new ItemStack[source.length];
+    // Internals
 
-        for (int i = 0; i < source.length; i++) {
-            copy[i] = ItemStackSync.clone(source[i]);
-        }
-
-        return copy;
-    }
-
-    private static ItemStack sanitize(@Nullable ItemStack item) {
-        if (item == null || item.getType().isAir()) {
-            return null;
-        }
-
-        ItemStack clone = item.clone();
-        int max = clone.getMaxStackSize();
-
-        if (clone.getAmount() > max) {
-            clone.setAmount(max);
-        } else if (clone.getAmount() < 1) {
-            clone.setAmount(1);
-        }
-
-        return clone;
-    }
-
-    // Join/quit hooks
-
-    public void handleQuit(Player player) {
-        UUID uuid = player.getUniqueId();
-        ItemStack[] main = captureLive(player, InventoryKind.MAIN);
-        ItemStack[] ender = captureLive(player, InventoryKind.ENDER);
-        int heldSlot = player.getInventory().getHeldItemSlot();
-
-        enqueuePersist(uuid, InventoryKind.MAIN, main, heldSlot);
-        enqueuePersist(uuid, InventoryKind.ENDER, ender, heldSlot);
-
-        Scheduler.runGlobal(() -> {
-            adoptOffline(uuid, InventoryKind.MAIN, main, heldSlot);
-            adoptOffline(uuid, InventoryKind.ENDER, ender, heldSlot);
-        });
-    }
-
-    private void adoptOffline(UUID target,
-                              InventoryKind kind,
-                              ItemStack[] items,
-                              int heldSlot) {
-        Session session = sessions.get(new SessionKey(target, kind));
-
-        if (session != null && session.backing != null) {
-            session.adoptOffline(items, heldSlot);
-        }
-    }
-
-    public void handleJoin(Player player) {
-        UUID uuid = player.getUniqueId();
-
-        Scheduler.runGlobal(() -> {
-            resumeSessionOnJoin(player, uuid, InventoryKind.MAIN);
-            resumeSessionOnJoin(player, uuid, InventoryKind.ENDER);
-        });
-    }
-
-    private void resumeSessionOnJoin(Player player,
-                                     UUID uuid,
-                                     InventoryKind kind) {
-        Session session = sessions.get(new SessionKey(uuid, kind));
-
-        if (session == null || !(session.backing instanceof Session.Backing.Offline offline)) {
-            return;
-        }
-
-        PendingEdits pending = PendingEdits.snapshot(offline);
-        // if the player is already gone the session just stays offline-backed, handleQuit() re-adopts it anyway
-        Scheduler.runEntity(player, () -> {
-            applyEdits(player, kind, pending);
-            ItemStack[] actual = captureLive(player, kind); // the real state
-            Scheduler.runGlobal(() -> session.resumeLive(player, actual));
-        });
-    }
-
+    // slots that changed since the edit was made are left alone
     private void applyEdits(Player player,
                             InventoryKind kind,
-                            PendingEdits pending) {
-        if (pending.edits().isEmpty()) {
+                            List<InventorySession.Edit> edits,
+                            int heldSlot) {
+        if (edits.isEmpty()) {
             return;
         }
 
-        Inventory destination = containerFor(player, kind);
-        for (Edit edit : pending.edits()) {
-            if (edit.slot() >= destination.getSize()) {
+        Inventory inventory = kind.of(player);
+
+        for (InventorySession.Edit edit : edits) {
+            if (edit.slot() >= inventory.getSize()) {
                 continue;
             }
-            ItemStack liveNow = destination.getItem(edit.slot());
-            if (!ItemStackSync.matches(liveNow, edit.expected())) {
+
+            ItemStack current = inventory.getItem(edit.slot());
+
+            if (!ItemStacks.matches(current, edit.expected())) {
                 logger.warning("Skipping offline inventory edit on slot " + edit.slot() + " for " + player.getUniqueId()
-                        + " (" + kind + "): live slot changed while player was offline (expected "
-                        + describe(edit.expected()) + ", found " + describe(liveNow) + ")");
+                        + " (" + kind + "): expected " + describe(edit.expected()) + ", found " + describe(current));
                 continue;
             }
-            destination.setItem(edit.slot(), edit.item());
+
+            inventory.setItem(edit.slot(), edit.item());
         }
 
-        if (kind == InventoryKind.MAIN) {
-            applyHeldSlot(player, pending.heldSlot());
-        }
-    }
-
-    private static String describe(@Nullable ItemStack item) {
-        return ItemStackSync.isEmpty(item)
-                ? "empty"
-                : item.getType() + " x" + item.getAmount();
-    }
-
-    private void applyHeldSlot(Player player,
-                               int heldSlot) {
-        if (heldSlot >= 0 && heldSlot < 9) {
+        if (kind == InventoryKind.MAIN && heldSlot >= 0 && heldSlot < 9) {
             player.getInventory().setHeldItemSlot(heldSlot);
         }
     }
 
-    private ItemStack[] captureLive(Player player,
-                                    InventoryKind kind) {
-        int size = kind == InventoryKind.MAIN
-                ? PlayerInventory.MAIN_SIZE
-                : PlayerInventory.ENDERCHEST_SIZE;
-
-        Inventory source = containerFor(player, kind);
-        ItemStack[] captured = new ItemStack[size];
-        int liveSize = Math.min(size, source.getSize());
-
-        for (int i = 0; i < liveSize; i++) {
-            captured[i] = ItemStackSync.clone(source.getItem(i));
-        }
-
-        return captured;
+    // runs 'action' where sessions live
+    private static <T> CompletableFuture<T> onGlobal(Supplier<CompletableFuture<T>> action) {
+        return CompletableFuture.supplyAsync(action, Scheduler::runGlobal)
+                .thenCompose(future -> future);
     }
 
-    // Internal session bookkeeping
-
-    private static final class Session {
-
-        sealed interface Backing {
-            record Live(Player player) implements Backing {}
-
-            record Offline(ItemStack[] items,
-                           ItemStack[] baseline,
-                           int heldSlot,
-                           Set<Integer> dirtySlots
-            ) implements Backing {}
-        }
-
-        private final SessionKey key;
-        private final PlayerInventoryRepository repository;
-        private final Runnable onBackingChanged;
-        private final List<Runnable> pendingOnLoad = new ArrayList<>();
-        private final Map<UUID, Consumer<InventoryHandle.SlotChange>> listeners = new ConcurrentHashMap<>();
-        private final Set<UUID> viewers = new HashSet<>();
-        private volatile Backing backing;
-        private boolean loading;
-
-        private Session(SessionKey key,
-                        PlayerInventoryRepository repository,
-                        Runnable onBackingChanged) {
-            this.key = key;
-            this.repository = repository;
-            this.onBackingChanged = onBackingChanged;
-        }
-
-        void acquire(UUID viewer) { viewers.add(viewer); }
-
-        /** @return true once this was the last viewer holding the session open */
-        boolean release(UUID viewer) {
-            viewers.remove(viewer);
-            return viewers.isEmpty();
-        }
-
-        boolean isUnused() { return viewers.isEmpty(); }
-
-        void addListener(UUID viewer,
-                         Consumer<InventoryHandle.SlotChange> listener) {
-            listeners.put(viewer, listener);
-        }
-
-        void removeListener(UUID viewer) {
-            listeners.remove(viewer);
-        }
-
-        void whenReady(Runnable action) {
-            if (backing != null) {
-                action.run();
-                return;
+    private static <T> void relay(CompletableFuture<T> from,
+                                  CompletableFuture<T> to) {
+        from.whenComplete((value, error) -> {
+            if (error != null) {
+                to.completeExceptionally(error);
+            } else {
+                to.complete(value);
             }
+        });
+    }
 
-            pendingOnLoad.add(action);
-
-            if (!loading) {
-                loading = true;
-                beginLoad();
-            }
+    private static @Nullable ItemStack sanitize(@Nullable ItemStack item) {
+        if (ItemStacks.isEmpty(item)) {
+            return null;
         }
 
-        private void beginLoad() {
-            Player online = Bukkit.getPlayer(key.target());
+        ItemStack copy = item.clone();
+        copy.setAmount(Math.clamp(copy.getAmount(), 1, copy.getMaxStackSize()));
 
-            if (online != null) {
-                complete(new Backing.Live(online));
+        return copy;
+    }
 
-                return;
-            }
-
-            int size = key.kind() == InventoryKind.MAIN ? PlayerInventory.MAIN_SIZE : PlayerInventory.ENDERCHEST_SIZE;
-
-            Scheduler.runAsync(() -> {
-                Optional<PlayerInventory> stored = repository.find(key.target());
-                ItemStack[] items = extract(stored, key.kind(), size);
-                int heldSlot = stored.map(PlayerInventory::heldSlot).orElse(0);
-
-                Scheduler.runGlobal(() -> {
-                    Player nowOnline = Bukkit.getPlayer(key.target());
-
-                    complete(nowOnline != null
-                            ? new Backing.Live(nowOnline)
-                            : new Backing.Offline(items, cloneArray(items), heldSlot, new HashSet<>()));
-                });
-            });
-        }
-
-        private void complete(Backing resolved) {
-            this.loading = false;
-            List<Runnable> ready = List.copyOf(pendingOnLoad);
-            pendingOnLoad.clear();
-            setBacking(resolved);
-            ready.forEach(Runnable::run);
-        }
-
-        private void setBacking(Backing backing) {
-            this.backing = backing;
-            onBackingChanged.run();
-        }
-
-        void adoptOffline(ItemStack[] items,
-                          int heldSlot) {
-            setBacking(new Backing.Offline(
-                    items,
-                    cloneArray(items),
-                    heldSlot, new HashSet<>()));
-            notifyFullRefresh(items);
-        }
-
-        void resumeLive(Player player,
-                        ItemStack[] actualContents) {
-            setBacking(new Backing.Live(player));
-            notifyFullRefresh(actualContents);
-        }
-
-        private static ItemStack[] extract(Optional<PlayerInventory> stored,
-                                           InventoryKind kind,
-                                           int size) {
-            if (stored.isEmpty()) {
-                return new ItemStack[size];
-            }
-
-            ItemStack[] source = kind == InventoryKind.MAIN
-                    ? stored.get().contents()
-                    : stored.get().enderChest();
-
-            return Arrays.copyOf(source, size);
-        }
-
-        void notifyChange(int slot,
-                          @Nullable ItemStack item,
-                          @Nullable UUID changedBy) {
-            InventoryHandle.SlotChange change = new InventoryHandle.SlotChange(slot, item, changedBy);
-
-            listeners.forEach((viewer, listener) -> {
-                if (!Objects.equals(viewer, changedBy)) {
-                    listener.accept(change);
-                }
-            });
-        }
-
-        void notifyFullRefresh(ItemStack[] items) {
-            for (int i = 0; i < items.length; i++) {
-                notifyChange(i, items[i], null);
-            }
-        }
+    private static String describe(@Nullable ItemStack item) {
+        return ItemStacks.isEmpty(item)
+                ? "empty"
+                : item.getType() + " x" + item.getAmount();
     }
 }

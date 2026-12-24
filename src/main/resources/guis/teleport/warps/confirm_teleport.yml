@@ -2,6 +2,8 @@
 # Docs: https://airdevelopment.gitbook.io/docs/
 
 settings:
+  # If disabled, it won't use confirmation when using /warp <name>
+  enabled: false
   title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Teleport</bold></gradient>"
   inventory:
     rows: 3
@@ -20,10 +22,10 @@ items:
     material: LIME_STAINED_GLASS_PANE
     display-name: "<green><bold>Confirm</bold>"
     lore:
-      - "<gray>Click to confirm and teleport to warp '%warp%'"
+      - "<gray>Click to confirm and teleport to warp '%name%'"
     actions:
       any:
-        - "[teleport] type:warp id:warp_id"
+        - "[teleport_warp]"
         - "[sound] $success"
         - "[close]"
 

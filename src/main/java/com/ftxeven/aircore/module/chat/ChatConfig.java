@@ -1,34 +1,39 @@
 package com.ftxeven.aircore.module.chat;
 
 import com.ftxeven.aircore.config.BaseConfig;
+import com.ftxeven.aircore.core.action.ActionList;
 import com.ftxeven.aircore.permission.Permissions;
+import com.ftxeven.aircore.service.text.TextRules;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.event.EventPriority;
 import org.bukkit.permissions.Permissible;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.NavigableMap;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 public final class ChatConfig extends BaseConfig {
 
     private volatile boolean enabled;
     private volatile General general;
-    private volatile Channels channels;
     private volatile Format format;
+    private volatile ChannelSettings channels;
     private volatile PlayerInput playerInput;
-    private volatile Mentions mentions;
+    private volatile MentionSettings mentions;
     private volatile Urls urls;
     private volatile Map<String, DisplayTag> displayTags;
-    private volatile Nicknames nicknames;
+    private volatile NicknameSettings nicknames;
     private volatile Filters filters;
-    private volatile Warnings warnings;
-    private volatile PrivateMessages privateMessages;
+    private volatile WarningSettings warnings;
+    private volatile MessageSettings privateMessages;
 
     public ChatConfig(JavaPlugin plugin) {
         super(plugin, "modules/chat.yml");
@@ -37,20 +42,20 @@ public final class ChatConfig extends BaseConfig {
     @Override
     protected void read(ConfigurationSection yaml) {
         enabled = getBoolean(yaml, "enabled", true);
-        general = readGeneral(yaml.getConfigurationSection("general"));
-        format = readFormat(yaml.getConfigurationSection("format"));
-        channels = readChannels(yaml.getConfigurationSection("channels"));
-        playerInput = readPlayerInput(yaml.getConfigurationSection("player-input"));
-        mentions = readMentions(yaml.getConfigurationSection("mentions"));
-        urls = readUrls(yaml.getConfigurationSection("urls"));
-        displayTags = readDisplayTags(yaml.getConfigurationSection("display-tags"));
-        nicknames = readNicknames(yaml.getConfigurationSection("nicknames"));
+        general = readGeneral(child(yaml, "general"));
+        format = readFormat(child(yaml, "format"));
+        channels = readChannels(child(yaml, "channels"));
+        playerInput = readPlayerInput(child(yaml, "player-input"));
+        mentions = readMentions(child(yaml, "mentions"));
+        urls = readUrls(child(yaml, "urls"));
+        displayTags = readDisplayTags(child(yaml, "display-tags"));
+        nicknames = readNicknames(child(yaml, "nicknames"));
 
-        ConfigurationSection moderation = orEmpty(yaml.getConfigurationSection("moderation"));
-        filters = readFilters(moderation.getConfigurationSection("filters"));
-        warnings = readWarnings(moderation.getConfigurationSection("warnings"));
+        ConfigurationSection moderation = child(yaml, "moderation");
+        filters = readFilters(child(moderation, "filters"));
+        warnings = readWarnings(child(moderation, "warnings"));
 
-        privateMessages = readPrivateMessages(yaml.getConfigurationSection("private-messages"));
+        privateMessages = readPrivateMessages(child(yaml, "private-messages"));
     }
 
     public boolean enabled() {
@@ -65,7 +70,7 @@ public final class ChatConfig extends BaseConfig {
         return format;
     }
 
-    public Channels channels() {
+    public ChannelSettings channels() {
         return channels;
     }
 
@@ -73,7 +78,7 @@ public final class ChatConfig extends BaseConfig {
         return playerInput;
     }
 
-    public Mentions mentions() {
+    public MentionSettings mentions() {
         return mentions;
     }
 
@@ -85,7 +90,7 @@ public final class ChatConfig extends BaseConfig {
         return displayTags;
     }
 
-    public Nicknames nicknames() {
+    public NicknameSettings nicknames() {
         return nicknames;
     }
 
@@ -93,26 +98,29 @@ public final class ChatConfig extends BaseConfig {
         return filters;
     }
 
-    public Warnings warnings() {
+    public WarningSettings warnings() {
         return warnings;
     }
 
-    public PrivateMessages privateMessages() {
+    public MessageSettings privateMessages() {
         return privateMessages;
+    }
+
+    // every action list in the file
+    Stream<ActionList> actions() {
+        return Stream.concat(
+                Stream.of(mentions.actions()),
+                warnings.steps().values().stream().flatMap(step -> Stream.of(step.actions(), step.staff())));
     }
 
     // Section readers
 
     private General readGeneral(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
         EventPriority priority = enumOr(sec, "event-priority", EventPriority.class, EventPriority.HIGH);
 
         // GUI chat prompts take their answer at LOWEST, so chat has to run after that
         if (priority == EventPriority.LOWEST) {
-            plugin.getLogger().warning(
-                    "'event-priority' in " + fileName() + " (general) can't be LOWEST - using LOW");
-
+            plugin.getLogger().warning("general.event-priority in " + fileName() + " can't be LOWEST, using LOW");
             priority = EventPriority.LOW;
         }
 
@@ -123,361 +131,194 @@ public final class ChatConfig extends BaseConfig {
     }
 
     private Format readFormat(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
         return new Format(
                 getBoolean(sec, "enabled", true),
                 readStringMap(sec.getConfigurationSection("templates")),
                 readStringMap(sec.getConfigurationSection("groups")));
     }
 
-    private Channels readChannels(ConfigurationSection sec) {
-        sec = orEmpty(sec);
+    private ChannelSettings readChannels(ConfigurationSection sec) {
+        ConfigurationSection definitions = child(sec, "definitions");
+        Map<String, Channel> read = new LinkedHashMap<>();
 
-        return new Channels(
+        for (String key : definitions.getKeys(false)) {
+            ConfigurationSection channel = child(definitions, key);
+
+            read.put(key, new Channel(
+                    getString(channel, "format", ""),
+                    optionalInt(channel, "radius", -1),
+                    channel.getString("prefix", ""),
+                    channel.getString("description", ""),
+                    optionalEnum(channel, "visibility", Visibility.class, Visibility.PUBLIC),
+                    optionalBoolean(channel, "announce-membership", false)));
+        }
+
+        return new ChannelSettings(
                 getBoolean(sec, "enabled", false),
                 getString(sec, "default", "global"),
                 getBoolean(sec, "remember-channel", true),
-                readChannelDefinitions(sec.getConfigurationSection("definitions")));
-    }
-
-    private Map<String, ChannelDefinition> readChannelDefinitions(ConfigurationSection sec) {
-        if (sec == null) {
-            return Map.of();
-        }
-
-        Map<String, ChannelDefinition> map = new LinkedHashMap<>();
-
-        for (String key : sec.getKeys(false)) {
-            ConfigurationSection ch = orEmpty(sec.getConfigurationSection(key));
-
-            map.put(key, new ChannelDefinition(
-                    getString(ch, "format", ""),
-                    optionalInt(ch, "radius", -1),
-                    ch.getString("prefix", ""),
-                    ch.getString("description", ""),
-                    optionalEnum(ch, "visibility", Visibility.class, Visibility.PUBLIC),
-                    optionalBoolean(ch, "announce-membership", false)));
-        }
-
-        return Collections.unmodifiableMap(map);
+                Collections.unmodifiableMap(read));
     }
 
     private PlayerInput readPlayerInput(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
         return new PlayerInput(
-                readInputToggle(sec.getConfigurationSection("signs")),
-                readInputToggle(sec.getConfigurationSection("anvil")),
-                readInputToggle(sec.getConfigurationSection("books")));
+                getBoolean(child(sec, "signs"), "enabled", false),
+                getBoolean(child(sec, "anvil"), "enabled", false),
+                getBoolean(child(sec, "books"), "enabled", false));
     }
 
-    private InputToggle readInputToggle(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
-        return new InputToggle(getBoolean(sec, "enabled", false));
-    }
-
-    private Mentions readMentions(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
-        return new Mentions(
+    private MentionSettings readMentions(ConfigurationSection sec) {
+        return new MentionSettings(
                 getBoolean(sec, "enabled", true),
                 getString(sec, "symbol", "@"),
                 getBoolean(sec, "case-sensitive", false),
                 getBoolean(sec, "allow-self-mention", false),
                 getBoolean(sec, "match-nicknames", false),
                 getString(sec, "format", ""),
-                readEveryone(sec.getConfigurationSection("everyone")),
-                readHere(sec.getConfigurationSection("here")),
-                readMentionComponents(sec.getConfigurationSection("components")));
+                readKeyword(child(sec, "everyone"), "everyone"),
+                readKeyword(child(sec, "here"), "here"),
+                readActions(sec, "actions"));
     }
 
-    private Everyone readEveryone(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
-        return new Everyone(
+    private Keyword readKeyword(ConfigurationSection sec,
+                                String fallback) {
+        return new Keyword(
                 getBoolean(sec, "enabled", true),
-                getString(sec, "keyword", "everyone"),
+                getString(sec, "keyword", fallback),
                 getString(sec, "format", ""));
-    }
-
-    private Here readHere(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
-        return new Here(
-                getBoolean(sec, "enabled", true),
-                getString(sec, "keyword", "here"),
-                getString(sec, "format", ""));
-    }
-
-    private MentionComponents readMentionComponents(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
-        return new MentionComponents(
-                readTextComponent(sec.getConfigurationSection("chat")),
-                readSoundComponent(sec.getConfigurationSection("sound")),
-                readTitleComponent(sec.getConfigurationSection("title")),
-                readTextComponent(sec.getConfigurationSection("subtitle")),
-                readTextComponent(sec.getConfigurationSection("actionbar")),
-                readBossbarComponent(sec.getConfigurationSection("bossbar")));
-    }
-
-    private TextComponent readTextComponent(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
-        return new TextComponent(
-                getBoolean(sec, "enabled", false),
-                sec.getString("text", ""));
-    }
-
-    private SoundComponent readSoundComponent(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
-        return new SoundComponent(
-                getBoolean(sec, "enabled", false),
-                sec.getString("key", ""),
-                getDouble(sec, "volume", 1.0),
-                getDouble(sec, "pitch", 1.0));
-    }
-
-    private TitleComponent readTitleComponent(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
-        return new TitleComponent(
-                getBoolean(sec, "enabled", false),
-                sec.getString("text", ""),
-                getInt(sec, "fade-in", 10),
-                getInt(sec, "stay", 40),
-                getInt(sec, "fade-out", 10));
-    }
-
-    private BossbarComponent readBossbarComponent(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
-        return new BossbarComponent(
-                getBoolean(sec, "enabled", false),
-                sec.getString("text", ""),
-                getInt(sec, "duration", 5),
-                sec.getString("color", "WHITE"),
-                sec.getString("overlay", "PROGRESS"),
-                getBoolean(sec, "countdown", false));
     }
 
     private Urls readUrls(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
         return new Urls(
                 getBoolean(sec, "enabled", true),
                 getString(sec, "format", ""));
     }
 
     private Map<String, DisplayTag> readDisplayTags(ConfigurationSection sec) {
-        if (sec == null) {
-            return Map.of();
-        }
-
-        Map<String, DisplayTag> map = new LinkedHashMap<>();
+        Map<String, DisplayTag> read = new LinkedHashMap<>();
 
         for (String key : sec.getKeys(false)) {
-            ConfigurationSection tag = orEmpty(sec.getConfigurationSection(key));
+            ConfigurationSection tag = child(sec, key);
+            int expires = tag.getInt("expires-after", 300);
 
-            map.put(key, new DisplayTag(
+            if (expires < 1) {
+                plugin.getLogger().warning("display-tags." + key + ".expires-after in " + fileName()
+                        + " must be at least 1, using 300");
+                expires = 300;
+            }
+
+            read.put(key, new DisplayTag(
                     getBoolean(tag, "enabled", true),
                     getStringList(tag, "triggers"),
                     optionalBoolean(tag, "case-sensitive", false),
                     getString(tag, "format", ""),
-                    tag.getString("gui", ""),
-                    readExpiresAfter(tag, key)));
+                    expires));
         }
 
-        return Collections.unmodifiableMap(map);
+        return Collections.unmodifiableMap(read);
     }
 
-    private int readExpiresAfter(ConfigurationSection tag,
-                                 String key) {
-        int seconds = tag.getInt("expires-after", 300);
-
-        if (seconds < 1) {
-            plugin.getLogger().warning(
-                    "'expires-after' for display tag '" + key + "' in " + fileName()
-                            + " (display-tags." + key + ") must be at least 1 - using 300");
-
-            return 300;
-        }
-
-        return seconds;
+    private NicknameSettings readNicknames(ConfigurationSection sec) {
+        return new NicknameSettings(
+                getString(sec, "prefix", "~"),
+                readTextRules(sec, 16, "^[a-zA-Z0-9_]+$"));
     }
 
     private Filters readFilters(ConfigurationSection sec) {
-        sec = orEmpty(sec);
+        ConfigurationSection caps = child(sec, "caps");
+        ConfigurationSection spam = child(sec, "spam");
+        ConfigurationSection advertising = child(sec, "advertising");
+        ConfigurationSection profanity = child(sec, "profanity");
+        ConfigurationSection unicode = child(sec, "unicode");
 
         return new Filters(
-                readCapsFilter(sec.getConfigurationSection("caps")),
-                readSpamFilter(sec.getConfigurationSection("spam")),
-                readAdvertisingFilter(sec.getConfigurationSection("advertising")),
-                readProfanityFilter(sec.getConfigurationSection("profanity")),
-                readUnicodeFilter(sec.getConfigurationSection("unicode")));
+                new Caps(
+                        getBoolean(caps, "enabled", false),
+                        getInt(caps, "threshold", 70),
+                        getInt(caps, "min-length", 6),
+                        enumOr(caps, "action", FilterAction.class, FilterAction.REPLACE)),
+                new Spam(
+                        getBoolean(spam, "enabled", false),
+                        getInt(spam, "window", 4),
+                        getInt(spam, "max-messages", 3),
+                        getBoolean(spam, "similarity-check", true),
+                        getInt(spam, "similarity-threshold", 80)),
+                new Advertising(
+                        getBoolean(advertising, "enabled", false),
+                        getBoolean(advertising, "block-ips", true),
+                        getBoolean(advertising, "block-domains", true),
+                        readPatternList(advertising, "patterns"),
+                        readPatternList(advertising, "whitelist")),
+                new Profanity(
+                        getBoolean(profanity, "enabled", false),
+                        getString(profanity, "words-file", "data/profanity.txt"),
+                        enumOr(profanity, "action", FilterAction.class, FilterAction.REPLACE),
+                        getString(profanity, "replacement", "*")),
+                new Unicode(
+                        getBoolean(unicode, "enabled", false),
+                        getBoolean(unicode, "allow-latin-extended", true),
+                        enumOr(unicode, "action", FilterAction.class, FilterAction.REPLACE)));
     }
 
-    private CapsFilter readCapsFilter(ConfigurationSection sec) {
-        sec = orEmpty(sec);
+    private WarningSettings readWarnings(ConfigurationSection sec) {
+        ConfigurationSection weights = child(sec, "weights");
+        Map<String, Integer> readWeights = new HashMap<>();
 
-        return new CapsFilter(
-                getBoolean(sec, "enabled", false),
-                getInt(sec, "threshold", 70),
-                getInt(sec, "min-length", 6),
-                enumOr(sec, "action", FilterAction.class, FilterAction.REPLACE));
-    }
+        for (String key : weights.getKeys(false)) {
+            readWeights.put(key.toLowerCase(Locale.ROOT), Math.max(0, weights.getInt(key, 1)));
+        }
 
-    private SpamFilter readSpamFilter(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
-        return new SpamFilter(
-                getBoolean(sec, "enabled", false),
-                getInt(sec, "window", 4),
-                getInt(sec, "max-messages", 3),
-                getBoolean(sec, "similarity-check", true),
-                getInt(sec, "similarity-threshold", 80));
-    }
-
-    private AdvertisingFilter readAdvertisingFilter(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
-        return new AdvertisingFilter(
-                getBoolean(sec, "enabled", false),
-                getBoolean(sec, "block-ips", true),
-                getBoolean(sec, "block-domains", true),
-                readPatternList(sec, "patterns"),
-                readPatternList(sec, "whitelist"));
-    }
-
-    private ProfanityFilter readProfanityFilter(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
-        return new ProfanityFilter(
-                getBoolean(sec, "enabled", false),
-                getString(sec, "words-file", "data/profanity.txt"),
-                enumOr(sec, "action", FilterAction.class, FilterAction.REPLACE),
-                getString(sec, "replacement", "*"));
-    }
-
-    private UnicodeFilter readUnicodeFilter(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
-        return new UnicodeFilter(
-                getBoolean(sec, "enabled", false),
-                getBoolean(sec, "allow-latin-extended", true),
-                enumOr(sec, "action", FilterAction.class, FilterAction.REPLACE));
-    }
-
-    private Warnings readWarnings(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
-        return new Warnings(
+        return new WarningSettings(
                 getBoolean(sec, "enabled", false),
                 getInt(sec, "reset-after", 600),
                 getInt(sec, "max-count", -1),
                 getBoolean(sec, "count-replacements", true),
-                readWarningWeights(sec.getConfigurationSection("weights")),
+                Map.copyOf(readWeights),
                 Math.max(0, getInt(sec, "repeat-last-step", 0)),
-                readWarningSteps(sec.getConfigurationSection("steps")));
+                readSteps(child(sec, "steps")));
     }
 
-    private Map<String, Integer> readWarningWeights(ConfigurationSection sec) {
-        if (sec == null) {
-            return Map.of();
-        }
-
-        Map<String, Integer> weights = new LinkedHashMap<>();
+    private NavigableMap<Integer, Step> readSteps(ConfigurationSection sec) {
+        NavigableMap<Integer, Step> steps = new TreeMap<>();
 
         for (String key : sec.getKeys(false)) {
-            int weight = sec.getInt(key, 1);
+            ConfigurationSection entry = child(sec, key);
+            Step step = new Step(
+                    readActions(entry, "actions"),
+                    readActions(entry, "staff"),
+                    optionalBoolean(entry, "reset-on-trigger", false));
 
-            if (weight < 0) {
-                plugin.getLogger().warning(
-                        "Warning weight for '" + key + "' in " + fileName()
-                                + " (moderation.warnings.weights) can't be negative - using 0");
-
-                weight = 0;
-            }
-
-            weights.put(key.toLowerCase(Locale.ROOT), weight);
-        }
-
-        return Collections.unmodifiableMap(weights);
-    }
-
-    private Map<Integer, WarningStep> readWarningSteps(ConfigurationSection sec) {
-        if (sec == null) {
-            return Map.of();
-        }
-
-        Map<Integer, WarningStep> steps = new LinkedHashMap<>();
-
-        for (String key : sec.getKeys(false)) {
-            int threshold;
-
-            try {
-                threshold = Integer.parseInt(key.trim());
-            } catch (NumberFormatException e) {
-                plugin.getLogger().warning(
-                        "Warning step key '" + key + "' in " + fileName()
-                                + " (moderation.warnings.steps) must be a whole number - skipping");
+            if (!key.matches("[1-9]\\d{0,8}") || step.actions().isEmpty() && step.staff().isEmpty()) {
+                plugin.getLogger().warning("Warning step '" + key + "' in " + fileName()
+                        + " needs a number above 0 and 'actions' or 'staff', skipping");
                 continue;
             }
 
-            if (threshold <= 0) {
-                plugin.getLogger().warning(
-                        "Warning step '" + key + "' in " + fileName()
-                                + " (moderation.warnings.steps) must be greater than 0 - skipping");
-                continue;
-            }
-
-            ConfigurationSection step = orEmpty(sec.getConfigurationSection(key));
-
-            List<String> message = readStringOrList(step, "message");
-            List<String> command = readStringOrList(step, "command");
-            List<String> notifyStaff = readStringOrList(step, "notify-staff");
-
-            if (message.isEmpty() && command.isEmpty() && notifyStaff.isEmpty()) {
-                plugin.getLogger().warning(
-                        "Warning step '" + key + "' in " + fileName()
-                                + " (moderation.warnings.steps) has nothing to do - skipping");
-                continue;
-            }
-
-            boolean resetOnTrigger = optionalBoolean(step, "reset-on-trigger", false);
-
-            steps.put(threshold, new WarningStep(message, command, notifyStaff, resetOnTrigger));
+            steps.put(Integer.parseInt(key), step);
         }
 
-        return Collections.unmodifiableMap(steps);
+        return Collections.unmodifiableNavigableMap(steps);
     }
 
-    private Nicknames readNicknames(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
-        var validation = readNameValidation(sec, 16, "^[a-zA-Z0-9_]+$");
-
-        return new Nicknames(
-                getString(sec, "prefix", "~"),
-                Math.max(1, validation.maxLength()),
-                validation.validationRegex(),
-                validation.blacklist(),
-                validation.extendProfanityWords());
-    }
-
-    private PrivateMessages readPrivateMessages(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
-        return new PrivateMessages(
+    private MessageSettings readPrivateMessages(ConfigurationSection sec) {
+        return new MessageSettings(
                 getBoolean(sec, "allow-self-message", false),
                 getInt(sec, "reply-expires-after", 60),
                 getBoolean(sec, "apply-cooldown", true),
                 getBoolean(sec, "apply-url-formatting", true),
                 getBoolean(sec, "apply-display-tags", true),
                 getBoolean(sec, "apply-filters", false));
+    }
+
+    private ActionList readActions(ConfigurationSection sec,
+                                   String path) {
+        return ActionList.read(sec.get(path), error -> plugin.getLogger().warning(
+                fileName() + " " + sec.getCurrentPath() + "." + path + ": " + error));
+    }
+
+    private static ConfigurationSection child(ConfigurationSection sec,
+                                              String path) {
+        return orEmpty(sec.getConfigurationSection(path));
     }
 
     // Section types
@@ -496,12 +337,12 @@ public final class ChatConfig extends BaseConfig {
         RESTRICTED
     }
 
-    public record ChannelDefinition(String format,
-                                    int radius,
-                                    String prefix,
-                                    String description,
-                                    Visibility visibility,
-                                    boolean announceMembership) {
+    public record Channel(String format,
+                          int radius,
+                          String prefix,
+                          String description,
+                          Visibility visibility,
+                          boolean announceMembership) {
 
         public boolean membersOnly() {
             return visibility != Visibility.PUBLIC;
@@ -512,75 +353,35 @@ public final class ChatConfig extends BaseConfig {
         }
     }
 
-    public record Channels(boolean enabled,
-                           String defaultChannel,
-                           boolean rememberChannel,
-                           Map<String, ChannelDefinition> definitions) {
+    public record ChannelSettings(boolean enabled,
+                                  String defaultChannel,
+                                  boolean remember,
+                                  Map<String, Channel> definitions) {
 
-        public List<String> joinableBy(Permissible sender) {
-            List<String> keys = new ArrayList<>();
-
-            for (String key : definitions.keySet()) {
-                if (Permissions.Access.hasChannel(sender, key)) {
-                    keys.add(key);
-                }
-            }
-
-            return keys;
+        public List<String> joinableBy(Permissible who) {
+            return definitions.keySet().stream()
+                    .filter(key -> Permissions.Access.hasChannel(who, key))
+                    .toList();
         }
     }
 
-    public record InputToggle(boolean enabled) {}
+    public record PlayerInput(boolean signs,
+                              boolean anvil,
+                              boolean books) {}
 
-    public record PlayerInput(InputToggle signs,
-                              InputToggle anvil,
-                              InputToggle books) {}
+    public record Keyword(boolean enabled,
+                          String word,
+                          String format) {}
 
-    public record TextComponent(boolean enabled,
-                                String text) {}
-
-    public record SoundComponent(boolean enabled,
-                                 String key,
-                                 double volume,
-                                 double pitch) {}
-
-    public record TitleComponent(boolean enabled,
-                                 String text,
-                                 int fadeIn,
-                                 int stay,
-                                 int fadeOut) {}
-
-    public record BossbarComponent(boolean enabled,
-                                   String text,
-                                   int duration,
-                                   String color,
-                                   String overlay,
-                                   boolean countdown) {}
-
-    public record MentionComponents(TextComponent chat,
-                                    SoundComponent sound,
-                                    TitleComponent title,
-                                    TextComponent subtitle,
-                                    TextComponent actionbar,
-                                    BossbarComponent bossbar) {}
-
-    public record Everyone(boolean enabled,
-                           String keyword,
-                           String format) {}
-
-    public record Here(boolean enabled,
-                       String keyword,
-                       String format) {}
-
-    public record Mentions(boolean enabled,
-                           String symbol,
-                           boolean caseSensitive,
-                           boolean allowSelfMention,
-                           boolean matchNicknames,
-                           String format,
-                           Everyone everyone,
-                           Here here,
-                           MentionComponents components) {}
+    public record MentionSettings(boolean enabled,
+                                  String symbol,
+                                  boolean caseSensitive,
+                                  boolean allowSelfMention,
+                                  boolean matchNicknames,
+                                  String format,
+                                  Keyword everyone,
+                                  Keyword here,
+                                  ActionList actions) {}
 
     public record Urls(boolean enabled,
                        String format) {}
@@ -589,76 +390,62 @@ public final class ChatConfig extends BaseConfig {
                              List<String> triggers,
                              boolean caseSensitive,
                              String format,
-                             String gui,
-                             int expiresAfter) {
+                             int expiresAfter) {}
 
-        public boolean hasGui() {
-            return gui != null && !gui.isBlank();
-        }
-    }
+    public record NicknameSettings(String prefix,
+                                   TextRules rules) {}
 
     public enum FilterAction {
         REPLACE,
         BLOCK
     }
 
-    public record CapsFilter(boolean enabled,
-                             int threshold,
-                             int minLength,
-                             FilterAction action) {}
+    public record Caps(boolean enabled,
+                       int threshold,
+                       int minLength,
+                       FilterAction action) {}
 
-    public record SpamFilter(boolean enabled,
-                             int window,
-                             int maxMessages,
-                             boolean similarityCheck,
-                             int similarityThreshold) {}
+    public record Spam(boolean enabled,
+                       int window,
+                       int maxMessages,
+                       boolean similarityCheck,
+                       int similarityThreshold) {}
 
-    public record AdvertisingFilter(boolean enabled,
-                                    boolean blockIps,
-                                    boolean blockDomains,
-                                    List<Pattern> patterns,
-                                    List<Pattern> whitelist) {}
+    public record Advertising(boolean enabled,
+                              boolean blockIps,
+                              boolean blockDomains,
+                              List<Pattern> patterns,
+                              List<Pattern> whitelist) {}
 
-    public record ProfanityFilter(boolean enabled,
-                                  String wordsFile,
-                                  FilterAction action,
-                                  String replacement) {}
+    public record Profanity(boolean enabled,
+                            String wordsFile,
+                            FilterAction action,
+                            String replacement) {}
 
-    public record UnicodeFilter(boolean enabled,
-                                boolean allowLatinExtended,
-                                FilterAction action) {}
+    public record Unicode(boolean enabled,
+                          boolean allowLatinExtended,
+                          FilterAction action) {}
 
-    public record WarningStep(List<String> message,
-                              List<String> command,
-                              List<String> notifyStaff,
-                              boolean resetOnTrigger) {}
+    public record Filters(Caps caps,
+                          Spam spam,
+                          Advertising advertising,
+                          Profanity profanity,
+                          Unicode unicode) {}
 
-    public record Warnings(boolean enabled,
-                           int resetAfter,
-                           int maxCount,
-                           boolean countReplacements,
-                           Map<String, Integer> weights,
-                           int repeatLastStep,
-                           Map<Integer, WarningStep> steps) {
+    // 'actions' run for the offender, 'staff' once for every staff member online
+    public record Step(ActionList actions,
+                       ActionList staff,
+                       boolean resetOnTrigger) {}
 
-        public int weightFor(String filterName) {
-            return weights.getOrDefault(filterName, 1);
-        }
-    }
+    public record WarningSettings(boolean enabled,
+                                  int resetAfter,
+                                  int maxCount,
+                                  boolean countReplacements,
+                                  Map<String, Integer> weights,
+                                  int repeatLastStep,
+                                  NavigableMap<Integer, Step> steps) {}
 
-    public record Filters(CapsFilter caps,
-                          SpamFilter spam,
-                          AdvertisingFilter advertising,
-                          ProfanityFilter profanity,
-                          UnicodeFilter unicode) {}
-
-    public record Nicknames(String prefix,
-                            int maxLength,
-                            Pattern validationRegex,
-                            List<Pattern> blacklist,
-                            boolean extendProfanityWords) {}
-
-    public record PrivateMessages(boolean allowSelfMessage,
+    public record MessageSettings(boolean allowSelfMessage,
                                   int replyExpiresAfter,
                                   boolean applyCooldown,
                                   boolean applyUrlFormatting,

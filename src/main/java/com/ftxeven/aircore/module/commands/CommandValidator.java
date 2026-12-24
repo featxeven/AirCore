@@ -1,11 +1,13 @@
 package com.ftxeven.aircore.module.commands;
 
 import com.ftxeven.aircore.core.action.ActionEngine;
+import com.ftxeven.aircore.core.action.ActionList;
 import com.ftxeven.aircore.core.command.argument.DurationUnits;
 import com.ftxeven.aircore.core.condition.ExprEvaluator;
 import com.ftxeven.aircore.core.gui.action.ActionArgs;
+import com.ftxeven.aircore.gui.action.GuiActions;
+import com.ftxeven.aircore.module.ModuleContext;
 import com.ftxeven.aircore.module.announcements.AnnouncementsModule;
-import com.ftxeven.aircore.module.commands.CustomCommandsConfig.ActionNode;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.ArgDef;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.ArgType;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.CommandDef;
@@ -13,14 +15,12 @@ import com.ftxeven.aircore.module.commands.CustomCommandsConfig.ItemRule;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.Requirement;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.Sender;
 import com.ftxeven.aircore.module.economy.EconomyModule;
-import com.ftxeven.aircore.module.variables.VariableWrite;
 import com.ftxeven.aircore.module.variables.VariablesConfig.VariableDefinition;
-import com.ftxeven.aircore.module.variables.VariablesConfig.VariableScope;
 import com.ftxeven.aircore.module.variables.VariablesModule;
+import com.ftxeven.aircore.service.item.ItemMatcher;
 import org.bukkit.Material;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -35,18 +35,9 @@ import java.util.regex.Pattern;
 // cross-checks a command against what it refers to
 final class CommandValidator {
 
-    record Environment(Map<String, String> builtinLabels,
-                       DurationUnits durations,
-                       Predicate<String> actionExists,
-                       Predicate<String> guiEnabled,
-                       VariablesModule variables,
-                       AnnouncementsModule announcements,
-                       EconomyModule economy) {}
-
     // %arg_<name>%, %arg_<name>_<suffix>% and %arg_<name>:<papi>%
     private static final Pattern ARG_REF = Pattern.compile("%arg_([^%:\\s]+)(:[^%]*)?%");
     private static final Pattern ILLEGAL_LABEL = Pattern.compile("[/:\\s]");
-    private static final List<String> WRITES = List.of("set", "add", "subtract", "reset", "toggle");
 
     // what the arg has to be for each %arg_<name>_<suffix>%
     private static final Map<String, Predicate<ArgType>> SUFFIXES = Map.of(
@@ -58,100 +49,81 @@ final class CommandValidator {
             "set", type -> true,
             "ticks", type -> type == ArgType.DURATION);
 
-    private final Environment environment;
+    private final ModuleContext context;
+    private final EconomyModule economy;
+    private final VariablesModule variables;
+    private final AnnouncementsModule announcements;
+    private final DurationUnits durations;
 
-    CommandValidator(Environment environment) {
-        this.environment = environment;
+    CommandValidator(ModuleContext context,
+                     EconomyModule economy,
+                     VariablesModule variables,
+                     AnnouncementsModule announcements,
+                     DurationUnits durations) {
+        this.context = context;
+        this.economy = economy;
+        this.variables = variables;
+        this.announcements = announcements;
+        this.durations = durations;
     }
-
-    // Labels
-
-    // takes def's labels in 'claimed' (label -> owner) unless one is already taken, in which case nothing is taken
-    List<String> claim(CommandDef def,
-                       Map<String, String> claimed) {
-        List<String> conflicts = new ArrayList<>();
-
-        for (String label : labels(def)) {
-            String owner = claimed.get(label);
-
-            if (owner != null) {
-                conflicts.add("label '" + label + "' is already used by " + owner);
-            }
-        }
-
-        if (conflicts.isEmpty()) {
-            String owner = "custom command '" + def.path() + "'";
-
-            labels(def).forEach(label -> claimed.put(label, owner));
-        }
-
-        return conflicts;
-    }
-
-    private static Set<String> labels(CommandDef def) {
-        Set<String> labels = new LinkedHashSet<>();
-
-        labels.add(def.name());
-        labels.addAll(def.aliases());
-
-        return labels;
-    }
-
-    // Content
 
     List<String> check(CommandDef def) {
         Set<String> errors = new LinkedHashSet<>();
         Map<String, ArgDef> args = new LinkedHashMap<>();
 
-        for (ArgDef arg : def.args()) {
-            args.putIfAbsent(arg.name().toLowerCase(Locale.ROOT), arg);
-        }
+        def.args().forEach(arg -> args.putIfAbsent(arg.name().toLowerCase(Locale.ROOT), arg));
 
-        for (String label : labels(def)) {
+        for (String label : def.labels()) {
             if (ILLEGAL_LABEL.matcher(label).find()) {
                 errors.add("label '" + label + "' can't contain '/', ':' or spaces");
             }
         }
 
-        checkRequirements(def.requirements(), def.sender(), args, errors);
+        checkRequirements(def, args, errors);
         checkDefaults(def, errors);
-        checkActions(def.actions(), def.sender(), args, errors);
+        checkActions(def, args, errors);
 
         return List.copyOf(errors);
     }
 
+    // takes def's labels for itself, unless one is already taken, in which case none are
+    List<String> claim(CommandDef def,
+                       Map<String, String> claimed) {
+        List<String> conflicts = def.labels().stream()
+                .filter(claimed::containsKey)
+                .map(label -> "label '" + label + "' is already used by " + claimed.get(label))
+                .toList();
+
+        if (conflicts.isEmpty()) {
+            def.labels().forEach(label -> claimed.put(label, "custom command '" + def.path() + "'"));
+        }
+
+        return conflicts;
+    }
+
     // Requirements
 
-    private void checkRequirements(List<Requirement> requirements,
-                                   Sender sender,
+    private void checkRequirements(CommandDef def,
                                    Map<String, ArgDef> args,
                                    Set<String> errors) {
-        for (Requirement requirement : requirements) {
-            List<String> message = requirement.message();
-
-            if (message != null) {
-                for (String line : message) {
-                    checkRefs(line, args, errors);
-                }
+        for (Requirement requirement : def.requirements()) {
+            if (requirement.message() != null) {
+                checkRefs(requirement.message(), args, errors);
             }
 
             switch (requirement) {
-                case Requirement.Conditions conditions -> {
-                    for (String line : conditions.conditions()) {
-                        checkRefs(line, args, errors);
-                    }
-                }
+                case Requirement.Conditions check -> checkRefs(check.conditions(), args, errors);
                 case Requirement.Money money -> {
-                    checkPlayerOnly("money", sender, errors);
-                    checkMoney(money, args, errors);
+                    checkPlayerOnly("money", def.sender(), errors);
+                    checkAmount(money.amount(), args, errors);
 
-                    if (!environment.economy().enabled()) {
+                    if (!economy.enabled()) {
                         errors.add("a 'money' requirement needs the economy module, which is disabled in modules/economy.yml");
                     }
                 }
                 case Requirement.Items items -> {
-                    checkPlayerOnly("items", sender, errors);
-                    checkItems(items, errors);
+                    checkPlayerOnly("items", def.sender(), errors);
+                    checkMaterials(items.items(), errors);
                 }
             }
         }
@@ -166,13 +138,11 @@ final class CommandValidator {
         }
     }
 
-    private void checkMoney(Requirement.Money money,
-                            Map<String, ArgDef> args,
-                            Set<String> errors) {
-        String amount = money.amount();
-
-        if (amount.indexOf('%') >= 0) {
-            checkRefs(amount, args, errors);
+    private void checkAmount(String amount,
+                             Map<String, ArgDef> args,
+                             Set<String> errors) {
+        if (amount.contains("%")) {
+            checkRefs(List.of(amount), args, errors);
             return;
         }
 
@@ -183,10 +153,10 @@ final class CommandValidator {
         }
     }
 
-    private void checkItems(Requirement.Items items,
-                            Set<String> errors) {
-        for (ItemRule rule : items.items()) {
-            for (String material : rule.match().materials()) {
+    private static void checkMaterials(List<ItemRule> items,
+                                       Set<String> errors) {
+        for (ItemRule rule : items) {
+            for (String material : rule.match().get(ItemMatcher.Criterion.MATERIALS)) {
                 if (Material.getMaterial(material.toUpperCase(Locale.ROOT)) == null) {
                     errors.add("unknown material '" + material + "' in an items requirement");
                 }
@@ -194,7 +164,7 @@ final class CommandValidator {
         }
     }
 
-    // a default is read like a typed value (a DURATION's in seconds), unless it needs the server to resolve
+    // a default is read like a typed value (a DURATION's in seconds), unless it needs the server
     private void checkDefaults(CommandDef def,
                                Set<String> errors) {
         for (ArgDef arg : def.args()) {
@@ -202,13 +172,13 @@ final class CommandValidator {
 
             if (fallback == null
                     || fallback.isBlank()
-                    || fallback.indexOf('%') >= 0
+                    || fallback.contains("%")
                     || arg.type().isPlayer()
                     || arg.type() == ArgType.WORLD) {
                 continue;
             }
 
-            if (ArgParser.readText(arg, fallback, environment.durations(), true) == null) {
+            if (ArgParser.readText(arg, fallback, durations, true) == null) {
                 errors.add("arg '" + arg.name() + "' has a default '" + fallback + "' that isn't valid for its type or min/max"
                         + (arg.type() == ArgType.DURATION ? " (a DURATION default is a number of seconds)" : ""));
             }
@@ -217,48 +187,47 @@ final class CommandValidator {
 
     // Actions
 
-    private void checkActions(List<ActionNode> nodes,
-                              Sender sender,
+    private void checkActions(CommandDef def,
                               Map<String, ArgDef> args,
                               Set<String> errors) {
-        for (ActionNode node : nodes) {
+        context.actions().check(def.actions(), errors::add);
+
+        def.actions().walk(node -> {
             switch (node) {
-                case ActionNode.Line line -> checkLine(line.raw(), sender, args, errors);
-                case ActionNode.Conditional conditional -> {
-                    for (String condition : conditional.conditions()) {
-                        checkRefs(condition, args, errors);
-                    }
+                case ActionList.Line line -> checkLine(line.raw(), def.sender(), args, errors);
+                case ActionList.When when -> {
+                    checkRefs(when.conditions(), args, errors);
 
-                    checkActions(conditional.actions(), sender, args, errors);
-                    checkActions(conditional.orElse(), sender, args, errors);
-                }
-                case ActionNode.Each each -> {
-                    checkEach(each, args, errors);
-                    checkActions(each.actions(), sender, args, errors);
-                }
-                case ActionNode.Random random -> {
-                    for (ActionNode.Branch branch : random.branches()) {
-                        for (String condition : branch.conditions()) {
-                            checkRefs(condition, args, errors);
-                        }
-
-                        checkActions(branch.actions(), sender, args, errors);
+                    if (when.then().isEmpty() && when.otherwise().isEmpty()) {
+                        errors.add("a 'conditions' block needs 'actions' and/or 'else'");
                     }
                 }
+                case ActionList.Random random -> {
+                    if (random.branches().isEmpty()) {
+                        errors.add("'random' needs a list of weighted branches");
+                    }
+
+                    random.branches().forEach(branch -> checkRefs(branch.conditions(), args, errors));
+                }
+                case ActionList.Each each -> checkEach(each, args, errors);
             }
-        }
+        });
     }
 
-    private void checkEach(ActionNode.Each each,
-                           Map<String, ArgDef> args,
-                           Set<String> errors) {
-        ArgDef arg = args.get(each.arg().toLowerCase(Locale.ROOT));
+    private static void checkEach(ActionList.Each each,
+                                  Map<String, ArgDef> args,
+                                  Set<String> errors) {
+        ArgDef arg = args.get(each.members().toLowerCase(Locale.ROOT));
 
         if (arg == null) {
-            errors.add("'each: " + each.arg() + "' has no matching arg" + knownArgs(args));
+            errors.add("'each: " + each.members() + "' has no matching arg" + knownArgs(args));
         } else if (!arg.type().isPlayer()) {
             errors.add("'each: " + arg.name() + "' needs a player arg (ONLINE_PLAYER or DATABASE_PLAYER), but it is "
                     + arg.type());
+        }
+
+        if (each.actions().isEmpty()) {
+            errors.add("'each: " + each.members() + "' has no actions");
         }
     }
 
@@ -266,18 +235,12 @@ final class CommandValidator {
                            Sender sender,
                            Map<String, ArgDef> args,
                            Set<String> errors) {
-        checkRefs(raw, args, errors);
+        checkRefs(List.of(raw), args, errors);
 
         ActionEngine.Line line = ActionEngine.Line.target(raw);
 
         if (line == null) {
-            errors.add("malformed action '" + raw + "' - expected it to start with '[key]'");
-            return;
-        }
-
-        if (!environment.actionExists().test(line.key())) {
-            errors.add("unknown action '[" + line.key() + "]'");
-            return;
+            return; // the engine reports it
         }
 
         switch (line.key()) {
@@ -291,19 +254,15 @@ final class CommandValidator {
     }
 
     // a TEXT arg is the rest of the line, so inside [console] it could carry a whole command
-    private void checkConsole(String text,
-                              Map<String, ArgDef> args,
-                              Set<String> errors) {
+    private static void checkConsole(String text,
+                                     Map<String, ArgDef> args,
+                                     Set<String> errors) {
         Matcher matcher = ARG_REF.matcher(text);
 
         while (matcher.find()) {
-            if (matcher.group(2) != null) {
-                continue;
-            }
-
             ArgDef arg = args.get(matcher.group(1).toLowerCase(Locale.ROOT));
 
-            if (arg != null && arg.type() == ArgType.TEXT) {
+            if (matcher.group(2) == null && arg != null && arg.type() == ArgType.TEXT) {
                 errors.add("[console] can't use %arg_" + matcher.group(1) + "%, a TEXT arg can carry a whole command "
                         + "(use a STRING arg)");
             }
@@ -315,72 +274,30 @@ final class CommandValidator {
         String gui = ActionArgs.parse(params).get("gui");
 
         if (gui == null || gui.isBlank()) {
-            errors.add("[open] action requires 'gui:<id>'");
-            return;
-        }
-
-        if (gui.indexOf('%') < 0 && !environment.guiEnabled().test(gui)) {
-            errors.add("[open] action points at gui '" + gui + "', which isn't a registered/enabled GUI");
+            errors.add("[open] requires 'gui:<id>'");
+        } else if (!gui.contains("%") && !GuiActions.enabled(context.plugin().guis().guis(), gui)) {
+            errors.add("[open] points at gui '" + gui + "', which isn't a registered and enabled GUI");
         }
     }
 
     private void checkVariable(String params,
                                Sender sender,
                                Set<String> errors) {
+        Optional<String> problem = variables.problem(params, null);
+
+        if (problem.isPresent()) {
+            errors.add("[variable] " + problem.get());
+            return;
+        }
+
         Map<String, String> tokens = ActionArgs.parse(params);
         String key = tokens.get("key");
 
-        if (key == null || key.isBlank()) {
-            errors.add("[variable] action requires 'key:<variable>'");
-            return;
+        if (sender == Sender.CONSOLE
+                && !tokens.containsKey("target")
+                && variables.definition(key).map(VariableDefinition::isPlayer).orElse(false)) {
+            errors.add("[variable] '" + key + "' belongs to a player, so the console needs a 'target:'");
         }
-
-        if (key.indexOf('%') >= 0) {
-            return;
-        }
-
-        Optional<VariableDefinition> definition = environment.variables().definition(key);
-
-        if (definition.isEmpty()) {
-            errors.add("[variable] action references unknown variable '" + key + "'");
-            return;
-        }
-
-        if (WRITES.stream().filter(tokens::containsKey).count() != 1) {
-            errors.add("[variable] action requires exactly one of 'set:', 'add:', 'subtract:', 'reset:true' or 'toggle:true'");
-            return;
-        }
-
-        // a player variable belongs to the target, or to the sender (who can't be the console); a global one to nobody
-        boolean owned = tokens.containsKey("target")
-                || (definition.get().scope() == VariableScope.PLAYER && sender != Sender.CONSOLE);
-
-        environment.variables().refusal(key, owned, probe(tokens)).ifPresent(reason ->
-                errors.add("[variable] action can't write '" + key + "': " + reason));
-    }
-
-    // the write as far as it is known when the file loads. A value with a placeholder in it is only known when the
-    // command runs: a reset (valid for every type) then stands in, so that who owns the variable is still checked
-    private static VariableWrite probe(Map<String, String> tokens) {
-        String set = tokens.get("set");
-        String add = tokens.get("add");
-        String subtract = tokens.get("subtract");
-
-        if (set != null && set.indexOf('%') < 0) {
-            return new VariableWrite.Set(set);
-        }
-
-        if (add != null && add.indexOf('%') < 0) {
-            return new VariableWrite.Add(ExprEvaluator.parseNumber(add));
-        }
-
-        if (subtract != null && subtract.indexOf('%') < 0) {
-            return new VariableWrite.Subtract(ExprEvaluator.parseNumber(subtract));
-        }
-
-        return tokens.containsKey("toggle")
-                ? new VariableWrite.Toggle()
-                : new VariableWrite.Reset();
     }
 
     private void checkAnnounce(String params,
@@ -388,27 +305,26 @@ final class CommandValidator {
         String id = ActionArgs.parse(params).get("id");
 
         if (id == null || id.isBlank()) {
-            errors.add("[announce] action requires 'id:<announcement>'");
-            return;
-        }
-
-        if (id.indexOf('%') < 0 && !environment.announcements().keys().contains(id)) {
-            errors.add("[announce] action references unknown announcement '" + id + "'");
+            errors.add("[announce] requires 'id:<announcement>'");
+        } else if (!id.contains("%") && !announcements.keys().contains(id)) {
+            errors.add("[announce] references unknown announcement '" + id + "'");
         }
     }
 
     // %arg_x% references
 
-    private void checkRefs(String text,
-                           Map<String, ArgDef> args,
-                           Set<String> errors) {
-        Matcher matcher = ARG_REF.matcher(text);
+    private static void checkRefs(List<String> texts,
+                                  Map<String, ArgDef> args,
+                                  Set<String> errors) {
+        for (String text : texts) {
+            Matcher matcher = ARG_REF.matcher(text);
 
-        while (matcher.find()) {
-            String problem = refProblem(matcher.group(1), matcher.group(2) != null, args);
+            while (matcher.find()) {
+                String problem = refProblem(matcher.group(1), matcher.group(2) != null, args);
 
-            if (problem != null) {
-                errors.add(problem);
+                if (problem != null) {
+                    errors.add(problem);
+                }
             }
         }
     }
@@ -421,8 +337,7 @@ final class CommandValidator {
 
         if (exact != null) {
             return papi && !exact.type().isPlayer()
-                    ? "placeholder %arg_" + body + ":...% needs a player arg (ONLINE_PLAYER or DATABASE_PLAYER), but '"
-                      + exact.name() + "' is " + exact.type()
+                    ? "placeholder %arg_" + body + ":...% needs a player arg, but '" + exact.name() + "' is " + exact.type()
                     : null;
         }
 
@@ -448,14 +363,8 @@ final class CommandValidator {
     }
 
     private static String knownArgs(Map<String, ArgDef> args) {
-        if (args.isEmpty()) {
-            return " (the command has no args)";
-        }
-
-        List<String> names = new ArrayList<>(args.size());
-
-        args.values().forEach(arg -> names.add(arg.name()));
-
-        return " (args: " + String.join(", ", names) + ")";
+        return args.isEmpty()
+                ? " (the command has no args)"
+                : " (args: " + String.join(", ", args.keySet()) + ")";
     }
 }

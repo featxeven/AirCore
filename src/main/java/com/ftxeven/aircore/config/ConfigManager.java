@@ -18,14 +18,24 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
+// every YAML file the plugin reads: loaded in the order they are registered, lang last
 public final class ConfigManager {
 
-    // Folders of modules/ where nothing is looked up by file name: bundled files only fill them while they don't exist
+    // folders of modules/ where nothing is looked up by file name: bundled files only fill them while they don't exist
     private static final Set<String> SEEDED_FOLDERS = Set.of("announcements", "commands", "placeholders", "variables");
 
+    @FunctionalInterface
+    private interface Loader {
+        void load() throws Exception;
+    }
+
+    private record Source(String name,
+                          Loader loader) {}
+
     private final JavaPlugin plugin;
-    private final List<BaseConfig> configs = new ArrayList<>();
+    private final List<Source> sources = new ArrayList<>();
 
     private final MainConfig main;
     private final StorageConfig storage;
@@ -70,40 +80,33 @@ public final class ConfigManager {
         events = register(new EventsConfig(plugin));
         afk = register(new AfkConfig(plugin));
 
-        announcements = new AnnouncementsConfig(plugin);
-        placeholders = new PlaceholdersConfig(plugin);
-        variables = new VariablesConfig(plugin);
-        customCommands = new CustomCommandsConfig(plugin);
+        announcements = register(new AnnouncementsConfig(plugin),
+                AnnouncementsConfig.FOLDER, AnnouncementsConfig::load);
+        placeholders = register(new PlaceholdersConfig(plugin),
+                PlaceholdersConfig.FOLDER, PlaceholdersConfig::load);
+        variables = register(new VariablesConfig(plugin),
+                VariablesConfig.FOLDER, VariablesConfig::load);
+        customCommands = register(new CustomCommandsConfig(plugin),
+                CustomCommandsConfig.FOLDER, CustomCommandsConfig::load);
     }
 
+    // false when anything failed, the rest still loads
     public boolean load() {
         new ResourceExtractor(plugin).extract("modules/", SEEDED_FOLDERS);
 
         boolean ok = true;
 
-        for (BaseConfig config : configs) {
-            ok &= tryLoad(config.fileName(), config::load);
+        for (Source source : sources) {
+            ok &= tryLoad(source.name(), source.loader());
         }
 
-        ok &= tryLoad(AnnouncementsConfig.FOLDER, announcements::load);
-        ok &= tryLoad(PlaceholdersConfig.FOLDER, placeholders::load);
-        ok &= tryLoad(VariablesConfig.FOLDER, variables::load);
-        ok &= tryLoad(CustomCommandsConfig.FOLDER, customCommands::load);
-
-        // lang needs general.lang/items-lang out of config.yml, so it loads last
+        // lang needs general.lang and items-lang out of config.yml, so it loads last
         if (main.general() == null) {
-            plugin.getLogger().severe(
-                    "Skipping lang load, " + main.fileName() + " never loaded successfully"
-            );
+            plugin.getLogger().severe("Skipping lang load, " + main.fileName() + " never loaded successfully");
             return false;
         }
 
-        try {
-            lang.load(main.general().lang(), main.general().itemsLang());
-        } catch (Exception e) {
-            plugin.getLogger().severe("Failed to load lang files: " + e.getMessage());
-            ok = false;
-        }
+        ok &= tryLoad("lang files", () -> lang.load(main.general().lang(), main.general().itemsLang()));
 
         return ok;
     }
@@ -192,14 +195,23 @@ public final class ConfigManager {
         return customCommands;
     }
 
+    // Internals
+
     private <T extends BaseConfig> T register(T config) {
-        configs.add(config);
+        return register(config, config.fileName(), BaseConfig::load);
+    }
+
+    private <T> T register(T config,
+                           String name,
+                           Consumer<T> loader) {
+        sources.add(new Source(name, () -> loader.accept(config)));
         return config;
     }
 
-    private boolean tryLoad(String name, Runnable loader) {
+    private boolean tryLoad(String name,
+                            Loader loader) {
         try {
-            loader.run();
+            loader.load();
             return true;
         } catch (Exception e) {
             plugin.getLogger().severe("Failed to load " + name + ": " + e.getMessage());

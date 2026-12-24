@@ -26,7 +26,7 @@ items:
       - "<gray>Tax: <red>%tax_plain%"
     actions:
       any:
-        - "[item] type:sell scope:selected"
+        - "[sell]"
         - "=can:sell [sound] $success"
         - "[back]"
 

@@ -47,7 +47,7 @@ items:
 #   actions:
 #     left:
 #       # You can include gui:... param if you want to add a 'confirm' GUI before teleporting.
-#       - "[teleport] type:warp id:warp_id"
+#       - "[teleport_warp] id:warp_id"
 #       - "[sound] $success"
 #       - "[close]"
     priority:

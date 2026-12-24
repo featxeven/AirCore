@@ -33,8 +33,8 @@ public final class GuiActions {
 
     public static void register(PluginGuiManager guis) {
         Actions actions = guis.guis().actions();
-        ConfirmGates gates = new ConfirmGates(guis.configs());
-        PlayerLookup players = new PlayerLookup(guis.services().players(), guis.configs()::main);
+        ConfirmGates gates = new ConfirmGates(guis.services().notices());
+        PlayerLookup players = new PlayerLookup(guis.services().profiles(), guis.configs()::main);
 
         actions.register("filter", cycler(guis, GuiCyclers.Kind.FILTER))
                 .register("sort", cycler(guis, GuiCyclers.Kind.SORT))
@@ -160,9 +160,9 @@ public final class GuiActions {
                      String guiId,
                      String params,
                      Map<String, Object> attributes) {
-        if (!enabled(context.manager(), guiId)) {
+        if (context.manager().definition(guiId).isEmpty()) {
             context.logger().warning("An action on " + context.origin() + " leads to GUI '" + guiId
-                    + "', which isn't loaded and enabled");
+                    + "', which isn't loaded");
             return;
         }
 

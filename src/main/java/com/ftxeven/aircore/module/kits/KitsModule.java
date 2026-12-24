@@ -1,46 +1,61 @@
 package com.ftxeven.aircore.module.kits;
 
-import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.database.cache.CacheManager;
+import com.ftxeven.aircore.database.repository.CooldownRepository;
+import com.ftxeven.aircore.model.Cooldown;
 import com.ftxeven.aircore.model.CooldownScope;
 import com.ftxeven.aircore.model.Kit;
+import com.ftxeven.aircore.model.PlayerProfile;
+import com.ftxeven.aircore.module.ModuleContext;
+import com.ftxeven.aircore.module.PluginModule;
+import com.ftxeven.aircore.permission.PermissionTiers;
 import com.ftxeven.aircore.permission.Permissions;
-import com.ftxeven.aircore.service.ServiceManager;
-import com.ftxeven.aircore.service.Eligibility;
+import com.ftxeven.aircore.service.Outcome;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.permissions.Permissible;
-import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.Nullable;
 
 import java.time.Instant;
-import java.util.*;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.UUID;
+import java.util.function.Predicate;
 
-public final class KitsModule {
+// kits: who may claim one and when, and what they are made of
+public final class KitsModule implements PluginModule, Listener {
 
-    private final JavaPlugin plugin;
-    private final ConfigManager configs;
+    // what a create or edit sets, null keeping the default or current value
+    public record Overrides(@Nullable Integer cooldownSeconds,
+                            @Nullable Boolean oneTime,
+                            @Nullable Boolean dropOnFullInventory,
+                            @Nullable Boolean exactSlots,
+                            @Nullable Boolean requiresPermission) {}
+
+    private final ModuleContext context;
+    private final KitsConfig config;
     private final CacheManager cache;
-    private final KitClaimHandler claims;
+    private final KitDelivery delivery;
+    private final KitMessages messages;
 
-    private final AtomicBoolean warnedMissingFirstJoinKit = new AtomicBoolean(false);
-
-    public KitsModule(JavaPlugin plugin,
-                      ConfigManager configs,
-                      CacheManager cache,
-                      ServiceManager services) {
-        this.plugin = plugin;
-        this.configs = configs;
-        this.cache = cache;
-        this.claims = new KitClaimHandler(
-                configs,
-                cache.cooldowns(),
-                services.players());
+    public KitsModule(ModuleContext context) {
+        this.context = context;
+        this.config = context.configs().kits();
+        this.cache = context.plugin().cache();
+        this.delivery = new KitDelivery(context);
+        this.messages = new KitMessages(context);
     }
 
-    // Lookup / listing
+    public KitMessages messages() {
+        return messages;
+    }
+
+    // Reads
 
     public Optional<Kit> find(String name) {
         return cache.kits().find(name);
@@ -50,218 +65,235 @@ public final class KitsModule {
         return cache.kits().findAll();
     }
 
-    public List<String> accessibleKitNames(Permissible sender) {
-        List<String> names = new ArrayList<>();
-
-        for (Kit kit : cache.kits().findAll()) {
-            if (canAccess(sender, kit)) {
-                names.add(kit.name());
-            }
-        }
-
-        return names;
-    }
-
-    public List<String> allKitNames() {
-        return findAll()
-                .stream()
-                .map(Kit::name)
+    public List<Kit> accessible(Permissible who) {
+        return findAll().stream()
+                .filter(kit -> canAccess(who, kit))
                 .toList();
     }
 
-    public Optional<Kit> firstJoinKit() {
-        String name = configs.kits().general().firstJoin();
-        if (name.isBlank()) {
-            return Optional.empty();
-        }
-        Optional<Kit> kit = find(name);
-        if (kit.isEmpty() && warnedMissingFirstJoinKit.compareAndSet(false, true)) {
-            plugin.getLogger().warning("general.first-join in modules/kits.yml points at '" + name
-                    + "', which isn't a registered kit - no kit will be granted on join until this is fixed");
-        }
-        return kit;
-    }
-
-    public boolean isAvailable(Player player,
-                               Kit kit) {
-        return claims.isAvailable(player, kit);
-    }
-
-    public boolean canAccess(Permissible sender,
+    public boolean canAccess(Permissible who,
                              Kit kit) {
-        return !kit.requiresPermission() || Permissions.Access.hasKit(sender, kit.name());
+        return !kit.requiresPermission() || Permissions.Access.hasKit(who, kit.name());
+    }
+
+    // Claiming, on the player's thread
+
+    // why 'player' can't claim 'kit' right now
+    public Outcome<Void> check(Player player,
+                               Kit kit) {
+        if (!canAccess(player, kit)) {
+            return Outcome.denied(KitMessages.noPermission(kit));
+        }
+
+        if (blocksWorld(player)) {
+            return Outcome.denied(KitMessages.blockedWorld(player.getWorld().getName()));
+        }
+
+        Optional<Cooldown> claim = activeClaim(player, kit);
+
+        if (claim.isPresent()) {
+            return Outcome.denied(kit.oneTime()
+                    ? KitMessages.oneTime(kit)
+                    : messages.onCooldown(kit, claim.get().expiresAt()));
+        }
+
+        int missing = delivery.missingSlots(player, kit);
+
+        return missing > 0
+                ? Outcome.denied(KitMessages.inventoryFull(kit, missing))
+                : Outcome.success();
     }
 
     public boolean canClaim(Player player,
                             Kit kit) {
-        return canAccess(player, kit) && isAvailable(player, kit);
+        return check(player, kit).ok();
     }
 
     public boolean hasInventorySpace(Player player,
                                      Kit kit) {
-        return claims.hasInventorySpace(player, kit);
+        return delivery.missingSlots(player, kit) == 0;
     }
 
     public boolean isOnCooldown(Player player,
                                 Kit kit) {
-        return claims.isOnCooldown(player, kit);
+        return !kit.oneTime() && activeClaim(player, kit).isPresent();
     }
 
-    public Optional<KitClaimHandler.Verdict> preview(Player player,
-                                                     Kit kit) {
-        return claims.preview(player, kit);
-    }
-
-    public sealed interface SelfClaimAttempt {
-        record Eligible() implements SelfClaimAttempt {}
-
-        record Denied(Eligibility.Denied denial) implements SelfClaimAttempt {}
-
-        record NeedsConfirmation() implements SelfClaimAttempt {}
-    }
-
-    public SelfClaimAttempt checkSelfClaim(Player player,
-                                           Kit kit,
-                                           boolean confirmationAvailable) {
-        if (!canAccess(player, kit)) {
-            return new SelfClaimAttempt.Denied(KitClaimMessages.noPermission(kit));
+    // true when some of it was dropped
+    public Outcome<Boolean> claim(Player player,
+                                  Kit kit) {
+        if (check(player, kit) instanceof Outcome.Denied<Void> denied) {
+            return denied.as();
         }
 
-        if (!confirmationAvailable) {
-            return new SelfClaimAttempt.Eligible();
-        }
+        boolean dropped = delivery.deliver(player, kit);
+        markClaimed(player, kit);
 
-        Optional<KitClaimHandler.Verdict> blocked = preview(player, kit);
-        if (blocked.isPresent()) {
-            return new SelfClaimAttempt.Denied((Eligibility.Denied) KitClaimMessages.self(player, kit, blocked.get(), configs));
-        }
-
-        return new SelfClaimAttempt.NeedsConfirmation();
+        return Outcome.success(dropped);
     }
 
-    // Building
+    // handed out by someone else: no permission or cooldown, refusals name the recipient
+    public Outcome<Boolean> give(Player recipient,
+                                 Kit kit) {
+        if (blocksWorld(recipient)) {
+            return Outcome.denied(messages.blockedWorldFor(recipient));
+        }
 
-    // what a create or edit sets, null keeping the default or current value
-    public record Overrides(@Nullable Integer cooldownSeconds,
-                            @Nullable Boolean oneTime,
-                            @Nullable Boolean dropOnFullInventory,
-                            @Nullable Boolean exactSlots,
-                            @Nullable Boolean requiresPermission) {}
+        int missing = delivery.missingSlots(recipient, kit);
 
-    public static ItemStack[] captureItems(Player player) {
-        PlayerInventory inventory = player.getInventory();
-        ItemStack[] items = new ItemStack[Kit.TOTAL_SLOTS];
-
-        ItemStack[] storage = inventory.getStorageContents();
-        System.arraycopy(storage, 0, items, 0, Math.min(storage.length, Kit.MAIN_SIZE));
-
-        items[Kit.OFFHAND_SLOT] = inventory.getItemInOffHand();
-        items[Kit.BOOTS_SLOT] = inventory.getBoots();
-        items[Kit.LEGGINGS_SLOT] = inventory.getLeggings();
-        items[Kit.CHESTPLATE_SLOT] = inventory.getChestplate();
-        items[Kit.HELMET_SLOT] = inventory.getHelmet();
-
-        return items;
+        return missing > 0
+                ? Outcome.denied(messages.inventoryFullFor(recipient, kit, missing))
+                : Outcome.success(delivery.deliver(recipient, kit));
     }
 
-    public Kit build(String name,
-                     ItemStack[] items,
-                     Overrides overrides,
-                     @Nullable UUID createdBy) {
-        KitsConfig.Defaults defaults = configs.kits().defaults();
+    // when the claim holding them back ends, empty when nothing does
+    public Optional<Instant> claimedUntil(Player player, Kit kit) {
+        return activeClaim(player, kit).map(Cooldown::expiresAt);
+    }
 
-        // a new kit is an edit of one holding the defaults
-        Kit base = new Kit(
+    // Editing
+
+    // made of what 'creator' is carrying
+    public Outcome<Kit> create(String name,
+                               Player creator,
+                               Overrides overrides) {
+        if (find(name).isPresent()) {
+            return Outcome.denied(KitMessages.alreadyExists(name));
+        }
+
+        KitsConfig.Defaults defaults = config.defaults();
+        Kit blank = new Kit(
                 name,
-                items,
+                new ItemStack[0],
                 defaults.oneTime(),
                 null, // follows the configured cooldown until one is set
                 defaults.dropOnFullInventory(),
                 defaults.exactSlots(),
                 defaults.requiresPermission(),
                 Instant.now(),
-                createdBy);
+                creator.getUniqueId());
 
-        return applyEdits(base, overrides, items);
+        return Outcome.success(edit(blank, creator, overrides));
     }
 
-    public Kit applyEdits(Kit existing,
-                          Overrides overrides,
-                          ItemStack[] items) {
-        return new Kit(
-                existing.name(),
-                items,
-                Objects.requireNonNullElse(overrides.oneTime(), existing.oneTime()),
-                overrides.cooldownSeconds() != null ? overrides.cooldownSeconds() : existing.cooldownSeconds(),
-                Objects.requireNonNullElse(overrides.dropOnFullInventory(), existing.dropOnFullInventory()),
-                Objects.requireNonNullElse(overrides.exactSlots(), existing.exactSlots()),
-                Objects.requireNonNullElse(overrides.requiresPermission(), existing.requiresPermission()),
-                existing.createdAt(),
-                existing.createdBy());
+    // 'source' replaces the items with what they carry, null keeps them
+    public Kit edit(Kit kit,
+                    @Nullable Player source,
+                    Overrides overrides) {
+        Kit edited = new Kit(
+                kit.name(),
+                source != null ? KitDelivery.capture(source) : kit.items(),
+                Objects.requireNonNullElse(overrides.oneTime(), kit.oneTime()),
+                overrides.cooldownSeconds() != null ? overrides.cooldownSeconds() : kit.cooldownSeconds(),
+                Objects.requireNonNullElse(overrides.dropOnFullInventory(), kit.dropOnFullInventory()),
+                Objects.requireNonNullElse(overrides.exactSlots(), kit.exactSlots()),
+                Objects.requireNonNullElse(overrides.requiresPermission(), kit.requiresPermission()),
+                kit.createdAt(),
+                kit.createdBy());
+
+        cache.kits().save(edited);
+
+        return edited;
     }
 
-    public void save(Kit kit) {
-        cache.kits().save(kit);
-    }
-
-    public boolean delete(String name) {
-        Optional<Kit> kit = find(name);
-        if (kit.isEmpty() || !cache.kits().delete(name)) {
+    public boolean delete(Kit kit) {
+        if (!cache.kits().delete(kit.name())) {
             return false;
         }
 
-        cache.cooldowns().clearAllForKey(CooldownScope.KIT, kit.get().name());
+        cache.cooldowns().clearAllForKey(CooldownScope.KIT, kit.name());
 
         return true;
     }
 
-    // Claiming
+    // Players
 
-    public KitClaimHandler.Verdict claim(Player recipient,
-                                         Kit kit) {
-        return claims.claim(recipient, kit);
-    }
+    @Override
+    public void ready(Player player,
+                      PlayerProfile profile,
+                      boolean firstJoin) {
+        String name = config.general().firstJoin();
 
-    public KitClaimHandler.Verdict give(Player recipient,
-                                        Kit kit) {
-        return claims.give(recipient, kit);
-    }
-
-    public int cooldownSeconds(Kit kit) {
-        return claims.configuredCooldownSeconds(kit);
-    }
-
-    // Lifecycle
-
-    public void handleJoin(Player player,
-                           boolean firstJoin) {
-        if (!firstJoin) {
+        if (!firstJoin || name.isBlank()) {
             return;
         }
 
-        firstJoinKit().ifPresent(kit -> claims.give(player, kit));
+        find(name).ifPresentOrElse(
+                kit -> give(player, kit),
+                () -> context.logger().warning("general.first-join in modules/kits.yml points at '" + name
+                        + "', which isn't a kit"));
     }
 
-    public void handleQuit(UUID uuid) {
-        resetClaims(uuid, configs.kits().cooldowns().resetOnLogout(), configs.kits().oneTime().resetOnLogout());
+    @Override
+    public void quit(Player player) {
+        reset(player.getUniqueId(), KitsConfig.Resets::onLogout);
     }
 
-    public void handleDeath(UUID uuid) {
-        resetClaims(uuid, configs.kits().cooldowns().resetOnDeath(), configs.kits().oneTime().resetOnDeath());
+    @EventHandler
+    public void onDeath(PlayerDeathEvent event) {
+        reset(event.getEntity().getUniqueId(), KitsConfig.Resets::onDeath);
     }
 
-    private void resetClaims(UUID uuid,
-                             boolean resetCooldownKits,
-                             boolean resetOneTimeKits) {
-        if (!resetCooldownKits && !resetOneTimeKits) {
+    // Internals
+
+    // the claim still holding them back: a one-time kit's mark, or a running cooldown
+    private Optional<Cooldown> activeClaim(Player player,
+                                           Kit kit) {
+        boolean waived = kit.oneTime()
+                ? player.hasPermission(Permissions.Bypass.ONETIME)
+                : cooldownSeconds(player, kit) <= 0;
+
+        return waived
+                ? Optional.empty()
+                : cache.cooldowns().peek(CooldownScope.KIT, player.getUniqueId(), kit.name(), "", Instant.now());
+    }
+
+    // the kit's wait, lowered by the player's permissions
+    private int cooldownSeconds(Player player,
+                                Kit kit) {
+        String bypass = Permissions.Bypass.kitCooldown(kit.name());
+
+        if (player.hasPermission(bypass) || player.hasPermission(Permissions.Bypass.kitCooldown("*"))) {
+            return 0;
+        }
+
+        int configured = Math.max(0, config.cooldownSeconds(kit));
+        OptionalDouble tier = PermissionTiers.resolve(player, bypass, PermissionTiers.Pick.LOWEST);
+
+        return tier.isPresent() ? Math.clamp((int) tier.getAsDouble(), 0, configured) : configured;
+    }
+
+    private void markClaimed(Player player,
+                             Kit kit) {
+        int seconds = cooldownSeconds(player, kit);
+
+        if (kit.oneTime() || seconds > 0) {
+            cache.cooldowns().start(
+                    CooldownScope.KIT,
+                    player.getUniqueId(),
+                    kit.name(),
+                    "",
+                    kit.oneTime() ? CooldownRepository.PERMANENT : Instant.now().plusSeconds(seconds));
+        }
+    }
+
+    private boolean blocksWorld(Player player) {
+        return !player.hasPermission(Permissions.Bypass.KIT_DISABLED_WORLDS)
+                && config.general().disabledWorlds().contains(player.getWorld().getName());
+    }
+
+    // forgets the claims of whichever kinds of kit reset on this
+    private void reset(UUID uuid,
+                       Predicate<KitsConfig.Resets> on) {
+        boolean cooldownKits = on.test(config.cooldownResets());
+        boolean oneTimeKits = on.test(config.oneTimeResets());
+
+        if (!cooldownKits && !oneTimeKits) {
             return;
         }
 
-        for (Kit kit : cache.kits().findAll()) {
-            boolean applies = kit.oneTime()
-                    ? resetOneTimeKits
-                    : resetCooldownKits;
-            if (applies) {
+        for (Kit kit : findAll()) {
+            if (kit.oneTime() ? oneTimeKits : cooldownKits) {
                 cache.cooldowns().clear(CooldownScope.KIT, uuid, kit.name(), "");
             }
         }

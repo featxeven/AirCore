@@ -78,7 +78,7 @@ tax:
 
   # Default values used when the player has no matching
   # aircore.bypass.economy.tax.<value> permission node.
-  # min-fee and max-fee are ignored when type is FIXED.
+  # min-tax and max-tax are ignored when type is FIXED.
   default-value: 10        # 10% or $10 depending on type
   min-tax: 1               # Minimum charge; prevents near-zero taxes on small payments/sales
   max-tax: 1000             # Maximum charge; -1 = no cap

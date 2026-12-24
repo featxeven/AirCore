@@ -1,16 +1,16 @@
 package com.ftxeven.aircore.module.commands;
 
-import com.ftxeven.aircore.config.ConfigManager;
-import com.ftxeven.aircore.core.command.CommandHandler.Arity;
+import com.ftxeven.aircore.command.player.PlayerLookup;
+import com.ftxeven.aircore.core.action.SenderScope;
 import com.ftxeven.aircore.core.command.argument.DurationUnits;
-import com.ftxeven.aircore.core.command.argument.Targets;
 import com.ftxeven.aircore.core.command.argument.Targets.Selector;
 import com.ftxeven.aircore.core.condition.ExprEvaluator;
 import com.ftxeven.aircore.model.PlayerProfile;
+import com.ftxeven.aircore.module.ModuleContext;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.ArgDef;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.ArgType;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.CommandDef;
-import com.ftxeven.aircore.service.PlayerService;
+import com.ftxeven.aircore.service.player.PlayerNames;
 import com.ftxeven.aircore.util.MiniText;
 import com.ftxeven.aircore.util.Placeholders;
 import com.ftxeven.aircore.util.Scheduler;
@@ -21,323 +21,139 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
 import java.math.BigDecimal;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalLong;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.BiConsumer;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-// Reads what a sender typed against a command's args. What needs the sender's own thread (permissions, placeholder
-// defaults) is settled first, then the rest runs inline or, when it needs the database, off-thread
+// reads what a sender typed against a command's args, into the run: %arg_<name>%, plus _set for every arg,
+// _ticks for DURATION and _realname/_uuid/_online/_count/_self for players
 final class ArgParser {
 
     private static final Pattern DECIMAL = Pattern.compile("[+-]?(\\d+(\\.\\d+)?|\\.\\d+)");
-    private static final Done UNSET = new Done(null);
 
-    // everything but Parsed is a reason to stop
+    // everything but Read is a reason to stop
     sealed interface Result {
 
-        // placeholders: every %arg_*% value for messages (typed text has its tags escaped)
-        // raw: the same values untouched, for commands and conditions
-        // members: who each player arg matched, for 'each'
-        record Parsed(Map<String, String> placeholders,
-                      Map<String, String> raw,
-                      Map<String, List<UUID>> members) implements Result {
-
-            public Parsed {
-                placeholders = Map.copyOf(placeholders);
-                raw = Map.copyOf(raw);
-                members = Map.copyOf(members);
-            }
-
-            // empty for an arg that isn't a player arg, or wasn't given
-            List<UUID> players(String arg) {
-                return members.getOrDefault(arg.toLowerCase(Locale.ROOT), List.of());
-            }
-        }
+        record Read() implements Result {}
 
         // a required arg was left blank
         record TooFew() implements Result {}
 
         record NoPermission(String permission) implements Result {}
 
-        // already final: the arg's own message, or the lang default for its type
+        // already final: the arg's own message, or the lang one for its type
         record Rejected(List<String> message,
                         Map<String, String> placeholders) implements Result {}
     }
 
     sealed interface Value {
 
-        // text covers every type that isn't a player, ticks only for DURATION
+        // every type that isn't a player, 'ticks' only for DURATION
         record Text(String text,
                     @Nullable Long ticks) implements Value {}
 
-        record Single(UUID uuid,
-                      String display,
-                      String name) implements Value {}
+        // 'single' is null for a selector, or when the arg was not given
+        record Players(PlayerNames.Name name,
+                       List<UUID> ids,
+                       @Nullable UUID single,
+                       boolean online) implements Value {
 
-        // an ALL or SERVER match
-        record Group(String token,
-                     List<UUID> uuids,
-                     boolean online) implements Value {}
+            static final Players NONE = new Players(new PlayerNames.Name("", ""), List.of(), null, false);
+
+            static Players group(String token,
+                                 List<UUID> ids,
+                                 boolean online) {
+                return new Players(new PlayerNames.Name(token, token), ids, null, online);
+            }
+        }
     }
 
     // the text one arg is read from: what was typed, its default, or nothing
     private record Slot(ArgDef arg,
                         @Nullable String input,
-                        boolean fromDefault) {
+                        boolean typed) {}
 
-        boolean typed() {
-            return input != null && !fromDefault;
-        }
-    }
+    private sealed interface Reading {}
 
-    private sealed interface Outcome {}
-
-    private sealed interface Settled extends Outcome {}
+    private sealed interface Settled extends Reading {}
 
     // value == null: the arg was not given
     private record Done(@Nullable Value value) implements Settled {}
 
-    private record Rejection(Result.Rejected result) implements Settled {}
+    private record Refused(Result.Rejected why) implements Settled {}
 
     // blocks on the database, so it only runs off-thread
-    private record Deferred(Supplier<Settled> lookup) implements Outcome {}
+    private record Deferred(Supplier<Settled> lookup) implements Reading {}
 
-    private final ConfigManager configs;
-    private final PlayerService players;
-    private final Targets.Lookup lookup;
-    private final Targets targets;
+    private final ModuleContext context;
+    private final CommandMessages messages;
     private final DurationUnits durations;
+    private final PlayerLookup lookup;
 
-    ArgParser(ConfigManager configs,
-              PlayerService players,
-              Targets.Lookup lookup,
-              Targets targets,
+    ArgParser(ModuleContext context,
+              CommandMessages messages,
               DurationUnits durations) {
-        this.configs = configs;
-        this.players = players;
-        this.lookup = lookup;
-        this.targets = targets;
+        this.context = context;
+        this.messages = messages;
         this.durations = durations;
+        this.lookup = new PlayerLookup(context.services().profiles(), context.configs()::main);
     }
 
-    // call on the sender's thread and continue with Scheduler.continueOn. 'placeholders' is what the sender's defaults
-    // can use (%player%, %player_realname%...). A failed future means the database failed
+    // call on the sender's thread. A failed future means the database failed
     CompletableFuture<Result> parse(CommandDef def,
-                                    CommandSender sender,
-                                    String[] typed,
-                                    Map<String, String> placeholders) {
-        List<ArgDef> defs = def.args();
-        List<Slot> slots = new ArrayList<>(defs.size());
+                                    SenderScope scope,
+                                    String[] typed) {
+        CommandSender sender = scope.sender();
+        List<Slot> slots = new ArrayList<>(def.args().size());
 
-        for (int i = 0; i < defs.size(); i++) {
-            ArgDef arg = defs.get(i);
+        for (int i = 0; i < def.args().size(); i++) {
+            ArgDef arg = def.args().get(i);
             String input = typedInput(arg, typed, i);
 
             if (input != null && arg.permission() != null && !sender.hasPermission(arg.permission())) {
                 return done(new Result.NoPermission(arg.permission()));
             }
 
-            if (input == null && required(arg, sender)) {
+            if (input == null && arg.requiredFor(sender)) {
                 return done(new Result.TooFew());
             }
 
-            Slot slot = input != null
-                    ? new Slot(arg, input, false)
-                    : defaultSlot(arg, sender, placeholders);
+            Slot slot = input != null ? new Slot(arg, input, true) : fallback(arg, scope);
             Selector selector = selectorOf(arg, slot.input());
 
-            if (selector != null) {
-                String permission = CommandSyntax.permission(def, selector);
-
-                if (!sender.hasPermission(permission)) {
-                    return done(new Result.NoPermission(permission));
-                }
+            if (selector != null && !sender.hasPermission(def.selectorPermission(selector))) {
+                return done(new Result.NoPermission(def.selectorPermission(selector)));
             }
 
             slots.add(slot);
         }
 
-        List<Outcome> outcomes = new ArrayList<>(slots.size());
-        boolean deferred = false;
+        List<Reading> readings = new ArrayList<>(slots.size());
 
         for (Slot slot : slots) {
-            Outcome outcome = resolve(slot);
+            Reading reading = read(slot);
 
-            if (outcome instanceof Rejection rejection) {
-                return done(rejection.result());
+            if (reading instanceof Refused(Result.Rejected why)) {
+                return done(why);
             }
 
-            deferred |= outcome instanceof Deferred;
-            outcomes.add(outcome);
+            readings.add(reading);
         }
 
-        if (!deferred) {
-            return done(settle(slots, outcomes, sender));
-        }
-
-        CompletableFuture<Result> future = new CompletableFuture<>();
-
-        Scheduler.runAsync(() -> {
-            try {
-                future.complete(settle(slots, outcomes, sender));
-            } catch (RuntimeException e) {
-                future.completeExceptionally(e);
-            }
-        });
-
-        return future;
+        return readings.stream().noneMatch(Deferred.class::isInstance)
+                ? done(finish(slots, readings, scope))
+                : CompletableFuture.supplyAsync(() -> finish(slots, readings, scope), Scheduler::runAsync);
     }
-
-    // Arity
-
-    static Arity arity(List<ArgDef> defs,
-                       CommandSender sender) {
-        int min = 0;
-
-        for (int i = defs.size() - 1; i >= 0; i--) {
-            if (required(defs.get(i), sender)) {
-                min = i + 1;
-                break;
-            }
-        }
-
-        // TEXT takes the rest of the line
-        return !defs.isEmpty() && defs.getLast().type() == ArgType.TEXT
-                ? Arity.atLeast(min)
-                : Arity.between(min, defs.size());
-    }
-
-    // the console has no placeholders, so it has to type an arg whose default is one
-    static boolean required(ArgDef arg,
-                            CommandSender sender) {
-        if (!arg.optional()) {
-            return true;
-        }
-
-        return arg.defaultValue() != null
-                && !(sender instanceof Player)
-                && arg.defaultValue().indexOf('%') >= 0;
-    }
-
-    // null when nothing (or only blanks) was typed for the arg
-    private static @Nullable String typedInput(ArgDef arg,
-                                               String[] typed,
-                                               int index) {
-        if (index >= typed.length) {
-            return null;
-        }
-
-        String input = arg.type() == ArgType.TEXT
-                ? String.join(" ", Arrays.asList(typed).subList(index, typed.length))
-                : typed[index];
-
-        return input.isBlank() ? null : input;
-    }
-
-    private static Slot defaultSlot(ArgDef arg,
-                                    CommandSender sender,
-                                    Map<String, String> placeholders) {
-        String fallback = arg.defaultValue() == null
-                ? ""
-                : Placeholders.apply(sender, arg.defaultValue(), placeholders);
-
-        return fallback.isBlank()
-                ? new Slot(arg, null, false)
-                : new Slot(arg, fallback, true);
-    }
-
-    // Resolving
-
-    private @Nullable Selector selectorOf(ArgDef arg,
-                                          @Nullable String input) {
-        if (input == null || !arg.type().isPlayer()) {
-            return null;
-        }
-
-        for (Selector selector : arg.selectors()) {
-            if (targets.matches(selector, input)) {
-                return selector;
-            }
-        }
-
-        return null;
-    }
-
-    private Outcome resolve(Slot slot) {
-        ArgDef arg = slot.arg();
-        String input = slot.input();
-
-        if (input == null) {
-            return UNSET;
-        }
-
-        return switch (arg.type()) {
-            case ONLINE_PLAYER, DATABASE_PLAYER -> player(arg, input);
-            case WORLD -> world(arg, input);
-            default -> {
-                Value.Text text = readText(arg, input, durations, slot.fromDefault());
-
-                yield text != null ? new Done(text) : reject(arg, input);
-            }
-        };
-    }
-
-    private Outcome player(ArgDef arg,
-                           String input) {
-        Selector selector = selectorOf(arg, input);
-
-        if (selector == Selector.ALL) {
-            List<UUID> everyone = Bukkit.getOnlinePlayers().stream()
-                    .map(Player::getUniqueId)
-                    .toList();
-
-            return everyone.isEmpty()
-                    ? new Rejection(new Result.Rejected(configs.lang().get("errors.access.no-players-online"), Map.of()))
-                    : new Done(new Value.Group(input, everyone, true));
-        }
-
-        if (selector == Selector.SERVER) {
-            return new Deferred(() -> new Done(new Value.Group(input, List.copyOf(players.allUuids()), false)));
-        }
-
-        Optional<Player> online = lookup.online(input);
-
-        if (online.isPresent()) {
-            UUID uuid = online.get().getUniqueId();
-
-            return new Done(single(uuid, online.get().getName(), players.peek(uuid)));
-        }
-
-        if (arg.type() != ArgType.DATABASE_PLAYER) {
-            return reject(arg, input);
-        }
-
-        return new Deferred(() -> lookup.find(input)
-                .<Settled>map(known -> new Done(single(known.uuid(), known.name(), players.find(known.uuid()))))
-                .orElseGet(() -> reject(arg, input)));
-    }
-
-    private Value.Single single(UUID uuid,
-                                String name,
-                                Optional<PlayerProfile> profile) {
-        return new Value.Single(
-                uuid,
-                profile.map(players::displayName).orElse(name),
-                profile.map(PlayerProfile::name).orElse(name));
-    }
-
-    private Outcome world(ArgDef arg,
-                          String input) {
-        World world = Bukkit.getWorld(input);
-
-        return world != null
-                ? new Done(new Value.Text(world.getName(), null))
-                : reject(arg, input);
-    }
-
-    // Typed values
 
     // null when input isn't a valid value for arg. A DURATION default is a number of seconds, typed ones use units.
     // Players and worlds need the server, so they're not read here
@@ -363,6 +179,109 @@ final class ArgParser {
             case DURATION -> readDuration(arg, input, durations, fromDefault);
             case ONLINE_PLAYER, DATABASE_PLAYER, WORLD -> null;
         };
+    }
+
+    // Reading
+
+    private static @Nullable String typedInput(ArgDef arg,
+                                               String[] typed,
+                                               int index) {
+        if (index >= typed.length) {
+            return null;
+        }
+
+        String input = arg.type() == ArgType.TEXT
+                ? String.join(" ", Arrays.asList(typed).subList(index, typed.length))
+                : typed[index];
+
+        return input.isBlank() ? null : input;
+    }
+
+    private static Slot fallback(ArgDef arg,
+                                 SenderScope scope) {
+        String value = arg.defaultValue() == null ? "" : scope.resolve(arg.defaultValue());
+
+        return new Slot(arg, value.isBlank() ? null : value, false);
+    }
+
+    private @Nullable Selector selectorOf(ArgDef arg,
+                                          @Nullable String input) {
+        if (input == null || !arg.type().isPlayer()) {
+            return null;
+        }
+
+        return arg.selectors().stream()
+                .filter(selector -> context.targets().matches(selector, input))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private Reading read(Slot slot) {
+        ArgDef arg = slot.arg();
+        String input = slot.input();
+
+        if (input == null) {
+            return new Done(null);
+        }
+
+        return switch (arg.type()) {
+            case ONLINE_PLAYER, DATABASE_PLAYER -> player(arg, input);
+            case WORLD -> {
+                World world = Bukkit.getWorld(input);
+                yield world != null ? new Done(new Value.Text(world.getName(), null)) : reject(arg, input);
+            }
+            default -> {
+                Value.Text text = readText(arg, input, durations, !slot.typed());
+                yield text != null ? new Done(text) : reject(arg, input);
+            }
+        };
+    }
+
+    private Reading player(ArgDef arg,
+                           String input) {
+        Selector selector = selectorOf(arg, input);
+
+        if (selector == Selector.ALL) {
+            List<UUID> everyone = Bukkit.getOnlinePlayers().stream()
+                    .map(Player::getUniqueId)
+                    .toList();
+
+            return everyone.isEmpty()
+                    ? new Refused(new Result.Rejected(messages.noPlayersOnline(), Map.of()))
+                    : new Done(Value.Players.group(input, everyone, true));
+        }
+
+        if (selector == Selector.SERVER) {
+            return new Deferred(() -> new Done(Value.Players.group(
+                    input, List.copyOf(context.services().profiles().allUuids()), false)));
+        }
+
+        Player online = lookup.online(input).orElse(null);
+
+        if (online != null) {
+            UUID uuid = online.getUniqueId();
+
+            return new Done(single(uuid, online.getName(), context.services().profiles().peek(uuid)));
+        }
+
+        if (arg.type() != ArgType.DATABASE_PLAYER) {
+            return reject(arg, input);
+        }
+
+        return new Deferred(() -> lookup.find(input)
+                .<Settled>map(known -> new Done(single(
+                        known.uuid(), known.name(), context.services().profiles().find(known.uuid()))))
+                .orElseGet(() -> reject(arg, input)));
+    }
+
+    private Value.Players single(UUID uuid,
+                                 String name,
+                                 Optional<PlayerProfile> profile) {
+        PlayerNames.Name shown = profile
+                .map(context.services().names()::of)
+                .orElseGet(() -> new PlayerNames.Name(name, name));
+
+        return new Value.Players(shown, List.of(uuid), uuid, Bukkit.getPlayer(uuid) != null);
     }
 
     private static Value.Text text(String value) {
@@ -430,13 +349,8 @@ final class ArgParser {
                 && (arg.max() == null || value <= arg.max());
     }
 
-    // Rejections
-
-    private Rejection reject(ArgDef arg,
-                             String input) {
-        List<String> message = arg.message() != null
-                ? arg.message()
-                : configs.lang().get(defaultKey(arg.type()));
+    private Refused reject(ArgDef arg,
+                           String input) {
         String shown = MiniText.mini().escapeTags(input);
         Map<String, String> placeholders = new LinkedHashMap<>();
 
@@ -448,132 +362,120 @@ final class ArgParser {
         placeholders.put("min", number(arg.min()));
         placeholders.put("max", number(arg.max()));
 
-        return new Rejection(new Result.Rejected(message, placeholders));
-    }
-
-    private static String defaultKey(ArgType type) {
-        return switch (type) {
-            case INTEGER, DOUBLE -> "errors.general.invalid-amount";
-            case ONLINE_PLAYER -> "errors.access.player-not-found";
-            case DATABASE_PLAYER -> "errors.access.player-never-joined";
-            case WORLD -> "errors.general.world-not-found";
-            case STRING, TEXT, BOOLEAN, CHOICE, DURATION -> "errors.access.invalid-param-value";
-        };
+        return new Refused(new Result.Rejected(messages.argError(arg), placeholders));
     }
 
     private static String number(@Nullable Double value) {
         return value == null ? "" : ExprEvaluator.formatNumber(value);
     }
 
-    // Result
+    // Writing
 
-    private Result settle(List<Slot> slots,
-                          List<Outcome> outcomes,
-                          CommandSender sender) {
-        List<Value> values = new ArrayList<>(outcomes.size());
+    // runs the lookups, then writes every arg into the run
+    private Result finish(List<Slot> slots,
+                          List<Reading> readings,
+                          SenderScope scope) {
+        List<Value> values = new ArrayList<>(readings.size());
 
-        for (Outcome outcome : outcomes) {
-            Settled settled = switch (outcome) {
-                case Settled ready -> ready;
-                case Deferred pending -> pending.lookup().get();
-            };
+        for (Reading reading : readings) {
+            Settled settled = reading instanceof Deferred later ? later.lookup().get() : (Settled) reading;
 
             switch (settled) {
-                case Rejection rejection -> {
-                    return rejection.result();
+                case Refused refused -> {
+                    return refused.why();
                 }
                 case Done done -> values.add(done.value());
             }
         }
 
-        return bind(slots, values, sender);
-    }
-
-    // %arg_<name>%, plus _set for every arg, _ticks for DURATION and _realname/_uuid/_online/_count/_self for players
-    private Result.Parsed bind(List<Slot> slots,
-                               List<Value> values,
-                               CommandSender sender) {
-        Map<String, String> shown = new LinkedHashMap<>();
-        Map<String, String> raw = new LinkedHashMap<>();
-        Map<String, List<UUID>> members = new HashMap<>();
-        BiConsumer<String, String> both = (key, value) -> {
-            shown.put(key, value);
-            raw.put(key, value);
-        };
-
         for (int i = 0; i < slots.size(); i++) {
-            Slot slot = slots.get(i);
-            ArgDef arg = slot.arg();
-            String key = "arg_" + arg.name();
-
-            both.accept(key + "_set", String.valueOf(slot.typed()));
-
-            switch (values.get(i)) {
-                case null -> {
-                    if (arg.type().isPlayer()) {
-                        names(shown, raw, key, "", "");
-                        playerFields(both, key, "", false, 0, false);
-                    } else {
-                        both.accept(key, "");
-                    }
-
-                    if (arg.type() == ArgType.DURATION) {
-                        both.accept(key + "_ticks", "");
-                    }
-                }
-                case Value.Text text -> {
-                    raw.put(key, text.text());
-                    shown.put(key, arg.type().isText() ? MiniText.mini().escapeTags(text.text()) : text.text());
-
-                    if (text.ticks() != null) {
-                        both.accept(key + "_ticks", String.valueOf(text.ticks()));
-                    }
-                }
-                case Value.Single single -> {
-                    names(shown, raw, key, single.display(), single.name());
-                    playerFields(
-                            both,
-                            key,
-                            single.uuid().toString(),
-                            Bukkit.getPlayer(single.uuid()) != null,
-                            1,
-                            sender instanceof Player player && player.getUniqueId().equals(single.uuid()));
-                    members.put(arg.name().toLowerCase(Locale.ROOT), List.of(single.uuid()));
-                }
-                case Value.Group group -> {
-                    names(shown, raw, key, group.token(), group.token());
-                    playerFields(both, key, "", group.online(), group.uuids().size(), false);
-                    members.put(arg.name().toLowerCase(Locale.ROOT), group.uuids());
-                }
-            }
+            write(scope, slots.get(i), values.get(i));
         }
 
-        return new Result.Parsed(shown, raw, members);
+        scope.extras(new ArgPlaceholders(scope));
+
+        return new Result.Read();
     }
 
-    // %arg_<name>% and %arg_<name>_realname%, in both maps
-    private void names(Map<String, String> shown,
-                       Map<String, String> raw,
-                       String key,
-                       String display,
-                       String realName) {
-        players.formatDisplayName(shown, key, display, realName);
-        players.formatDisplayName(raw, key, display, realName);
-    }
+    private static void write(SenderScope scope,
+                              Slot slot,
+                              @Nullable Value value) {
+        ArgDef arg = slot.arg();
+        String key = "arg_" + arg.name();
+        Value written = value == null && arg.type().isPlayer() ? Value.Players.NONE : value;
 
-    private static void playerFields(BiConsumer<String, String> out,
-                                     String key,
-                                     String uuid,
-                                     boolean online,
-                                     int count,
-                                     boolean self) {
-        out.accept(key + "_uuid", uuid);
-        out.accept(key + "_online", String.valueOf(online));
-        out.accept(key + "_count", String.valueOf(count));
-        out.accept(key + "_self", String.valueOf(self));
+        scope.put(key + "_set", String.valueOf(slot.typed()));
+
+        switch (written) {
+            case null -> {
+                scope.put(key, "");
+
+                if (arg.type() == ArgType.DURATION) {
+                    scope.put(key + "_ticks", "");
+                }
+            }
+            case Value.Text text -> {
+                if (arg.type().isText()) {
+                    scope.putTyped(key, text.text());
+                } else {
+                    scope.put(key, text.text());
+                }
+
+                if (text.ticks() != null) {
+                    scope.put(key + "_ticks", String.valueOf(text.ticks()));
+                }
+            }
+            case Value.Players players -> {
+                UUID single = players.single();
+                boolean self = scope.sender() instanceof Player viewer && viewer.getUniqueId().equals(single);
+
+                scope.put(values -> players.name().writeTo(values, key))
+                        .put(key + "_uuid", single != null ? single.toString() : "")
+                        .put(key + "_online", String.valueOf(players.online()))
+                        .put(key + "_count", String.valueOf(players.ids().size()))
+                        .put(key + "_self", String.valueOf(self))
+                        .members(arg.name(), players.ids());
+            }
+        }
     }
 
     private static CompletableFuture<Result> done(Result result) {
         return CompletableFuture.completedFuture(result);
+    }
+
+    // %arg_<name>:<papi>%, a PlaceholderAPI placeholder read for the one player an arg matched
+    private record ArgPlaceholders(SenderScope scope) implements SenderScope.Extras {
+
+        private static final String TOKEN = "arg_([^%:\\s]+):([^%]*)";
+        private static final Pattern KEY = Pattern.compile(TOKEN);
+        private static final Pattern WRITTEN = Pattern.compile("%" + TOKEN + "%");
+
+        @Override
+        public String expand(String text) {
+            return WRITTEN.matcher(text).replaceAll(match ->
+                    Matcher.quoteReplacement(read(match.group(1), match.group(2))));
+        }
+
+        @Override
+        public @Nullable String placeholder(String key) {
+            Matcher match = KEY.matcher(key);
+
+            return match.matches() ? read(match.group(1), match.group(2)) : null;
+        }
+
+        // empty unless the arg matched exactly one player
+        private String read(String arg,
+                            String placeholder) {
+            List<UUID> ids = scope.members(arg);
+
+            if (ids.size() != 1) {
+                return "";
+            }
+
+            UUID uuid = ids.getFirst();
+            Player online = Bukkit.getPlayer(uuid);
+
+            return Placeholders.papi(online != null ? online : Bukkit.getOfflinePlayer(uuid), "%" + placeholder + "%");
+        }
     }
 }

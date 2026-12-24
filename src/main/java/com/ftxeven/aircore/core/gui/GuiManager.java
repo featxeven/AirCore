@@ -479,6 +479,18 @@ public final class GuiManager {
         return this;
     }
 
+    private volatile Function<String, List<Player>> recipients =
+            token -> Optional.ofNullable(Bukkit.getPlayerExact(token)).stream().toList();
+
+    public GuiManager recipientsBy(Function<String, List<Player>> recipients) {
+        this.recipients = recipients;
+        return this;
+    }
+
+    public List<Player> recipients(String token) {
+        return recipients.apply(token);
+    }
+
     public boolean reload() {
         boolean guisOk = loader.reload();
         boolean promptsOk = prompts.load(loader.shared());

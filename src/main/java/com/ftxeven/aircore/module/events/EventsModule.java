@@ -1,180 +1,120 @@
 package com.ftxeven.aircore.module.events;
 
-import com.ftxeven.aircore.config.ConfigManager;
-import com.ftxeven.aircore.config.MessageComponents;
-import com.ftxeven.aircore.core.command.CommandExecution;
+import com.ftxeven.aircore.core.action.ActionList;
 import com.ftxeven.aircore.model.PlayerProfile;
-import com.ftxeven.aircore.module.GroupResolver;
-import com.ftxeven.aircore.service.PlayerService;
-import com.ftxeven.aircore.service.ServiceManager;
-import com.ftxeven.aircore.util.Messenger;
-import com.ftxeven.aircore.util.Placeholders;
+import com.ftxeven.aircore.module.ModuleContext;
+import com.ftxeven.aircore.module.PluginModule;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.jetbrains.annotations.Nullable;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+// what happens on join, leave and death
+public final class EventsModule implements PluginModule, Listener {
 
-public final class EventsModule {
-
-    private static final String MOTD_BOSSBAR_KEY = "join-motd";
-    private static final String BROADCAST_BOSSBAR_KEY = "join-broadcast";
-
+    private final ModuleContext context;
     private final EventsConfig config;
-    private final ConfigManager configs;
-    private final Messenger messenger;
-    private final GroupResolver groups;
-    private final PlayerService players;
+    private final DeathMessages deaths;
 
-    private final DeathMessageResolver deathResolver;
+    public EventsModule(ModuleContext context) {
+        this.context = context;
+        this.config = context.configs().events();
+        this.deaths = new DeathMessages(context);
+    }
 
-    public EventsModule(ConfigManager configs,
-                        Messenger messenger,
-                        GroupResolver groups,
-                        ServiceManager services) {
-        this.config = configs.events();
-        this.configs = configs;
-        this.messenger = messenger;
-        this.groups = groups;
-        this.players = services.players();
+    // Lifecycle
 
-        this.deathResolver = new DeathMessageResolver(configs.lang(), players);
+    @Override
+    public boolean enabled() {
+        return config.enabled();
+    }
+
+    @Override
+    public void start() {
+        config.actions().forEach(actions -> context.actions().check(actions, problem ->
+                context.logger().warning(config.fileName() + ": " + problem)));
+    }
+
+    @Override
+    public void reload() {
+        start();
     }
 
     // Join
 
-    public void handleJoin(PlayerJoinEvent event) {
-        if (joinEnabled()) {
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        if (enabled() && config.join().enabled()) {
             event.joinMessage(null);
         }
     }
 
-    public void announceJoin(Player player,
-                             PlayerProfile profile,
-                             boolean firstJoin) {
-        if (!joinEnabled()) {
+    // once the profile is loaded, so names and join numbers are right
+    @Override
+    public void ready(Player player,
+                      PlayerProfile profile,
+                      boolean firstJoin) {
+        if (!config.join().enabled()) {
             return;
         }
 
-        EventsConfig.JoinActions actions = config.join().resolve(firstJoin, groups.primaryGroup(player));
-        if (actions == null) {
-            return;
-        }
+        EventsConfig.Greeting greeting = config.join().greeting(firstJoin, context.groups().primaryGroup(player));
 
-        Map<String, String> placeholders = new HashMap<>();
-        players.formatDisplayName(placeholders, profile);
-        placeholders.put("join_number", String.valueOf(profile.joinNumber()));
-
-        sendMotd(player, actions.motd(), placeholders);
-        sendBroadcast(player, actions.broadcast(), placeholders);
-    }
-
-    private void sendMotd(Player player,
-                          EventsConfig.Reaction motd,
-                          Map<String, String> placeholders) {
-        if (motd == null) {
-            return;
-        }
-
-        messenger.send(player, motd.components(), placeholders, MOTD_BOSSBAR_KEY);
-        runCommands(player, player, motd.commands(), placeholders);
-    }
-
-    private void sendBroadcast(Player player,
-                               EventsConfig.Reaction broadcast,
-                               Map<String, String> placeholders) {
-        if (broadcast == null) {
-            return;
-        }
-
-        messenger.broadcast(player, broadcast.components(), placeholders, BROADCAST_BOSSBAR_KEY);
-
-        if (broadcast.commands().isEmpty()) {
-            return;
-        }
-
-        for (Player recipient : Bukkit.getOnlinePlayers()) {
-            Map<String, String> forRecipient = new HashMap<>(placeholders);
-            players.formatDisplayName(forRecipient, "recipient", recipient);
-            runCommands(player, recipient, broadcast.commands(), forRecipient);
+        if (greeting != null) {
+            greet(player, profile, greeting.motd(), "join-motd");
+            greet(player, profile, greeting.broadcast(), "join-broadcast");
         }
     }
 
-    // Quit
+    // Leave and death
 
-    public void handleQuit(PlayerQuitEvent event) {
-        if (!leaveEnabled()) {
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        if (!enabled() || !config.leave().enabled()) {
             return;
         }
 
         event.quitMessage(null);
-        broadcastLeave(event.getPlayer());
+
+        Player player = event.getPlayer();
+        ActionList actions = context.groups().pick(config.leave().groups(), player);
+
+        if (actions != null) {
+            context.actions().run(actions, context.scope(player, "leave message"));
+        }
     }
 
-    // Death
-
-    public void handleDeath(PlayerDeathEvent event) {
+    @EventHandler
+    public void onDeath(PlayerDeathEvent event) {
         Player player = event.getEntity();
+        EventsConfig.Death death = config.death();
 
-        if (!deathEnabled() || config.death().disabledWorlds().contains(player.getWorld().getName())) {
+        if (!enabled() || !death.enabled() || death.disabledWorlds().contains(player.getWorld().getName())) {
             return;
         }
-
-        DeathMessageResolver.Result result = deathResolver.resolve(player);
-
-        Map<String, String> placeholders = new HashMap<>(result.placeholders());
-        players.formatDisplayName(placeholders, "player", player);
 
         event.deathMessage(null);
-        messenger.broadcast(player, configs.lang().get(result.langKey()), placeholders);
+        deaths.broadcast(player);
     }
 
-    // Internal
+    // Internals
 
-    private boolean joinEnabled() {
-        return config.enabled() && config.join().enabled();
-    }
-
-    private boolean leaveEnabled() {
-        return config.enabled() && config.leave().enabled();
-    }
-
-    private boolean deathEnabled() {
-        return config.enabled() && config.death().enabled();
-    }
-
-    private void runCommands(Player subject,
-                             Player runner,
-                             List<MessageComponents.CommandRun> commands,
-                             Map<String, String> placeholders) {
-        if (commands == null || commands.isEmpty()) {
+    // 'each: online' goes through everyone on the server
+    private void greet(Player player,
+                       PlayerProfile profile,
+                       @Nullable ActionList actions,
+                       String key) {
+        if (actions == null) {
             return;
         }
 
-        for (MessageComponents.CommandRun run : commands) {
-            String command = Placeholders.apply(subject, run.command(), placeholders);
-
-            switch (run.runAs()) {
-                case CONSOLE -> CommandExecution.asConsole(command);
-                case PLAYER -> CommandExecution.asPlayer(runner, command);
-            }
-        }
-    }
-
-    private void broadcastLeave(Player player) {
-        String template = GroupResolver.resolve(config.leave().broadcast(), groups.primaryGroup(player));
-
-        if (template == null || template.isEmpty()) {
-            return;
-        }
-
-        Map<String, String> placeholders = new HashMap<>();
-        players.formatDisplayName(placeholders, "player", player);
-
-        messenger.broadcast(player, List.of(template), placeholders);
+        context.actions().run(actions, context.scope(player, key)
+                .put("join_number", String.valueOf(profile.joinNumber()))
+                .members("online", Bukkit.getOnlinePlayers().stream().map(Player::getUniqueId).toList())
+                .bossBar(key));
     }
 }

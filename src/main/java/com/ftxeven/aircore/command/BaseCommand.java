@@ -13,7 +13,6 @@ import com.ftxeven.aircore.core.command.tabcomplete.TabCompleteEngine;
 import com.ftxeven.aircore.gui.PluginGuiManager;
 import com.ftxeven.aircore.model.PlayerProfile;
 import com.ftxeven.aircore.module.ModuleManager;
-import com.ftxeven.aircore.module.NameValidator;
 import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.service.ServiceManager;
 import com.ftxeven.aircore.util.Messenger;
@@ -147,19 +146,6 @@ public abstract class BaseCommand extends ConfiguredCommand {
         return MiniText.mini().escapeTags(raw);
     }
 
-    // the placeholders of a rejected name or text. 'field' is what the lang file calls the typed value
-    protected static Map<String, String> rejection(NameValidator.Reason reason,
-                                                   String plain,
-                                                   int max,
-                                                   String field,
-                                                   String shown) {
-        return switch (reason) {
-            case TOO_LONG -> Map.of("length", String.valueOf(plain.length()), "max", String.valueOf(max));
-            case INVALID_FORMAT, BLACKLISTED -> Map.of(field, shown);
-            case PROFANITY -> Map.of();
-        };
-    }
-
     // the '-key:value' arguments from 'from' on. 'action' only runs when all are valid, else the sender is told why
     protected final void withFlags(Invocation invocation,
                                    int from,
@@ -195,7 +181,7 @@ public abstract class BaseCommand extends ConfiguredCommand {
     protected final void withProfile(CommandSender sender,
                                      UUID uuid,
                                      Consumer<PlayerProfile> action) {
-        Optional<PlayerProfile> cached = services().players().peek(uuid);
+        Optional<PlayerProfile> cached = services().profiles().peek(uuid);
 
         if (cached.isPresent()) {
             action.accept(cached.get());
@@ -203,7 +189,7 @@ public abstract class BaseCommand extends ConfiguredCommand {
         }
 
         Scheduler.runAsync(() -> {
-            Optional<PlayerProfile> loaded = services().players().find(uuid);
+            Optional<PlayerProfile> loaded = services().profiles().find(uuid);
 
             Scheduler.runTargetAware(sender, () -> loaded.ifPresentOrElse(
                     action,
@@ -257,7 +243,7 @@ public abstract class BaseCommand extends ConfiguredCommand {
     // Outcomes
 
     protected final void completeCooldown(Invocation invocation) {
-        services().commandCooldowns().complete(id(), invocation.sender(), invocation.args());
+        services().commandCooldowns().start(id(), invocation.sender(), invocation.args());
     }
 
     protected final void sendUsage(Invocation invocation) {
@@ -270,12 +256,7 @@ public abstract class BaseCommand extends ConfiguredCommand {
     protected final boolean isWorldRestrictedFor(CommandSender sender,
                                                  Player target,
                                                  MainConfig.RestrictedFeature feature) {
-        if (!services().players().isFeatureRestricted(target.getWorld().getName(), feature)) {
-            return false;
-        }
-
-        String bypass = services().players().bypassPermission(feature);
-        return !sender.hasPermission(bypass) && !target.hasPermission(bypass);
+        return services().applier().restricts(target, sender, feature);
     }
 
     protected final boolean blockedByWorldRestriction(CommandSender sender,

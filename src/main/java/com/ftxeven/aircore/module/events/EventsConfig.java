@@ -1,15 +1,17 @@
 package com.ftxeven.aircore.module.events;
 
 import com.ftxeven.aircore.config.BaseConfig;
-import com.ftxeven.aircore.config.MessageComponents;
+import com.ftxeven.aircore.core.action.ActionList;
 import com.ftxeven.aircore.module.GroupResolver;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.jetbrains.annotations.Nullable;
 
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 public final class EventsConfig extends BaseConfig {
 
@@ -25,9 +27,9 @@ public final class EventsConfig extends BaseConfig {
     @Override
     protected void read(ConfigurationSection yaml) {
         enabled = getBoolean(yaml, "enabled", true);
-        join = readJoin(yaml.getConfigurationSection("join"));
-        leave = readLeave(yaml.getConfigurationSection("leave"));
-        death = readDeath(yaml.getConfigurationSection("death"));
+        join = readJoin(orEmpty(yaml.getConfigurationSection("join")));
+        leave = readLeave(orEmpty(yaml.getConfigurationSection("leave")));
+        death = readDeath(orEmpty(yaml.getConfigurationSection("death")));
     }
 
     public boolean enabled() {
@@ -46,127 +48,98 @@ public final class EventsConfig extends BaseConfig {
         return death;
     }
 
+    // every action list in the file
+    Stream<ActionList> actions() {
+        Stream<ActionList> greetings = Stream.concat(Stream.of(join.first()), join.returning().values().stream())
+                .flatMap(greeting -> Stream.of(greeting.motd(), greeting.broadcast()))
+                .filter(Objects::nonNull);
+
+        return Stream.concat(greetings, leave.groups().values().stream());
+    }
+
     // Section readers
 
     private Join readJoin(ConfigurationSection sec) {
-        sec = orEmpty(sec);
         ConfigurationSection returning = orEmpty(sec.getConfigurationSection("returning"));
-
-        Map<String, JoinActions> byGroup = new LinkedHashMap<>();
+        Map<String, Greeting> byGroup = new LinkedHashMap<>();
 
         for (String group : returning.getKeys(false)) {
-            byGroup.put(group, readJoinActions(returning.getConfigurationSection(group)));
+            byGroup.put(group, readGreeting(orEmpty(returning.getConfigurationSection(group))));
         }
 
         return new Join(
                 getBoolean(sec, "enabled", true),
-                readJoinActions(sec.getConfigurationSection("first-join")),
-                Collections.unmodifiableMap(byGroup));
+                readGreeting(orEmpty(sec.getConfigurationSection("first-join"))),
+                Map.copyOf(byGroup));
     }
 
-    private JoinActions readJoinActions(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
-        return new JoinActions(
-                readReaction(sec, "motd"),
-                readReaction(sec, "broadcast"));
-    }
-
-    // Null when the key is left out, so a group entry can fall back to _DEFAULT_ for just that part
-
-    private Reaction readReaction(ConfigurationSection parent,
-                                  String key) {
-        if (!parent.isSet(key)) {
-            return null;
-        }
-
-        ConfigurationSection section = parent.getConfigurationSection(key);
-
-        if (section == null) {
-            return new Reaction(
-                    new MessageComponents.Bundle(readStringOrList(parent, key), null, null, null, null, null),
-                    List.of());
-        }
-
-        return new Reaction(
-                MessageComponents.read(section),
-                MessageComponents.readCommands(section, "commands"));
+    private Greeting readGreeting(ConfigurationSection sec) {
+        return new Greeting(
+                sec.isSet("motd") ? readActions(sec, "motd") : null,
+                sec.isSet("broadcast") ? readActions(sec, "broadcast") : null);
     }
 
     private Leave readLeave(ConfigurationSection sec) {
-        sec = orEmpty(sec);
+        ConfigurationSection groups = orEmpty(sec.getConfigurationSection("groups"));
+        Map<String, ActionList> byGroup = new LinkedHashMap<>();
 
-        return new Leave(
-                getBoolean(sec, "enabled", true),
-                readStringMap(sec.getConfigurationSection("broadcast")));
+        for (String group : groups.getKeys(false)) {
+            byGroup.put(group, readActions(groups, group));
+        }
+
+        return new Leave(getBoolean(sec, "enabled", true), Map.copyOf(byGroup));
     }
 
     private Death readDeath(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
         return new Death(
                 getBoolean(sec, "enabled", true),
                 getStringList(sec, "disabled-worlds"));
     }
 
+    private ActionList readActions(ConfigurationSection sec,
+                                   String path) {
+        return ActionList.read(sec.get(path), error -> plugin.getLogger().warning(
+                fileName() + " " + sec.getCurrentPath() + "." + path + ": " + error));
+    }
+
     // Section types
 
-    /**
-     * What one part of a join delivers: the components, and the commands that run with them.
-     */
-    public record Reaction(MessageComponents.Bundle components,
-                           List<MessageComponents.CommandRun> commands) {}
+    // null = not written here
+    public record Greeting(@Nullable ActionList motd,
+                           @Nullable ActionList broadcast) {
 
-    /**
-     * Everything that happens on one kind of join. A null part means "not defined here".
-     */
-    public record JoinActions(Reaction motd,
-                              Reaction broadcast) {
-
-        /**
-         * This entry's own parts, with _DEFAULT_'s filling in whichever part it leaves out.
-         */
-        public JoinActions orElse(JoinActions fallback) {
+        // 'fallback' fills in whatever this one leaves out
+        Greeting over(@Nullable Greeting fallback) {
             if (fallback == null) {
                 return this;
             }
 
-            return new JoinActions(
-                    motd != null
-                            ? motd
-                            : fallback.motd,
-                    broadcast != null
-                            ? broadcast
-                            : fallback.broadcast);
+            return new Greeting(
+                    motd != null ? motd : fallback.motd,
+                    broadcast != null ? broadcast : fallback.broadcast);
         }
     }
 
     public record Join(boolean enabled,
-                       JoinActions firstJoin,
-                       Map<String, JoinActions> returning) {
+                       Greeting first,
+                       Map<String, Greeting> returning) {
 
-        /**
-         * Null when a returning join has neither a matching group nor a _DEFAULT_.
-         */
-        public JoinActions resolve(boolean first,
-                                   String group) {
-            if (first) {
-                return firstJoin;
+        // null when a returning player has neither a group entry nor a _DEFAULT_
+        public @Nullable Greeting greeting(boolean firstJoin,
+                                           @Nullable String group) {
+            if (firstJoin) {
+                return first;
             }
 
-            JoinActions fallback = returning.get(GroupResolver.DEFAULT_KEY);
-            JoinActions own = group != null
-                    ? returning.get(group)
-                    : null;
+            Greeting fallback = returning.get(GroupResolver.DEFAULT_KEY);
+            Greeting own = group != null ? returning.get(group) : null;
 
-            return own != null
-                    ? own.orElse(fallback)
-                    : fallback;
+            return own != null ? own.over(fallback) : fallback;
         }
     }
 
     public record Leave(boolean enabled,
-                        Map<String, String> broadcast) {}
+                        Map<String, ActionList> groups) {}
 
     public record Death(boolean enabled,
                         List<String> disabledWorlds) {}

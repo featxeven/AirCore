@@ -8,12 +8,13 @@ import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.model.Home;
 import com.ftxeven.aircore.model.Position;
 import com.ftxeven.aircore.module.economy.EconomyModule;
-import com.ftxeven.aircore.module.economy.format.AmountFormatter;
-import com.ftxeven.aircore.module.economy.sell.SellHandler;
+import com.ftxeven.aircore.module.economy.AmountFormatter;
+import com.ftxeven.aircore.module.economy.Sales;
 import com.ftxeven.aircore.module.economy.worth.WorthCalculator;
-import com.ftxeven.aircore.service.PlayerService;
-import com.ftxeven.aircore.service.LeaderboardService.Entry;
-import com.ftxeven.aircore.service.LeaderboardService.Snapshot;
+import com.ftxeven.aircore.service.Outcome;
+import com.ftxeven.aircore.service.leaderboard.LeaderboardService.Entry;
+import com.ftxeven.aircore.service.leaderboard.LeaderboardService.Ranking;
+import com.ftxeven.aircore.service.player.PlayerNames;
 import com.ftxeven.aircore.util.MiniText;
 import com.ftxeven.aircore.util.TimeFormatter;
 import org.bukkit.entity.Player;
@@ -34,10 +35,11 @@ public final class GuiPlaceholders {
     // Generic
 
     public static void write(GuiSession session,
-                             PlayerService players) {
+                             PlayerNames names) {
         UUID target = session.target();
+
         if (target != null) {
-            players.formatDisplayName(session.placeholders(), "target", target);
+            names.lookup(target).writeTo(session.placeholders(), "target");
         }
     }
 
@@ -123,11 +125,11 @@ public final class GuiPlaceholders {
 
     public static void formatEntry(Map<String, String> placeholders,
                                    Entry entry,
-                                   PlayerService players,
+                                   PlayerNames names,
                                    ConfigManager configs,
                                    EconomyModule economy) {
         placeholders.put("rank", String.valueOf(entry.rank()));
-        players.formatDisplayName(placeholders, "holder", entry.holder());
+        names.of(entry.holder()).writeTo(placeholders, "holder");
         putValue(placeholders, "value", entry, configs, economy);
     }
 
@@ -143,15 +145,19 @@ public final class GuiPlaceholders {
 
     public static void formatBoard(Map<String, String> placeholders,
                                    ConfigManager configs,
-                                   Snapshot snapshot,
+                                   Ranking ranking,
                                    String boardId,
                                    @Nullable UUID viewer,
                                    EconomyModule economy) {
-        placeholders.put("total", String.valueOf(snapshot.size()));
+        placeholders.put("total", String.valueOf(ranking.entries().size()));
         configs.leaderboards().leaderboard(boardId).ifPresent(board -> placeholders.put("interval",
                 TimeFormatter.duration(board.refreshInterval(), configs.main().formatting(), configs.lang())));
 
-        Entry own = viewer != null ? snapshot.byHolder().get(viewer) : null;
+        Entry own = ranking.entries().stream()
+                .filter(entry -> entry.holder().uuid().equals(viewer))
+                .findFirst()
+                .orElse(null);
+
         if (own == null) {
             String empty = configs.lang().get(LEADERBOARD_EMPTY_TEXT_KEY).getFirst();
             placeholders.put("viewer_rank", empty);
@@ -209,15 +215,11 @@ public final class GuiPlaceholders {
                                         AmountFormatter formatter,
                                         String amountKey,
                                         String taxKey,
-                                        SellHandler.Verdict verdict) {
-        if (verdict instanceof SellHandler.Verdict.Sold sold) {
-            formatter.formatInto(placeholders, amountKey, sold.amount());
-            formatter.formatOptionalInto(placeholders, taxKey, sold.tax(), "placeholders.empty.tax");
-            return;
-        }
+                                        Outcome<Sales.Sale> outcome) {
+        Sales.Sale sale = outcome instanceof Outcome.Ok<Sales.Sale>(Sales.Sale found) ? found : null;
 
-        formatter.formatInto(placeholders, amountKey, 0);
-        formatter.formatOptionalInto(placeholders, taxKey, 0, "placeholders.empty.tax");
+        formatter.formatInto(placeholders, amountKey, sale != null ? sale.amount() : 0);
+        formatter.formatTaxInto(placeholders, taxKey, sale != null ? sale.tax() : 0);
     }
 
     public static void formatWorth(Map<String, String> placeholders,

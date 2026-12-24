@@ -5,12 +5,12 @@ import com.ftxeven.aircore.model.Home;
 import com.ftxeven.aircore.model.Kit;
 import com.ftxeven.aircore.model.NamedLocation;
 import com.ftxeven.aircore.module.economy.EconomyModule;
-import com.ftxeven.aircore.module.economy.sell.SellHandler;
+import com.ftxeven.aircore.module.economy.Sales;
 import com.ftxeven.aircore.module.economy.worth.WorthCalculator;
 import com.ftxeven.aircore.module.kits.KitsModule;
 import com.ftxeven.aircore.module.teleport.TeleportModule;
-import com.ftxeven.aircore.service.item.HoldingKind;
-import com.ftxeven.aircore.service.item.HoldingService;
+import com.ftxeven.aircore.service.holding.HoldingKind;
+import com.ftxeven.aircore.service.holding.HoldingService;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -161,7 +161,7 @@ public final class GuiFlags {
                                                   UUID targetUuid,
                                                   double amount) {
         return builder(sender)
-                .can((flag, arg) -> flag.equals("pay") ? economy.pay().preview(sender, targetUuid, amount).isEmpty() : null)
+                .can((flag, arg) -> flag.equals("pay") ? economy.payments().check(sender, targetUuid, amount).ok() : null)
                 .build();
     }
 
@@ -194,118 +194,102 @@ public final class GuiFlags {
         return new HomeContext(viewer, filter, owner, home, rendered, ownerHomes).resolver();
     }
 
-    private static final class HomeContext {
+    private record HomeContext(Player viewer,
+                               FilterConfig filter,
+                               UUID owner,
+                               @Nullable Home home,
+                               @Nullable FilterConfig.HomeIcon rendered,
+                               Function<String, Optional<Home>> ownerHomes) {
 
-        private static final String VALID_HOME = "valid_home";
-        private static final String OWNED_HOME = "owned_home";
-        private static final String FAVORITE_HOME = "favorite_home";
-        private static final String BUNDLED_ICON = "bundled_icon";
-        private static final String SELECTED_ICON = "selected_icon";
-        private static final String USE_ICON = "use_icon";
-
-        private final Player viewer;
-        private final FilterConfig filter;
-        private final UUID owner;
-        private final @Nullable Home home;
-        private final @Nullable FilterConfig.HomeIcon rendered;
-        private final Function<String, Optional<Home>> ownerHomes;
-
-        private HomeContext(Player viewer,
-                            FilterConfig filter,
-                            UUID owner,
-                            @Nullable Home home,
-                            @Nullable FilterConfig.HomeIcon rendered,
-                            Function<String, Optional<Home>> ownerHomes) {
-            this.viewer = viewer;
-            this.filter = filter;
-            this.owner = owner;
-            this.home = home;
-            this.rendered = rendered;
-            this.ownerHomes = ownerHomes;
-        }
+            private static final String VALID_HOME = "valid_home";
+            private static final String OWNED_HOME = "owned_home";
+            private static final String FAVORITE_HOME = "favorite_home";
+            private static final String BUNDLED_ICON = "bundled_icon";
+            private static final String SELECTED_ICON = "selected_icon";
+            private static final String USE_ICON = "use_icon";
 
         private Function<String, String> resolver() {
-            return builder(viewer).is(this::isFlag).can(this::canFlag).build();
-        }
-
-        // =is:
-
-        private @Nullable Boolean isFlag(String flag,
-                                         @Nullable String arg) {
-            return switch (flag) {
-                case VALID_HOME -> subjectHome(arg).isPresent();
-                case OWNED_HOME -> owner.equals(viewer.getUniqueId()) && (arg == null || subjectHome(arg).isPresent());
-                case FAVORITE_HOME -> subjectHome(arg).map(Home::favorite).orElse(false);
-                case BUNDLED_ICON -> subjectIcon(arg).map(FilterConfig.HomeIcon::hasBundle).orElse(false);
-                case SELECTED_ICON -> isSelected(arg);
-                default -> null;
-            };
-        }
-
-        private boolean isSelected(@Nullable String arg) {
-            String current = currentIcon();
-            if (arg == null) {
-                return rendered != null && rendered.id().equals(current);
+                return builder(viewer).is(this::isFlag).can(this::canFlag).build();
             }
 
-            return arg.equalsIgnoreCase(FilterConfig.ALL_ID) ? current == null : arg.equals(current);
-        }
+            // =is:
 
-        // =can:
-
-        private @Nullable Boolean canFlag(String flag,
-                                          @Nullable String arg) {
-            if (!flag.equals(USE_ICON)) {
-                return null;
+            private @Nullable Boolean isFlag(String flag,
+                                             @Nullable String arg) {
+                return switch (flag) {
+                    case VALID_HOME -> subjectHome(arg).isPresent();
+                    case OWNED_HOME -> owner.equals(viewer.getUniqueId()) && (arg == null || subjectHome(arg).isPresent());
+                    case FAVORITE_HOME -> subjectHome(arg).map(Home::favorite).orElse(false);
+                    case BUNDLED_ICON -> subjectIcon(arg).map(FilterConfig.HomeIcon::hasBundle).orElse(false);
+                    case SELECTED_ICON -> isSelected(arg);
+                    default -> null;
+                };
             }
 
-            return canUse(arg);
-        }
+            private boolean isSelected(@Nullable String arg) {
+                String current = currentIcon();
+                if (arg == null) {
+                    return rendered != null && rendered.id().equals(current);
+                }
 
-        private boolean canUse(@Nullable String arg) {
-            if (arg != null && arg.equalsIgnoreCase(FilterConfig.ALL_ID)) {
-                return true; // resetting to the default icon is never gated
+                return arg.equalsIgnoreCase(FilterConfig.ALL_ID) ? current == null : arg.equals(current);
             }
 
-            Optional<FilterConfig.HomeIcon> icon = subjectIcon(arg);
-            if (icon.isEmpty()) {
-                return arg == null; // nothing on show has nothing to gate
+            // =can:
+
+            private @Nullable Boolean canFlag(String flag,
+                                              @Nullable String arg) {
+                if (!flag.equals(USE_ICON)) {
+                    return null;
+                }
+
+                return canUse(arg);
             }
 
-            return icon.get().isAccessibleTo(viewer);
-        }
+            private boolean canUse(@Nullable String arg) {
+                if (arg != null && arg.equalsIgnoreCase(FilterConfig.ALL_ID)) {
+                    return true; // resetting to the default icon is never gated
+                }
 
-        // Subjects
+                Optional<FilterConfig.HomeIcon> icon = subjectIcon(arg);
+                if (icon.isEmpty()) {
+                    return arg == null; // nothing on show has nothing to gate
+                }
 
-        private Optional<Home> subjectHome(@Nullable String arg) {
-            if (arg == null) {
-                return Optional.ofNullable(home);
+                return icon.get().isAccessibleTo(viewer);
             }
 
-            return arg.isBlank() ? Optional.empty() : ownerHomes.apply(arg);
-        }
+            // Subjects
 
-        private Optional<FilterConfig.HomeIcon> subjectIcon(@Nullable String arg) {
-            if (arg == null) {
-                return displayedIcon();
+            private Optional<Home> subjectHome(@Nullable String arg) {
+                if (arg == null) {
+                    return Optional.ofNullable(home);
+                }
+
+                return arg.isBlank() ? Optional.empty() : ownerHomes.apply(arg);
             }
 
-            return arg.isBlank() ? Optional.empty() : filter.homeIcon(arg);
-        }
+            private Optional<FilterConfig.HomeIcon> subjectIcon(@Nullable String arg) {
+                if (arg == null) {
+                    return displayedIcon();
+                }
 
-        private Optional<FilterConfig.HomeIcon> displayedIcon() {
-            if (rendered != null) {
-                return Optional.of(rendered);
+                return arg.isBlank() ? Optional.empty() : filter.homeIcon(arg);
             }
 
-            return Optional.ofNullable(home).map(Home::icon).flatMap(filter::homeIcon);
-        }
+            private Optional<FilterConfig.HomeIcon> displayedIcon() {
+                if (rendered != null) {
+                    return Optional.of(rendered);
+                }
 
-        private @Nullable String currentIcon() {
-            String raw = home != null ? home.icon() : null;
-            return GuiCyclers.iconResolvable(filter, raw) ? raw : null;
+                return Optional.ofNullable(home).map(Home::icon).flatMap(filter::homeIcon);
+            }
+
+            private @Nullable String currentIcon() {
+                String raw = home != null ? home.icon() : null;
+                return GuiCyclers.iconResolvable(filter, raw) ? raw : null;
+            }
         }
-    }
 
     // Kits
 
@@ -315,62 +299,52 @@ public final class GuiFlags {
         return new KitContext(viewer, kits, kit).resolver();
     }
 
-    private static final class KitContext {
+    private record KitContext(Player viewer,
+                              KitsModule kits,
+                              @Nullable Kit kit) {
 
-        private static final String CLAIM = "claim_kit";
-        private static final String ON_COOLDOWN = "kit_on_cooldown";
-
-        private final Player viewer;
-        private final KitsModule kits;
-        private final @Nullable Kit kit;
-
-        private KitContext(Player viewer,
-                           KitsModule kits,
-                           @Nullable Kit kit) {
-            this.viewer = viewer;
-            this.kits = kits;
-            this.kit = kit;
-        }
+            private static final String CLAIM = "claim_kit";
+            private static final String ON_COOLDOWN = "kit_on_cooldown";
 
         private Function<String, String> resolver() {
-            return builder(viewer).is(this::isFlag).can(this::canFlag).build();
-        }
-
-        // =is:
-
-        private @Nullable Boolean isFlag(String flag,
-                                         @Nullable String arg) {
-            if (!flag.equals(ON_COOLDOWN)) {
-                return null;
+                return builder(viewer).is(this::isFlag).can(this::canFlag).build();
             }
 
-            return subjectKit(arg).map(subject -> kits.isOnCooldown(viewer, subject)).orElse(null);
-        }
+            // =is:
 
-        // =can:
+            private @Nullable Boolean isFlag(String flag,
+                                             @Nullable String arg) {
+                if (!flag.equals(ON_COOLDOWN)) {
+                    return null;
+                }
 
-        private @Nullable Boolean canFlag(String flag,
-                                          @Nullable String arg) {
-            if (!flag.equals(CLAIM)) {
-                return null;
+                return subjectKit(arg).map(subject -> kits.isOnCooldown(viewer, subject)).orElse(null);
             }
 
-            if (arg == null) {
-                return kit != null ? kits.hasInventorySpace(viewer, kit) : null;
+            // =can:
+
+            private @Nullable Boolean canFlag(String flag,
+                                              @Nullable String arg) {
+                if (!flag.equals(CLAIM)) {
+                    return null;
+                }
+
+                if (arg == null) {
+                    return kit != null ? kits.hasInventorySpace(viewer, kit) : null;
+                }
+
+                return subjectKit(arg).map(subject -> kits.canClaim(viewer, subject)).orElse(null);
             }
 
-            return subjectKit(arg).map(subject -> kits.canClaim(viewer, subject)).orElse(null);
-        }
+            // the kit a flag is about: the screen's own, or the one named by the arg
+            private Optional<Kit> subjectKit(@Nullable String arg) {
+                if (arg == null) {
+                    return Optional.ofNullable(kit);
+                }
 
-        // the kit a flag is about: the screen's own, or the one named by the arg
-        private Optional<Kit> subjectKit(@Nullable String arg) {
-            if (arg == null) {
-                return Optional.ofNullable(kit);
+                return arg.isBlank() ? Optional.empty() : kits.find(arg);
             }
-
-            return arg.isBlank() ? Optional.empty() : kits.find(arg);
         }
-    }
 
     // Teleport
 
@@ -401,7 +375,7 @@ public final class GuiFlags {
             private @Nullable Boolean canFlag(String flag,
                                               @Nullable String arg) {
                 return switch (flag) {
-                    case WARP_TO -> subjectWarp(arg).map(subject -> teleport.canWarp(viewer, subject)).orElse(null);
+                    case WARP_TO -> subjectWarp(arg).map(subject -> teleport.checkWarp(viewer, subject).ok()).orElse(null);
                     case BACK_TO -> teleport.canBack(viewer);
                     default -> null;
                 };
@@ -413,7 +387,7 @@ public final class GuiFlags {
                     return Optional.ofNullable(warp);
                 }
 
-                return arg.isBlank() ? Optional.empty() : teleport.findWarp(arg);
+                return arg.isBlank() ? Optional.empty() : teleport.warps().find(arg);
             }
         }
 
@@ -424,83 +398,36 @@ public final class GuiFlags {
         return new DisposalContext(viewer, holding).resolver();
     }
 
-    private static final class DisposalContext {
+    private record DisposalContext(Player viewer,
+                                   HoldingService holding) {
 
-        private static final String DISPOSE = "dispose";
-        private static final String DISPOSE_ALL = "dispose_all";
-
-        private final Player viewer;
-        private final HoldingService holding;
-
-        private DisposalContext(Player viewer,
-                                HoldingService holding) {
-            this.viewer = viewer;
-            this.holding = holding;
-        }
+            private static final String DISPOSE = "dispose";
+            private static final String DISPOSE_ALL = "dispose_all";
 
         private Function<String, String> resolver() {
-            return builder(viewer).can(this::canFlag).build();
-        }
+                return builder(viewer).can(this::canFlag).build();
+            }
 
-        private @Nullable Boolean canFlag(String flag,
-                                          @Nullable String arg) {
-            return switch (flag) {
-                case DISPOSE -> holding.count(viewer.getUniqueId(), HoldingKind.DISPOSAL) > 0;
-                case DISPOSE_ALL -> holding.count(viewer.getUniqueId(), HoldingKind.DISPOSAL) > 0 || hasOwnedItems(viewer);
-                default -> null;
-            };
+            private @Nullable Boolean canFlag(String flag,
+                                              @Nullable String arg) {
+                return switch (flag) {
+                    case DISPOSE -> holding.count(viewer.getUniqueId(), HoldingKind.DISPOSAL) > 0;
+                    case DISPOSE_ALL -> holding.count(viewer.getUniqueId(), HoldingKind.DISPOSAL) > 0 || hasOwnedItems(viewer);
+                    default -> null;
+                };
+            }
         }
-    }
 
     // can:sell / can:sell_all
     public static Function<String, String> forSell(Player viewer,
-                                                   SellHandler sell,
+                                                   Sales sales,
                                                    ItemStack[] selected,
-                                                   ItemStack[] all,
-                                                   boolean skipInvalidItems) {
-        return new SellContext(viewer, sell, selected, all, skipInvalidItems).resolver();
-    }
-
-    // whether a previewed batch would actually sell
-    public static boolean sellable(SellHandler.Verdict verdict) {
-        return verdict instanceof SellHandler.Verdict.Sold;
-    }
-
-    private static final class SellContext {
-
-        private static final String SELL = "sell";
-        private static final String SELL_ALL = "sell_all";
-
-        private final Player viewer;
-        private final SellHandler sell;
-        private final ItemStack[] selected;
-        private final ItemStack[] all;
-        private final boolean skipInvalidItems;
-
-        private SellContext(Player viewer,
-                            SellHandler sell,
-                            ItemStack[] selected,
-                            ItemStack[] all,
-                            boolean skipInvalidItems) {
-            this.viewer = viewer;
-            this.sell = sell;
-            this.selected = selected;
-            this.all = all;
-            this.skipInvalidItems = skipInvalidItems;
-        }
-
-        private Function<String, String> resolver() {
-            return builder(viewer).can(this::canFlag).build();
-        }
-
-        private @Nullable Boolean canFlag(String flag,
-                                          @Nullable String arg) {
-            return switch (flag) {
-                case SELL -> sellable(sell.previewBatch(viewer, selected, skipInvalidItems));
-                case SELL_ALL -> sellable(sell.previewBatch(viewer, all, skipInvalidItems));
-                default -> null;
-            };
-        }
+                                                   ItemStack[] all) {
+        return builder(viewer).can((flag, arg) -> switch (flag) {
+            case "sell" -> sales.preview(viewer, selected).ok();
+            case "sell_all" -> sales.preview(viewer, all).ok();
+            default -> null;
+        }).build();
     }
 
     private static boolean hasOwnedItems(Player viewer) {

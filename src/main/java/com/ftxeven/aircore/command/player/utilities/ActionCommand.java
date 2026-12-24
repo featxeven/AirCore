@@ -3,6 +3,7 @@ package com.ftxeven.aircore.command.player.utilities;
 import com.ftxeven.aircore.command.BaseCommand;
 import com.ftxeven.aircore.command.Screens.Screen;
 import com.ftxeven.aircore.core.command.argument.Targets.LiveTarget;
+import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.gui.render.GuiFlags;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -52,7 +53,7 @@ public final class ActionCommand extends BaseCommand {
         screens().confirm(viewer,
                 new Screen(
                         confirmation.one(),
-                        self ? Map.of() : Map.of("target", target.getName()),
+                        Map.of(GuiSession.ATTR_TARGET, uuid),
                         feedback().targetPlaceholders(target),
                         GuiFlags.builder(viewer).online(uuid).self(uuid).build()
                 ),

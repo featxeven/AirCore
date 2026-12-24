@@ -30,7 +30,7 @@ items:
       - "<gray>request to <white>%target%</white>."
     actions:
       any:
-        - "[request] type:tpa target:%target_realname%"
+        - "[tpa] target:%target_realname%"
         - "=is:online:%target_realname% [sound] $success"
         - "[close]"
 

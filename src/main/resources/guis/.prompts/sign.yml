@@ -23,17 +23,12 @@ defaults:
 # Lines 1-3 are static decoration text.
 # -----------------------------------------------
 prompts:
-  homes:
-    search:
-      lines:
-        3: "<gray>Home name"
-
-  leaderboards:
-    search:
-      lines:
-        3: "<gray>Player name"
-
-  worth:
-    search:
-      lines:
-        3: "<gray>Item name"
+  search-homes:
+    lines:
+      3: "<gray>Home name"
+  search-leaderboard:
+    lines:
+      3: "<gray>Player name"
+  search-worth:
+    lines:
+      3: "<gray>Item name"

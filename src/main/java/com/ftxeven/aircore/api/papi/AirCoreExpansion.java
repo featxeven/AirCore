@@ -46,52 +46,51 @@ public final class AirCoreExpansion extends PlaceholderExpansion {
 
         sections.put(
                 "player_",
-                new PlayerPlaceholders(
-                        plugin.services().players(),
+                new PlayerSection(
+                        plugin.services(),
                         plugin.configs(),
-                        plugin.modules().chat().channelMembership(),
-                        plugin.services().blocks())::resolve);
+                        plugin.modules().chat().channels())::resolve);
 
         sections.put(
                 "economy_",
-                new EconomyPlaceholders(
-                        plugin.services().players(),
+                new EconomySection(
+                        plugin.services(),
                         plugin.modules().economy())::resolve);
 
         sections.put(
                 "kit_",
-                new KitPlaceholders(
+                new KitSection(
                         plugin.modules().kits(),
                         plugin.configs())::resolve);
 
         sections.put(
                 "home_",
-                new HomePlaceholders(
+                new HomeSection(
                         plugin.modules().homes(),
                         plugin.configs())::resolve);
 
         sections.put(
                 "teleport_",
-                new TeleportPlaceholders(
+                new TeleportSection(
                         plugin.modules().teleport(),
                         plugin.configs())::resolve);
 
         sections.put(
                 "afk_",
-                new AfkPlaceholders(
+                new AfkSection(
                         plugin.modules().afk(),
                         plugin.configs())::resolve);
 
         sections.put(
                 "leaderboard_",
-                new LeaderboardPlaceholders(
+                new LeaderboardSection(
                         plugin.services().leaderboards(),
                         plugin.configs(),
                         plugin.modules().economy(),
-                        plugin.services().players())::resolve);
+                        plugin.services().names())::resolve);
 
-        SessionPlaceholders gui = new SessionPlaceholders(
-                plugin.guis(), plugin.configs(), plugin.services().players());
+        GuiSection gui = new GuiSection(
+                plugin.guis(), plugin.configs(), plugin.services().names());
 
         sections.put(
                 "gui_",

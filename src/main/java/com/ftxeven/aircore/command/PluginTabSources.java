@@ -6,10 +6,11 @@ import com.ftxeven.aircore.core.command.argument.DurationUnits;
 import com.ftxeven.aircore.core.command.argument.Targets;
 import com.ftxeven.aircore.core.command.tabcomplete.TabSources;
 import com.ftxeven.aircore.model.Home;
+import com.ftxeven.aircore.model.Kit;
 import com.ftxeven.aircore.module.homes.HomesModule;
 import com.ftxeven.aircore.module.kits.KitsModule;
 import com.ftxeven.aircore.module.teleport.TeleportModule;
-import com.ftxeven.aircore.service.BlockService;
+import com.ftxeven.aircore.service.player.BlockService;
 import org.bukkit.Bukkit;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.World;
@@ -47,27 +48,32 @@ public final class PluginTabSources {
         return TabSources.builtins(durations, targets::token)
                 .register(WORLD_IDS, (context, param) -> Bukkit.getWorlds().stream().map(World::getName).toList())
                 .register("CHANNEL_IDS", (context, param) -> configs.chat().channels().joinableBy(context.sender()))
-                .register("KIT_IDS", (context, param) -> resolveScoped(
-                        "KIT_IDS",
-                        param,
-                        warn,
-                        () -> kits.get().accessibleKitNames(context.sender()),
-                        () -> kits.get().allKitNames()
-                ))
-                .register("WARP_IDS", (context, param) -> resolveScoped(
-                        "WARP_IDS",
-                        param,
-                        warn,
-                        () -> teleport.get().accessibleWarpNames(context.sender()),
-                        () -> teleport.get().allWarpNames()
-                ))
+                .register("KIT_IDS", (context, param) -> resolveScoped("KIT_IDS", param, warn,
+                        () -> kits.get().accessible(context.sender()).stream().map(Kit::name).toList(),
+                        () -> kits.get().findAll().stream().map(Kit::name).toList()))
+                .register("WARP_IDS", (context, param) -> resolveScoped("WARP_IDS", param, warn,
+                        () -> teleport.get().accessibleWarps(context.sender()),
+                        () -> teleport.get().warps().names()))
                 .register("HOME_IDS", (context, param) -> homeIds(context.sender(), param, homes, resolver))
                 .register("BLOCKED_PLAYERS", (context, param) -> context.sender() instanceof Player viewer
-                        ? blocks.get().blockedPlayerNames(viewer.getUniqueId(), param)
+                        ? blocks.get().blockedNames(viewer.getUniqueId(), limit(param))
                         : List.of())
                 .registerRegionBound("COORDS_X", (context, param) -> coordinates(context.sender(), Block::getX))
                 .registerRegionBound("COORDS_Y", (context, param) -> coordinates(context.sender(), Block::getY))
                 .registerRegionBound("COORDS_Z", (context, param) -> coordinates(context.sender(), Block::getZ));
+    }
+
+    // no limit unless the parameter is a number
+    private static long limit(String param) {
+        if (param == null || param.isBlank()) {
+            return Long.MAX_VALUE;
+        }
+
+        try {
+            return Math.max(0L, Long.parseLong(param.trim()));
+        } catch (NumberFormatException e) {
+            return Long.MAX_VALUE;
+        }
     }
 
     private static List<String> coordinates(CommandSender sender,

@@ -2,6 +2,7 @@ package com.ftxeven.aircore.gui.action;
 
 import com.ftxeven.aircore.command.player.PlayerLookup;
 import com.ftxeven.aircore.config.ConfigManager;
+import com.ftxeven.aircore.core.command.argument.Targets;
 import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.core.gui.action.ActionContext;
 import com.ftxeven.aircore.core.gui.action.Actions;
@@ -12,32 +13,21 @@ import com.ftxeven.aircore.gui.action.ConfirmGates.Check;
 import com.ftxeven.aircore.model.NamedLocation;
 import com.ftxeven.aircore.model.TeleportType;
 import com.ftxeven.aircore.module.ModuleManager;
-import com.ftxeven.aircore.module.StoredLocations;
-import com.ftxeven.aircore.module.teleport.DestinationSource;
 import com.ftxeven.aircore.module.teleport.TeleportMessages;
-import com.ftxeven.aircore.module.teleport.TeleportModule;
-import com.ftxeven.aircore.permission.Permissions;
-import com.ftxeven.aircore.service.Eligibility;
+import com.ftxeven.aircore.module.teleport.TeleportRequests;
+import com.ftxeven.aircore.service.Denial;
+import com.ftxeven.aircore.service.Outcome;
 import com.ftxeven.aircore.service.ServiceManager;
-import com.ftxeven.aircore.util.MiniText;
-import com.ftxeven.aircore.util.Scheduler;
-import com.ftxeven.aircore.util.TimeFormatter;
-import org.bukkit.Bukkit;
-import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
-import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
-import java.util.OptionalDouble;
 
 final class TeleportActions {
 
     private static final String BACK_COMMAND_KEY = "back";
-    private static final String TPAHERE_ALL_PERMISSION = Permissions.Command.all("tpahere");
-    private static final String TPAHERE_RECEIVED = "teleport.tpa.here-received-from";
+    private static final String TPA_COMMAND_KEY = "tpa";
+    private static final String TPAHERE_COMMAND_KEY = "tpahere";
 
     private final ConfigManager configs;
     private final ServiceManager services;
@@ -59,8 +49,6 @@ final class TeleportActions {
         gates.register(actions, "tpahere_all", this::tpaHereAll, this::checkTpaHereAll);
     }
 
-    // Warps
-
     private void warp(ActionContext context, String raw) {
         String name = GuiActions.requireId(context, GuiActions.args(context, raw));
 
@@ -68,7 +56,7 @@ final class TeleportActions {
             return;
         }
 
-        NamedLocation warp = modules.teleport().findWarp(name).orElse(null);
+        NamedLocation warp = modules.teleport().warps().find(name).orElse(null);
 
         if (warp == null) {
             GuiActions.missing(context, "a registered warp, and '" + name + "' isn't one");
@@ -76,131 +64,60 @@ final class TeleportActions {
         }
 
         Player player = context.viewer();
-        Eligibility.Denied denial = denial(player, warp);
-
-        if (denial != null) {
-            denial.send(player, configs, context.messenger());
-            return;
-        }
-
-        switch (StoredLocations.resolve(warp.position())) {
-            case StoredLocations.Resolution.Ready(Location destination) -> warpTo(context, warp, destination);
-            case StoredLocations.Resolution.WorldMissing(String world) -> context.messenger().send(
-                    player, configs.lang().get("errors.general.world-not-found"), Map.of("world", world));
-        }
-    }
-
-    private void warpTo(ActionContext context, NamedLocation warp, Location destination) {
-        Player player = context.viewer();
-        String name = MiniText.mini().escapeTags(warp.key());
-
-        Scheduler.runEntity(player, () -> modules.teleport().teleportWithCountdown(
-                player,
-                player,
-                DestinationSource.fixed(destination),
-                TeleportType.WARP,
-                TeleportMessages.session(
-                        context.messenger(),
-                        configs,
-                        services,
-                        player,
-                        player,
-                        destination.getWorld(),
-                        null,
-                        "teleport.warps.cancelled",
-                        Map.of("name", name),
-                        () -> context.messenger().send(
-                                player,
-                                configs.lang().get("teleport.warps.teleported.self"),
-                                Map.of("name", name)))));
+        services.notices().report(player, modules.teleport().warp(player, warp));
     }
 
     private Check checkWarp(ActionContext context, Map<String, String> args) {
         String name = GuiActions.id(context, args);
-        NamedLocation warp = name != null ? modules.teleport().findWarp(name).orElse(null) : null;
+        NamedLocation warp = name != null ? modules.teleport().warps().find(name).orElse(null) : null;
 
         if (warp == null) {
             return Check.SKIP;
         }
 
-        Eligibility.Denied denial = denial(context.viewer(), warp);
-
-        return denial != null
-                ? Check.deny(denial)
+        return modules.teleport().checkWarp(context.viewer(), warp) instanceof Outcome.Denied<Void> denied
+                ? Check.deny(denied.denial())
                 : Check.ask(GuiIds.CONFIRM_WARP, Map.of(SessionKeys.ID, name));
     }
-
-    // why a warp can't be used, null when it can
-    private Eligibility.@Nullable Denied denial(Player player, NamedLocation warp) {
-        if (!Permissions.Access.hasWarp(player, warp.key())) {
-            return TeleportMessages.warpNoPermission(warp);
-        }
-
-        return modules.teleport().isWarpingDisabled(player, warp.position().world())
-                ? TeleportMessages.warpBlockedWorld(warp)
-                : null;
-    }
-
-    // Back
 
     private void back(ActionContext context, String raw) {
         Player player = context.viewer();
 
-        Scheduler.runEntity(player, () -> modules.teleport().teleportBack(
-                player,
-                () -> services.commandCooldowns().complete(BACK_COMMAND_KEY, player, new String[0])));
+        services.notices().report(player, modules.teleport().back(player,
+                () -> services.commandCooldowns().start(BACK_COMMAND_KEY, player, new String[0])));
     }
 
     private Check checkBack(ActionContext context, Map<String, String> args) {
-        return modules.teleport().back().peek(context.viewer().getUniqueId()).isPresent()
+        return modules.teleport().lastLocation(context.viewer().getUniqueId()).isPresent()
                 ? Check.ask(GuiIds.CONFIRM_BACK)
-                : Check.deny(TeleportMessages.backNoLocation());
+                : Check.deny(TeleportMessages.noBackLocation());
     }
 
-    // Requests
-
     private void tpa(ActionContext context, String raw) {
-        Player target = online(context, GuiActions.args(context, raw));
-
-        if (target != null) {
-            send(context, target, TeleportType.TPA, "teleport.tpa.sent-to", "teleport.tpa.received-from");
-        }
+        send(context, raw, TeleportType.TPA);
     }
 
     private void tpaHere(ActionContext context, String raw) {
+        send(context, raw, TeleportType.TPAHERE);
+    }
+
+    private void send(ActionContext context, String raw, TeleportType type) {
+        Player sender = context.viewer();
         Player target = online(context, GuiActions.args(context, raw));
 
-        if (target != null) {
-            send(context, target, TeleportType.TPAHERE, "teleport.tpa.here-sent-to", TPAHERE_RECEIVED);
+        if (target != null && !services.notices().report(sender, requests().send(sender, target, type))) {
+            String commandKey = type == TeleportType.TPAHERE ? TPAHERE_COMMAND_KEY : TPA_COMMAND_KEY;
+            services.commandCooldowns().start(commandKey, sender, new String[]{target.getName()});
         }
     }
 
     private void tpaHereAll(ActionContext context, String raw) {
-        Player anchor = context.viewer();
+        Player sender = context.viewer();
 
-        if (!anchor.hasPermission(TPAHERE_ALL_PERMISSION)) {
-            noPermission().send(anchor, configs, context.messenger());
-            return;
+        if (!services.notices().report(sender, requests().sendHereToAll(sender))) {
+            services.commandCooldowns().start(TPAHERE_COMMAND_KEY, sender,
+                    new String[]{configs.commands().selectors().get(Targets.Selector.ALL)});
         }
-
-        List<Player> targets = others(anchor);
-
-        if (targets.isEmpty()) {
-            context.messenger().send(anchor, configs.lang().get("errors.access.no-players-online"));
-            return;
-        }
-
-        TeleportMessages.sendTpahereToAll(context.messenger(), configs, services, modules.teleport(),
-                anchor, targets, TPAHERE_RECEIVED);
-    }
-
-    private void send(ActionContext context,
-                      Player target,
-                      TeleportType type,
-                      String sentKey,
-                      String receivedKey) {
-        TeleportMessages.sendTeleportRequest(context.messenger(), configs, services, modules.teleport(),
-                context.viewer(), target, type, sentKey, receivedKey, () -> { });
     }
 
     private Check checkTpa(ActionContext context, Map<String, String> args) {
@@ -215,11 +132,8 @@ final class TeleportActions {
         Player sender = context.viewer();
         String name = GuiActions.targetName(context, args);
         Player target = name != null ? players.online(name).orElse(null) : null;
-        TeleportModule teleport = modules.teleport();
 
-        if (target == null
-                || !teleport.sendConfirmationRequired(sender)
-                || teleport.previewRequest(sender, target).isPresent()) {
+        if (target == null || !requests().confirms(sender) || !requests().check(sender, target).ok()) {
             return Check.SKIP;
         }
 
@@ -229,33 +143,17 @@ final class TeleportActions {
     private Check checkTpaHereAll(ActionContext context, Map<String, String> args) {
         Player anchor = context.viewer();
 
-        if (!anchor.hasPermission(TPAHERE_ALL_PERMISSION)) {
-            return Check.deny(noPermission());
+        if (requests().checkHereToAll(anchor) instanceof Outcome.Denied<Void> denied) {
+            return Check.deny(denied.denial());
         }
 
-        TeleportModule teleport = modules.teleport();
-        OptionalDouble cooldown = teleport.previewRequestAll(anchor);
-
-        if (cooldown.isPresent()) {
-            String timeout = TimeFormatter.duration(
-                    Duration.ofSeconds((long) Math.ceil(cooldown.getAsDouble())),
-                    configs.main().formatting(),
-                    configs.lang());
-
-            return Check.deny(new Eligibility.Denied(
-                    "teleport.tpa.errors.cooldown-all", Map.of("timeout", timeout)));
-        }
-
-        if (others(anchor).isEmpty()) {
-            return Check.deny(new Eligibility.Denied("errors.access.no-players-online"));
-        }
-
-        return teleport.sendConfirmationRequired(anchor)
-                ? Check.ask(GuiIds.CONFIRM_TPAHERE_ALL)
-                : Check.SKIP;
+        return requests().confirms(anchor) ? Check.ask(GuiIds.CONFIRM_TPAHERE_ALL) : Check.SKIP;
     }
 
-    // the player a request goes to, saying so when they aren't online
+    private TeleportRequests requests() {
+        return modules.teleport().requests();
+    }
+
     private @Nullable Player online(ActionContext context, Map<String, String> args) {
         String name = GuiActions.targetName(context, args);
 
@@ -267,20 +165,10 @@ final class TeleportActions {
         Player online = players.online(name).orElse(null);
 
         if (online == null) {
-            context.messenger().send(context.viewer(),
-                    configs.lang().get("errors.access.player-not-found"), Map.of("player", name));
+            services.notices().send(context.viewer(),
+                    new Denial("errors.access.player-not-found", Map.of("player", name)));
         }
 
         return online;
-    }
-
-    private static List<Player> others(Player excluded) {
-        List<Player> others = new ArrayList<>(Bukkit.getOnlinePlayers());
-        others.removeIf(online -> online.getUniqueId().equals(excluded.getUniqueId()));
-        return others;
-    }
-
-    private static Eligibility.Denied noPermission() {
-        return new Eligibility.Denied("errors.access.no-permission", Map.of("permission", TPAHERE_ALL_PERMISSION));
     }
 }

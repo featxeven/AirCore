@@ -1,12 +1,12 @@
 package com.ftxeven.aircore.module.homes;
 
 import com.ftxeven.aircore.config.BaseConfig;
+import com.ftxeven.aircore.service.text.TextRules;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 public final class HomesConfig extends BaseConfig {
 
@@ -21,10 +21,10 @@ public final class HomesConfig extends BaseConfig {
 
     @Override
     protected void read(ConfigurationSection yaml) {
-        general = readGeneral(yaml.getConfigurationSection("general"));
-        naming = readNaming(yaml.getConfigurationSection("naming"));
-        behaviour = readBehaviour(yaml.getConfigurationSection("behaviour"));
-        gui = readGui(yaml.getConfigurationSection("gui"));
+        general = readGeneral(orEmpty(yaml.getConfigurationSection("general")));
+        naming = readNaming(orEmpty(yaml.getConfigurationSection("naming")));
+        behaviour = readBehaviour(orEmpty(yaml.getConfigurationSection("behaviour")));
+        gui = new Gui(readLabelMap(orEmpty(yaml.getConfigurationSection("gui")).getConfigurationSection("sort")));
     }
 
     public General general() {
@@ -43,49 +43,33 @@ public final class HomesConfig extends BaseConfig {
         return gui;
     }
 
-    private General readGeneral(ConfigurationSection sec) {
-        sec = orEmpty(sec);
+    // Section readers
 
+    private General readGeneral(ConfigurationSection sec) {
         return new General(
                 getInt(sec, "max-homes", 3),
                 getStringList(sec, "disabled-worlds"));
     }
 
     private Naming readNaming(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
-        NameValidation nv = readNameValidation(sec, 16, "^[a-zA-Z0-9_]+$");
-
         return new Naming(
                 getBoolean(sec, "enabled", true),
-                nv.maxLength(),
-                nv.validationRegex(),
-                nv.blacklist(),
-                nv.extendProfanityWords());
+                readTextRules(sec, 16, "^[a-zA-Z0-9_]+$"));
     }
 
     private Behaviour readBehaviour(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
         return new Behaviour(
                 getBoolean(sec, "overwrite-on-set", true),
                 getBoolean(sec, "teleport-to-bed", false));
     }
 
-    private Gui readGui(ConfigurationSection sec) {
-        sec = orEmpty(sec);
-
-        return new Gui(readLabelMap(sec.getConfigurationSection("sort")));
-    }
+    // Section types
 
     public record General(int maxHomes,
                           List<String> disabledWorlds) {}
 
     public record Naming(boolean enabled,
-                         int maxLength,
-                         Pattern validationRegex,
-                         List<Pattern> blacklist,
-                         boolean extendProfanityWords) {}
+                         TextRules rules) {}
 
     public record Behaviour(boolean overwriteOnSet,
                             boolean teleportToBed) {}

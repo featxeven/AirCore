@@ -244,7 +244,7 @@ public final class NearCommand extends BaseCommand {
                          Hit hit,
                          MainConfig.Near near) {
         Map<String, String> placeholders = new LinkedHashMap<>();
-        services().players().formatDisplayName(placeholders, "player", hit.player());
+        services().names().cached(hit.player()).writeTo(placeholders, "player");
         placeholders.put("distance",
                 String.format(Locale.ROOT, "%." + near.distanceDecimals() + "f", hit.distance()));
         placeholders.put("direction", feedback().text(hit.here()

@@ -34,6 +34,11 @@ public record ActionContext(Player viewer,
     }
 
     @Override
+    public java.util.List<Player> recipients(String token) {
+        return manager.recipients(token);
+    }
+
+    @Override
     public String origin() {
         return "item '" + itemKey + "' in GUI '" + guiId() + "'";
     }

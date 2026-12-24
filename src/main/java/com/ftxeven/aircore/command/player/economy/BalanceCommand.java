@@ -76,8 +76,8 @@ public final class BalanceCommand extends BaseCommand {
         EconomyConfig.Baltop settings = configs().economy().baltop();
 
         Scheduler.runAsync(() -> {
-            List<PlayerRepository.BalanceEntry> top = services().players()
-                    .topBalances(true, settings.maxEntries(), settings.minBalance());
+            List<PlayerRepository.BalanceEntry> top = services().balances()
+                    .top(true, settings.maxEntries(), settings.minBalance());
             Scheduler.runTargetAware(sender, () -> sendTop(sender, top));
         });
     }
@@ -89,7 +89,7 @@ public final class BalanceCommand extends BaseCommand {
         feedback().sendList(sender, "economy.baltop.list", "entries", indexes, index -> {
             PlayerRepository.BalanceEntry entry = top.get(index);
             Map<String, String> placeholders = new LinkedHashMap<>();
-            services().players().formatDisplayName(placeholders, "player", entry.holder());
+            services().names().of(entry.holder()).writeTo(placeholders, "player");
             placeholders.put("rank", String.valueOf(index + 1));
             placeholders.put("balance", modules().economy().formatter().format(entry.balance()));
 

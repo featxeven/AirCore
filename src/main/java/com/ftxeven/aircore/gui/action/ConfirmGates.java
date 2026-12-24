@@ -1,10 +1,10 @@
 package com.ftxeven.aircore.gui.action;
 
-import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.core.gui.action.Action;
 import com.ftxeven.aircore.core.gui.action.ActionContext;
 import com.ftxeven.aircore.core.gui.action.Actions;
-import com.ftxeven.aircore.service.Eligibility;
+import com.ftxeven.aircore.service.Denial;
+import com.ftxeven.aircore.service.Notices;
 
 import java.util.Map;
 
@@ -24,14 +24,14 @@ final class ConfirmGates {
             return new Ask(guiId, attributes);
         }
 
-        static Check deny(Eligibility.Denied denial) {
+        static Check deny(Denial denial) {
             return new Deny(denial);
         }
 
         record Ask(String guiId, Map<String, Object> attributes) implements Check {
         }
 
-        record Deny(Eligibility.Denied denial) implements Check {
+        record Deny(Denial denial) implements Check {
         }
 
         record Skip() implements Check {
@@ -43,10 +43,10 @@ final class ConfirmGates {
         Check check(ActionContext context, Map<String, String> args);
     }
 
-    private final ConfigManager configs;
+    private final Notices notices;
 
-    ConfirmGates(ConfigManager configs) {
-        this.configs = configs;
+    ConfirmGates(Notices notices) {
+        this.notices = notices;
     }
 
     void register(Actions actions,
@@ -56,7 +56,7 @@ final class ConfirmGates {
         actions.registerConfirmable(key, action, (context, raw) -> {
             switch (gate.check(context, GuiActions.args(context, raw))) {
                 case Check.Ask(var guiId, var attributes) -> GuiActions.open(context, guiId, "", attributes);
-                case Check.Deny(var denial) -> denial.send(context.viewer(), configs, context.messenger());
+                case Check.Deny(var denial) -> notices.send(context.viewer(), denial);
                 case Check.Skip() -> action.execute(context, raw);
             }
         });

@@ -60,29 +60,20 @@ notify:
 # --------------------------------------------------
 # ACTIONS-AFTER
 # --------------------------------------------------
-# Runs one or more actions once a player has been continuously AFK for the given number of seconds.
+# Runs actions once a player has been continuously AFK for the given number of seconds.
 # Bypass with aircore.bypass.afk.actions
-#
-# Placeholders available inside 'commands': %player%, %duration%, %duration_raw%, %reason%
 actions-after: []
-  # - seconds: 120
-  #   chat: "<ref:prefix> <gray>You've been AFK for 2 minutes."
-  #
-  # - seconds: 300
-  #   title:
-  #     text: "<red><bold>STILL THERE?"
-  #     fade-in: 10
-  #     stay: 60
-  #     fade-out: 10
-  #   subtitle: "<gray>You will be kicked soon."
-  #   sound:
-  #     key: "block.note_block.pling"
-  #     volume: 1.0
-  #     pitch: 1.0
-  #
-  # - seconds: 600
-  #   conditions:
-  #     - "%server_online% >= 50"    # optional, e.g. only kick while the server is busy
-  #   command:
-  #     run-as: CONSOLE
-  #     command: "kick %player% You have been kicked for being AFK too long."
+#  - seconds: 120
+#    actions:
+#      - "[message] <ref:prefix> <gray>You've been AFK for 2 minutes."
+#
+#  - seconds: 300
+#    actions:
+#      - "[title] '<red><bold>STILL THERE?' <fadeIn:0.5> <stay:3> <fadeOut:0.5>"
+#      - "[subtitle] <gray>You will be kicked soon."
+#      - "[sound] block.note_block.pling 1 1"
+#
+#  - seconds: 600
+#    actions:
+#      - "[requirement] %server_online% >= 50"   # stops here unless the server is busy
+#      - "[console] kick %player_realname% You have been kicked for being AFK too long."

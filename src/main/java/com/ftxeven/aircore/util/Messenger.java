@@ -1,12 +1,10 @@
 package com.ftxeven.aircore.util;
 
 import com.ftxeven.aircore.core.animation.AnimationManager;
-import com.ftxeven.aircore.core.message.BossbarStyles;
 import com.ftxeven.aircore.core.message.BossbarTracker;
 import com.ftxeven.aircore.core.message.MessageTag;
 import com.ftxeven.aircore.core.message.MessageTagParser;
 import com.ftxeven.aircore.core.message.MessageTagRenderer;
-import com.ftxeven.aircore.config.MessageComponents;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
@@ -24,7 +22,7 @@ import java.util.logging.Logger;
 
 public final class Messenger {
 
-    private static final String MESSAGE_BOSSBAR_KEY = "message";
+    public static final String DEFAULT_BOSSBAR_KEY = "message";
 
     private final AnimationManager animations;
     private final MessageTagParser tagParser;
@@ -46,22 +44,25 @@ public final class Messenger {
     public void send(CommandSender target,
                      List<String> lines,
                      Map<String, String> placeholders) {
-        if (target instanceof Player player) {
-            Scheduler.runEntity(player, () -> sendNow(player, lines, placeholders));
-            return;
-        }
-
-        sendNow(target, lines, placeholders);
+        send(target, lines, placeholders, DEFAULT_BOSSBAR_KEY);
     }
 
     public void send(CommandSender target,
-                     List<String> lines) {
-        send(target, lines, Map.of());
+                     List<String> lines,
+                     Map<String, String> placeholders,
+                     String bossBarKey) {
+        if (target instanceof Player player) {
+            Scheduler.runEntity(player, () -> sendNow(player, lines, placeholders, bossBarKey));
+            return;
+        }
+
+        sendNow(target, lines, placeholders, bossBarKey);
     }
 
     private void sendNow(CommandSender target,
                          List<String> lines,
-                         Map<String, String> placeholders) {
+                         Map<String, String> placeholders,
+                         String bossBarKey) {
         MessageTagRenderer.TitleBuffer titleBuffer = new MessageTagRenderer.TitleBuffer();
         UnaryOperator<String> resolve = text -> Placeholders.apply(target, text, placeholders);
 
@@ -69,7 +70,7 @@ public final class Messenger {
             String expanded = Placeholders.expandReferences(rawLine);
             String leftover = tagParser.scan(
                     expanded,
-                    MESSAGE_BOSSBAR_KEY,
+                    bossBarKey,
                     resolve,
                     tag -> tagRenderer.render(target, tag, titleBuffer));
 
@@ -92,7 +93,7 @@ public final class Messenger {
             String expanded = Placeholders.expandReferences(rawLine);
             String leftover = tagParser.scan(
                     expanded,
-                    MESSAGE_BOSSBAR_KEY,
+                    DEFAULT_BOSSBAR_KEY,
                     resolve,
                     tag -> tagRenderer.render(target, tag, titleBuffer));
             String resolvedLeftover = resolve.apply(leftover);
@@ -116,95 +117,21 @@ public final class Messenger {
         return result;
     }
 
-    // Structured components - announcements, and anything else built from separate
-    // chat/title/subtitle/actionbar/bossbar/sound fields instead of inline <tag:'...'> syntax
-    public void send(CommandSender target,
-                     MessageComponents.Bundle bundle,
-                     Map<String, String> placeholders,
-                     String bossbarKey) {
-        if (bundle == null) {
-            return;
-        }
+    // Boss bars
 
-        if (target instanceof Player player) {
-            Scheduler.runEntity(player, () -> sendBundleNow(player, bundle, placeholders, bossbarKey));
-            return;
-        }
-
-        sendBundleNow(target, bundle, placeholders, bossbarKey);
-    }
-
-    private void sendBundleNow(CommandSender target,
-                               MessageComponents.Bundle bundle,
-                               Map<String, String> placeholders,
-                               String bossbarKey) {
-        if (!bundle.chat().isEmpty()) {
-            sendNow(target, bundle.chat(), placeholders);
-        }
-
-        MessageTagRenderer.TitleBuffer titleBuffer = new MessageTagRenderer.TitleBuffer();
-
-        if (bundle.actionbar() != null) {
-            String text = Placeholders.apply(target, bundle.actionbar(), placeholders);
-            tagRenderer.render(target, new MessageTag.ActionBar(text), titleBuffer);
-        }
-
-        if (bundle.title() != null) {
-            MessageComponents.Timed title = bundle.title();
-            String text = Placeholders.apply(target, title.text(), placeholders);
-
-            tagRenderer.render(
-                    target,
-                    new MessageTag.Title(text, title.fadeIn(), title.stay(), title.fadeOut()),
-                    titleBuffer);
-        }
-
-        if (bundle.subtitle() != null) {
-            String text = Placeholders.apply(target, bundle.subtitle(), placeholders);
-            tagRenderer.render(target, new MessageTag.Subtitle(text), titleBuffer);
-        }
-
-        tagRenderer.flushTitle(target, titleBuffer);
-
-        if (bundle.bossbar() != null) {
-            switch (bundle.bossbar()) {
-                case MessageComponents.BossbarAction.Clear ignored -> {
-                    if (target instanceof Player player) {
-                        bossBars.hide(player.getUniqueId(), bossbarKey);
-                    }
-                }
-                case MessageComponents.BossbarAction.Show show -> {
-                    String text = Placeholders.apply(target, show.text(), placeholders);
-
-                    tagRenderer.render(
-                            target,
-                            new MessageTag.BossBar(
-                                    bossbarKey,
-                                    text,
-                                    bossbarDurationTicks(show.duration()),
-                                    BossbarStyles.color(show.color(), logger),
-                                    BossbarStyles.overlay(show.overlay(), logger),
-                                    (float) show.progress(),
-                                    show.countdown()),
-                            titleBuffer);
-                }
-            }
-        }
-
-        if (bundle.sound() != null) {
-            MessageComponents.Sound sound = bundle.sound();
-
-            tagRenderer.render(
-                    target,
-                    new MessageTag.Sound(sound.key(), (float) sound.volume(), (float) sound.pitch()),
-                    titleBuffer);
-        }
-    }
-
-    // narrow rendering hook for PersistentBossbarCoordinator
+    // narrow rendering hook for persistent boss bars
     public void renderBossBar(Player player,
                               MessageTag.BossBar tag) {
         tagRenderer.render(player, tag, new MessageTagRenderer.TitleBuffer());
+    }
+
+    public void hideBossBar(UUID uuid,
+                            String key) {
+        bossBars.hide(uuid, key);
+    }
+
+    public void clearBossBars(UUID uuid) {
+        bossBars.hideAll(uuid);
     }
 
     // Chat composition
@@ -267,27 +194,6 @@ public final class Messenger {
         }
 
         broadcast(bound, Map.of());
-    }
-
-    // structured-components counterpart of the above: every text field is bound once to the subject,
-    // then fanned out; the console only gets the chat lines
-    public void broadcast(Player subject,
-                          MessageComponents.Bundle bundle,
-                          Map<String, String> placeholders,
-                          String bossbarKey) {
-        if (bundle == null || !bundle.hasContent()) {
-            return;
-        }
-
-        MessageComponents.Bundle bound = bundle.mapText(text -> Placeholders.apply(subject, text, placeholders));
-
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            send(player, bound, Map.of(), bossbarKey);
-        }
-
-        if (!bound.chat().isEmpty()) {
-            send(Bukkit.getConsoleSender(), bound.chat(), Map.of());
-        }
     }
 
     public void broadcastWithInsertion(List<String> lines,
@@ -361,12 +267,6 @@ public final class Messenger {
         return MiniText.plain(deserialize(resolved));
     }
 
-    // Cleanup
-
-    public void clearBossBars(UUID uuid) {
-        bossBars.hideAll(uuid);
-    }
-
     // Chat lines
 
     private void sendChatLine(CommandSender target,
@@ -412,11 +312,5 @@ public final class Messenger {
             logger.warning("Could not parse MiniMessage text '" + text + "': " + e.getMessage());
             return Component.text(text);
         }
-    }
-
-    // Bossbar helpers
-
-    private long bossbarDurationTicks(int durationSeconds) {
-        return durationSeconds * 20L;
     }
 }

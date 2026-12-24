@@ -1,6 +1,5 @@
 package com.ftxeven.aircore.gui.action;
 
-import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.core.gui.action.ActionContext;
 import com.ftxeven.aircore.core.gui.action.Actions;
 import com.ftxeven.aircore.gui.GuiIds;
@@ -9,21 +8,21 @@ import com.ftxeven.aircore.gui.SessionKeys;
 import com.ftxeven.aircore.gui.action.ConfirmGates.Check;
 import com.ftxeven.aircore.model.Kit;
 import com.ftxeven.aircore.module.ModuleManager;
-import com.ftxeven.aircore.module.kits.KitClaimHandler;
-import com.ftxeven.aircore.module.kits.KitClaimMessages;
-import com.ftxeven.aircore.permission.Permissions;
-import com.ftxeven.aircore.service.Eligibility;
+import com.ftxeven.aircore.service.Outcome;
+import com.ftxeven.aircore.service.ServiceManager;
 import org.bukkit.entity.Player;
 
 import java.util.Map;
 
 final class KitActions {
 
-    private final ConfigManager configs;
+    private static final String COMMAND_KEY = "kit";
+
+    private final ServiceManager services;
     private final ModuleManager modules;
 
     KitActions(PluginGuiManager guis) {
-        this.configs = guis.configs();
+        this.services = guis.services();
         this.modules = guis.modules();
     }
 
@@ -48,13 +47,13 @@ final class KitActions {
 
         Player player = context.viewer();
 
-        if (!Permissions.Access.hasKit(player, kit.name())) {
-            KitClaimMessages.noPermission(kit).send(player, configs, context.messenger());
-            return;
+        switch (modules.kits().claim(player, kit)) {
+            case Outcome.Ok<Boolean>(Boolean dropped) -> {
+                services.commandCooldowns().start(COMMAND_KEY, player, new String[]{kit.name()});
+                modules.kits().messages().claimed(player, kit, dropped);
+            }
+            case Outcome.Denied<Boolean> denied -> services.notices().report(player, denied);
         }
-
-        KitClaimHandler.Verdict verdict = modules.kits().claim(player, kit);
-        KitClaimMessages.applySelfVerdict(player, kit, verdict, configs, context.messenger());
     }
 
     private Check checkClaim(ActionContext context, Map<String, String> args) {
@@ -65,16 +64,9 @@ final class KitActions {
             return Check.SKIP;
         }
 
-        Player player = context.viewer();
-
-        if (!Permissions.Access.hasKit(player, kit.name())) {
-            return Check.deny(KitClaimMessages.noPermission(kit));
-        }
-
-        return modules.kits().preview(player, kit)
-                .map(verdict -> Check.deny(
-                        (Eligibility.Denied) KitClaimMessages.self(player, kit, verdict, configs)))
-                .orElseGet(() -> Check.ask(GuiIds.CONFIRM_KIT, Map.of(SessionKeys.ID, id)));
+        return modules.kits().check(context.viewer(), kit) instanceof Outcome.Denied<Void> denied
+                ? Check.deny(denied.denial())
+                : Check.ask(GuiIds.CONFIRM_KIT, Map.of(SessionKeys.ID, id));
     }
 
     private void view(ActionContext context, String raw) {

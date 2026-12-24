@@ -127,10 +127,10 @@ item-templates:
     actions:
       left:
         - "[sound] $click"
-        - "[filter] type:home by:world to:next"
+        - "[filter] by:world to:next"
       right:
         - "[sound] $click"
-        - "[filter] type:home by:world to:previous"
+        - "[filter] by:world to:previous"
     cooldown: 0.2
 
   homes-filter-icon:
@@ -147,10 +147,10 @@ item-templates:
     actions:
       left:
         - "[sound] $click"
-        - "[filter] type:home by:icon to:next"
+        - "[filter] by:icon to:next"
       right:
         - "[sound] $click"
-        - "[filter] type:home by:icon to:previous"
+        - "[filter] by:icon to:previous"
     cooldown: 0.2
 
   homes-sort:
@@ -167,10 +167,10 @@ item-templates:
     actions:
       left:
         - "[sound] $click"
-        - "[sort] type:home by:home to:next"
+        - "[sort] by:home to:next"
       right:
         - "[sound] $click"
-        - "[sort] type:home by:home to:previous"
+        - "[sort] by:home to:previous"
     cooldown: 0.2
 
   homes-info:
@@ -208,10 +208,10 @@ item-templates:
     actions:
       left:
         - "[sound] $click"
-        - "[filter] type:worth by:category to:next"
+        - "[filter] by:category to:next"
       right:
         - "[sound] $click"
-        - "[filter] type:worth by:category to:previous"
+        - "[filter] by:category to:previous"
     cooldown: 0.2
 
   worth-sort-value:
@@ -227,10 +227,10 @@ item-templates:
       - "<aqua>Click <gray>to cycle"
     actions:
       left:
-        - "[sort] type:worth by:value to:next"
+        - "[sort] by:value to:next"
         - "[sound] $click"
       right:
-        - "[sort] type:worth by:value to:previous"
+        - "[sort] by:value to:previous"
         - "[sound] $click"
 
   worth-no-results:

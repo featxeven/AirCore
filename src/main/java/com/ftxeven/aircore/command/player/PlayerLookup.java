@@ -3,13 +3,12 @@ package com.ftxeven.aircore.command.player;
 import com.ftxeven.aircore.config.MainConfig;
 import com.ftxeven.aircore.core.command.argument.Targets;
 import com.ftxeven.aircore.model.PlayerProfile;
-import com.ftxeven.aircore.service.PlayerService;
+import com.ftxeven.aircore.service.player.ProfileService;
 import com.ftxeven.aircore.util.MiniText;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 import java.util.Locale;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -22,12 +21,12 @@ public final class PlayerLookup implements Targets.Lookup {
     private static final Pattern LEGACY_CODE = Pattern.compile("[&§][0-9a-fk-orA-FK-OR]");
     private static final Pattern NON_WORD = Pattern.compile("[^a-zA-Z0-9_]");
 
-    private final PlayerService players;
+    private final ProfileService profiles;
     private final Supplier<MainConfig> mainConfig;
 
-    public PlayerLookup(PlayerService players,
+    public PlayerLookup(ProfileService profiles,
                         Supplier<MainConfig> mainConfig) {
-        this.players = players;
+        this.profiles = profiles;
         this.mainConfig = mainConfig;
     }
 
@@ -58,24 +57,18 @@ public final class PlayerLookup implements Targets.Lookup {
 
     @Override
     public Iterable<UUID> all() {
-        return players.allUuids();
+        return profiles.allUuids();
     }
 
     // Internals
 
     private Optional<Targets.Known> stored(String typed) {
         Optional<PlayerProfile> byNickname = nicknameLookupAllowed()
-                ? players.findByNickname(typed)
+                ? profiles.findByNickname(typed)
                 : Optional.empty();
 
-        return byNickname.or(() -> players.findByRealName(typed))
-                .map(profile -> known(profile.uuid(), typed));
-    }
-
-    private static Targets.Known known(UUID uuid,
-                                       String typed) {
-        String name = Bukkit.getOfflinePlayer(uuid).getName();
-        return new Targets.Known(uuid, Objects.requireNonNullElse(name, typed));
+        return byNickname.or(() -> profiles.findByName(typed))
+                .map(profile -> new Targets.Known(profile.uuid(), profile.name()));
     }
 
     private static Optional<Player> findOnline(Predicate<Player> filter) {
@@ -87,7 +80,7 @@ public final class PlayerLookup implements Targets.Lookup {
 
     private boolean hasNickname(UUID uuid,
                                 String typed) {
-        return players.peek(uuid)
+        return profiles.peek(uuid)
                 .map(PlayerProfile::nickname)
                 .filter(nickname -> !nickname.isEmpty())
                 .filter(nickname -> normalize(nickname).equals(normalize(typed)))

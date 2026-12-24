@@ -510,7 +510,7 @@ commands:
         enabled: true
         name: "setwarp"
         aliases: [createwarp]
-        usage: "/%label% <name> [params]"
+        usage: "/%label% <name>"
 
       deletespawn:
         enabled: true

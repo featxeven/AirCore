@@ -2,6 +2,7 @@ package com.ftxeven.aircore.command.player.utilities;
 
 import com.ftxeven.aircore.config.MainConfig.RestrictedFeature;
 import com.ftxeven.aircore.model.PlayerProfile;
+import com.ftxeven.aircore.service.player.ProfileService;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
@@ -91,7 +92,7 @@ public final class SpeedCommand extends SettingCommand {
                 online.setWalkSpeed(walk);
             }
 
-            services().players().updateWalkSpeed(uuid, walk);
+            services().profiles().set(uuid, ProfileService.Setting.WALK_SPEED, walk);
         }
 
         if (kind != Kind.WALK) {
@@ -101,7 +102,7 @@ public final class SpeedCommand extends SettingCommand {
                 online.setFlySpeed(fly);
             }
 
-            services().players().updateFlySpeed(uuid, fly);
+            services().profiles().set(uuid, ProfileService.Setting.FLY_SPEED, fly);
         }
 
         return true;

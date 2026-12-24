@@ -15,22 +15,17 @@ defaults:
 # cancel-key and on-cancel can be overridden per prompt.
 # -----------------------------------------------
 prompts:
-  homes:
-    search:
-      # cancel-key: "exit"
-      # on-cancel: CLOSE
-      prompt:
-        - "<ref:prefix> <gray>Type a query to search for homes."
-        - "<ref:prefix> <gray>Type <white>%cancel_key%</white> to cancel."
-
-  leaderboards:
-    search:
-      prompt:
-        - "<ref:prefix> <gray>Type a query to search for a player."
-        - "<ref:prefix> <gray>Type <white>%cancel_key%</white> to cancel."
-
-  worth:
-    search:
-      prompt:
-        - "<ref:prefix> <gray>Type a query to search for an item."
-        - "<ref:prefix> <gray>Type <white>%cancel_key%</white> to cancel."
+  search-homes:
+    # cancel-key: "exit"
+    # on-cancel: CLOSE
+    prompt:
+      - "<ref:prefix> <gray>Type a query to search for homes."
+      - "<ref:prefix> <gray>Type <white>%cancel_key%</white> to cancel."
+  search-leaderboard:
+    prompt:
+      - "<ref:prefix> <gray>Type a query to search for a player."
+      - "<ref:prefix> <gray>Type <white>%cancel_key%</white> to cancel."
+  search-worth:
+    prompt:
+      - "<ref:prefix> <gray>Type a query to search for an item."
+      - "<ref:prefix> <gray>Type <white>%cancel_key%</white> to cancel."

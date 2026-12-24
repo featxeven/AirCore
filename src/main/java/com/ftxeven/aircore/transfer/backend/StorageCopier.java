@@ -5,15 +5,15 @@ import com.ftxeven.aircore.database.repository.BlockRepository;
 import com.ftxeven.aircore.database.repository.LocationRepository;
 import com.ftxeven.aircore.database.repository.PersistentBossbarRepository;
 import com.ftxeven.aircore.database.repository.VariableRepository;
-import com.ftxeven.aircore.transfer.TransferOptions;
-import com.ftxeven.aircore.transfer.TransferReport;
-import com.ftxeven.aircore.transfer.TransferReport.Category;
 import com.ftxeven.aircore.model.Cooldown;
 import com.ftxeven.aircore.model.Home;
 import com.ftxeven.aircore.model.Kit;
 import com.ftxeven.aircore.model.NamedLocation;
 import com.ftxeven.aircore.model.PlayerProfile;
-import com.ftxeven.aircore.service.PlayerService;
+import com.ftxeven.aircore.service.player.PlayerNames;
+import com.ftxeven.aircore.transfer.TransferOptions;
+import com.ftxeven.aircore.transfer.TransferReport;
+import com.ftxeven.aircore.transfer.TransferReport.Category;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -51,7 +51,7 @@ final class StorageCopier {
                 () -> target.players().find(owner).isPresent(),
                 () -> target.players().importProfile(
                         profile,
-                        PlayerService.normalizedNickname(profile.nickname())));
+                        PlayerNames.normalizeNickname(profile.nickname())));
 
         copyHomes(owner);
         copyBlocks(owner);

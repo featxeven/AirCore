@@ -70,7 +70,7 @@ public final class InfoCommand extends BaseCommand {
             completeCooldown(invocation);
 
             Map<String, String> placeholders = new LinkedHashMap<>();
-            services().players().formatDisplayName(placeholders, "target", profile);
+            services().names().of(profile).writeTo(placeholders, "target");
 
             if (Bukkit.getPlayer(target.uuid()) != null) {
                 feedback().send(sender, "utilities.seen.online", placeholders);
