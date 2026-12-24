@@ -1,5 +1,7 @@
 package com.ftxeven.aircore.module.events;
 
+import com.ftxeven.aircore.core.message.Messenger;
+import com.ftxeven.aircore.core.message.Messenger.Message;
 import com.ftxeven.aircore.module.ModuleContext;
 import com.ftxeven.aircore.util.ItemDisplay;
 import org.bukkit.Material;
@@ -30,7 +32,9 @@ final class DeathMessages {
         Map<String, String> placeholders = context.named("player", player);
         String key = key(player.getLastDamageCause(), placeholders);
 
-        context.messenger().broadcast(player, context.configs().lang().get("death." + key), placeholders);
+        context.messenger().broadcast(
+                Message.of(context.configs().lang().get("death." + key), placeholders).about(player),
+                Messenger.EVERYONE);
     }
 
     // the key under 'death.', filling in what its message names

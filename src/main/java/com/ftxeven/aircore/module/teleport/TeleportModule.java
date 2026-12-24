@@ -133,12 +133,15 @@ public final class TeleportModule implements PluginModule, Listener {
                 : Outcome.success();
     }
 
+    // 'onSuccess' runs once they are there
     public Outcome<Void> warp(Player player,
-                              NamedLocation warp) {
+                              NamedLocation warp,
+                              Runnable onSuccess) {
         Outcome<Void> allowed = checkWarp(player, warp);
 
         if (allowed.ok()) {
-            teleport(messages.toWarp(Teleport.to(player, warp.position(), TeleportType.WARP), warp));
+            teleport(messages.toWarp(Teleport.to(player, warp.position(), TeleportType.WARP), warp)
+                    .then(onSuccess));
         }
 
         return allowed;

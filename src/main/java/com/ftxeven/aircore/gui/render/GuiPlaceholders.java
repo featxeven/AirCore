@@ -15,7 +15,7 @@ import com.ftxeven.aircore.service.Outcome;
 import com.ftxeven.aircore.service.leaderboard.LeaderboardService.Entry;
 import com.ftxeven.aircore.service.leaderboard.LeaderboardService.Ranking;
 import com.ftxeven.aircore.service.player.PlayerNames;
-import com.ftxeven.aircore.util.MiniText;
+import com.ftxeven.aircore.core.message.MiniText;
 import com.ftxeven.aircore.util.TimeFormatter;
 import org.bukkit.entity.Player;
 import org.bukkit.permissions.Permissible;

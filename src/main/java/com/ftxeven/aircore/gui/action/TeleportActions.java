@@ -26,6 +26,7 @@ import java.util.Map;
 final class TeleportActions {
 
     private static final String BACK_COMMAND_KEY = "back";
+    private static final String WARP_COMMAND_KEY = "warp";
     private static final String TPA_COMMAND_KEY = "tpa";
     private static final String TPAHERE_COMMAND_KEY = "tpahere";
 
@@ -64,7 +65,9 @@ final class TeleportActions {
         }
 
         Player player = context.viewer();
-        services.notices().report(player, modules.teleport().warp(player, warp));
+
+        services.notices().report(player, modules.teleport().warp(player, warp,
+                () -> services.commandCooldowns().start(WARP_COMMAND_KEY, player, new String[]{warp.key()})));
     }
 
     private Check checkWarp(ActionContext context, Map<String, String> args) {

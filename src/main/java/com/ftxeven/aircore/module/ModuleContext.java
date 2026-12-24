@@ -9,7 +9,7 @@ import com.ftxeven.aircore.core.command.argument.Targets;
 import com.ftxeven.aircore.core.condition.ConditionEvaluator;
 import com.ftxeven.aircore.gui.render.GuiFlags;
 import com.ftxeven.aircore.service.ServiceManager;
-import com.ftxeven.aircore.util.Messenger;
+import com.ftxeven.aircore.core.message.Messenger;
 import com.ftxeven.aircore.util.TimeFormatter;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;

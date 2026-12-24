@@ -6,7 +6,7 @@ import com.ftxeven.aircore.module.teleport.Teleport;
 import com.ftxeven.aircore.permission.PermissionTiers;
 import com.ftxeven.aircore.service.Denial;
 import com.ftxeven.aircore.service.text.TextRules;
-import com.ftxeven.aircore.util.MiniText;
+import com.ftxeven.aircore.core.message.MiniText;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 

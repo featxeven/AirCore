@@ -1,6 +1,6 @@
 package com.ftxeven.aircore.transfer.importer.util;
 
-import com.ftxeven.aircore.util.MiniText;
+import com.ftxeven.aircore.core.message.MiniText;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 

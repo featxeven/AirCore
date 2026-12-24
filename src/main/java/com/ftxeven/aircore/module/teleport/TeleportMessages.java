@@ -7,7 +7,7 @@ import com.ftxeven.aircore.model.TeleportType;
 import com.ftxeven.aircore.module.ModuleContext;
 import com.ftxeven.aircore.permission.PermissionTiers;
 import com.ftxeven.aircore.service.Denial;
-import com.ftxeven.aircore.util.MiniText;
+import com.ftxeven.aircore.core.message.MiniText;
 import com.ftxeven.aircore.util.TimeFormatter;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;

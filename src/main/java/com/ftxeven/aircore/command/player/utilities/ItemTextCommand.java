@@ -6,7 +6,7 @@ import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.service.Outcome;
 import com.ftxeven.aircore.service.text.PlayerText;
 import com.ftxeven.aircore.service.text.TextRules;
-import com.ftxeven.aircore.util.MiniText;
+import com.ftxeven.aircore.core.message.MiniText;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.command.CommandSender;

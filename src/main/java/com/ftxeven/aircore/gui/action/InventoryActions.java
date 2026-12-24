@@ -5,6 +5,7 @@ import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.core.gui.action.ActionContext;
 import com.ftxeven.aircore.core.gui.action.Actions;
+import com.ftxeven.aircore.core.message.Messenger.Message;
 import com.ftxeven.aircore.gui.GuiIds;
 import com.ftxeven.aircore.gui.PluginGuiManager;
 import com.ftxeven.aircore.gui.action.ConfirmGates.Check;
@@ -70,8 +71,9 @@ final class InventoryActions {
         }
 
         services.commandCooldowns().start(DISPOSAL_COMMAND_KEY, player, new String[0]);
-        context.messenger().send(player, configs.lang().get("utilities.disposal.success"),
-                Map.of("amount", String.valueOf(amount)));
+        context.messenger().send(player, Message.of(
+                configs.lang().get("utilities.disposal.success"),
+                Map.of("amount", String.valueOf(amount))));
     }
 
     private Check checkDispose(ActionContext context, boolean all) {
@@ -174,7 +176,7 @@ final class InventoryActions {
     }
 
     private void send(ActionContext context, Player to, String key, Map<String, String> placeholders) {
-        context.messenger().send(to, configs.lang().get(CLEAR_LANG + key), placeholders);
+        context.messenger().send(to, Message.of(configs.lang().get(CLEAR_LANG + key), placeholders));
     }
 
     private Map<String, String> named(String key, Player who) {

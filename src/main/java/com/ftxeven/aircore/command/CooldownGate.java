@@ -6,7 +6,8 @@ import com.ftxeven.aircore.core.command.CommandHandler;
 import com.ftxeven.aircore.core.command.CommandHandler.Invocation;
 import com.ftxeven.aircore.service.ServiceManager;
 import com.ftxeven.aircore.service.cooldown.CommandCooldownService;
-import com.ftxeven.aircore.util.Messenger;
+import com.ftxeven.aircore.core.message.Messenger;
+import com.ftxeven.aircore.core.message.Messenger.Message;
 import com.ftxeven.aircore.util.TimeFormatter;
 import org.bukkit.command.CommandSender;
 
@@ -56,6 +57,6 @@ public final class CooldownGate implements CommandDispatcher.Gate {
                 ? List.of(running.message())
                 : configs.lang().get("errors.general.command-cooldown");
 
-        messenger.send(sender, template, Map.of("timeout", timeout));
+        messenger.send(sender, Message.of(template, Map.of("timeout", timeout)));
     }
 }

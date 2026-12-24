@@ -1,6 +1,7 @@
 package com.ftxeven.aircore.module.chat;
 
 import com.ftxeven.aircore.config.MainConfig;
+import com.ftxeven.aircore.core.message.MiniText;
 import com.ftxeven.aircore.model.Position;
 import com.ftxeven.aircore.module.ModuleContext;
 import com.ftxeven.aircore.service.Outcome;
@@ -9,6 +10,7 @@ import com.ftxeven.aircore.service.text.PlayerText;
 import com.ftxeven.aircore.util.Placeholders;
 import com.ftxeven.aircore.util.Scheduler;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
@@ -92,10 +94,9 @@ final class PublicChat {
         typed = decorations.links(typed, sender);
         typed = decorations.tags(typed, body, sender);
 
-        Component line = context.messenger().parseWithInsertion(
-                template,
+        Component line = MiniText.parse(template, Placeholder.component(
                 ChatMessages.TAG,
-                PlayerText.attach(typed, foreign)); // last, so nothing above touches other plugins' parts
+                PlayerText.attach(typed, foreign))); // last, so nothing above touches other plugins' parts
 
         context.messenger().sendComponent(Bukkit.getConsoleSender(), line);
         context.messenger().sendComponent(sender, line);

@@ -6,7 +6,7 @@ import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.service.Outcome;
 import com.ftxeven.aircore.service.player.ProfileService;
 import com.ftxeven.aircore.service.text.PlayerText;
-import com.ftxeven.aircore.util.MiniText;
+import com.ftxeven.aircore.core.message.MiniText;
 import com.ftxeven.aircore.util.Scheduler;
 import org.bukkit.command.CommandSender;
 import org.bukkit.permissions.Permissible;

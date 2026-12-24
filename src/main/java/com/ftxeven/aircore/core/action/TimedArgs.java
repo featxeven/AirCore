@@ -9,28 +9,28 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-// "'text' <name:value> ...", how titles and boss bars are written. Without quotes, everything is the text
+// "'text' <name:value> ...", how titles and boss bars are written. Without quotes, everything is the text, as written
 public record TimedArgs(String text,
                         Map<String, String> params) {
 
     private static final Pattern PARAM = Pattern.compile("<([a-zA-Z]+):([^>]*)>");
 
     public static TimedArgs read(String args) {
-        String text = args.trim();
-        Map<String, String> params = new HashMap<>();
-        int close = text.startsWith("'") ? ActionArgs.closingQuoteIndex(text, 0) : -1;
+        String quoted = args.stripLeading();
+        int close = quoted.startsWith("'") ? ActionArgs.closingQuoteIndex(quoted, 0) : -1;
 
-        if (close >= 0) {
-            Matcher matcher = PARAM.matcher(text.substring(close + 1));
-
-            while (matcher.find()) {
-                params.put(matcher.group(1).toLowerCase(Locale.ROOT), matcher.group(2));
-            }
-
-            text = ActionArgs.unescape(text.substring(1, close));
+        if (close < 0) {
+            return new TimedArgs(args, Map.of());
         }
 
-        return new TimedArgs(text, params);
+        Map<String, String> params = new HashMap<>();
+        Matcher matcher = PARAM.matcher(quoted.substring(close + 1));
+
+        while (matcher.find()) {
+            params.put(matcher.group(1).toLowerCase(Locale.ROOT), matcher.group(2));
+        }
+
+        return new TimedArgs(ActionArgs.unescape(quoted.substring(1, close)), params);
     }
 
     // names are lower case

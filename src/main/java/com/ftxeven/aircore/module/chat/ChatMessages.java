@@ -3,7 +3,8 @@ package com.ftxeven.aircore.module.chat;
 import com.ftxeven.aircore.module.ModuleContext;
 import com.ftxeven.aircore.service.Denial;
 import com.ftxeven.aircore.service.text.TextRules;
-import com.ftxeven.aircore.util.MiniText;
+import com.ftxeven.aircore.core.message.MiniText;
+import com.ftxeven.aircore.core.message.Messenger.Message;
 import net.kyori.adventure.text.Component;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -96,7 +97,8 @@ public final class ChatMessages {
                 .map(text -> text.replace("%message%", "<" + TAG + ">"))
                 .toList();
 
-        return context.messenger().resolveWithInsertion(viewer, template, placeholders, TAG, message);
+        return context.messenger().compose(viewer,
+                Message.of(template, placeholders).inserting(TAG, message));
     }
 
     // Nicknames

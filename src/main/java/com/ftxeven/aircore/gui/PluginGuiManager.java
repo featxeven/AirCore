@@ -7,6 +7,8 @@ import com.ftxeven.aircore.core.gui.GuiManager;
 import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.core.gui.OpenOptions;
 import com.ftxeven.aircore.core.hook.HookRegistry;
+import com.ftxeven.aircore.core.message.Messenger;
+import com.ftxeven.aircore.core.message.Messenger.Message;
 import com.ftxeven.aircore.gui.action.GuiActions;
 import com.ftxeven.aircore.gui.config.LayoutConfig;
 import com.ftxeven.aircore.gui.config.Layouts;
@@ -27,7 +29,6 @@ import com.ftxeven.aircore.service.ServiceManager;
 import com.ftxeven.aircore.service.holding.HoldingKind;
 import com.ftxeven.aircore.service.inventory.InventoryHandle;
 import com.ftxeven.aircore.service.inventory.InventoryKind;
-import com.ftxeven.aircore.util.Messenger;
 import com.ftxeven.aircore.util.Scheduler;
 import com.ftxeven.aircore.util.TimeFormatter;
 import org.bukkit.Bukkit;
@@ -88,8 +89,8 @@ public final class PluginGuiManager {
             return null;
         }
 
-        guis.onStaleClick((viewer, session) ->
-                messenger.send(viewer, configs.lang().get("errors.general.stale-entry"), session.placeholders()));
+        guis.onStaleClick((viewer, session) -> messenger.send(viewer,
+                Message.of(configs.lang().get("errors.general.stale-entry"), session.placeholders())));
 
         guis.recipientsBy(token -> token.equalsIgnoreCase(
                 configs.commands().selectors().get(Targets.Selector.ALL))

@@ -1,7 +1,7 @@
 package com.ftxeven.aircore.service.text;
 
 import com.ftxeven.aircore.service.Outcome;
-import com.ftxeven.aircore.util.MiniText;
+import com.ftxeven.aircore.core.message.MiniText;
 import org.bukkit.permissions.Permissible;
 
 import java.util.List;

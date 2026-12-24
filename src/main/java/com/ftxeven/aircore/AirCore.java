@@ -13,7 +13,7 @@ import com.ftxeven.aircore.listener.PlayerListener;
 import com.ftxeven.aircore.module.ModuleManager;
 import com.ftxeven.aircore.module.economy.vault.VaultEconomyProvider;
 import com.ftxeven.aircore.service.ServiceManager;
-import com.ftxeven.aircore.util.Messenger;
+import com.ftxeven.aircore.core.message.Messenger;
 import com.ftxeven.aircore.util.Placeholders;
 import com.ftxeven.aircore.util.Scheduler;
 import com.ftxeven.aircore.util.Version;

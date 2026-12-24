@@ -3,7 +3,7 @@ package com.ftxeven.aircore.core.gui.action;
 import com.ftxeven.aircore.core.action.ActionScope;
 import com.ftxeven.aircore.core.gui.GuiManager;
 import com.ftxeven.aircore.core.gui.GuiSession;
-import com.ftxeven.aircore.util.Messenger;
+import com.ftxeven.aircore.core.message.Messenger;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 

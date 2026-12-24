@@ -3,7 +3,7 @@ package com.ftxeven.aircore.service.player;
 import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.database.repository.PlayerRepository;
 import com.ftxeven.aircore.model.PlayerProfile;
-import com.ftxeven.aircore.util.MiniText;
+import com.ftxeven.aircore.core.message.MiniText;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;

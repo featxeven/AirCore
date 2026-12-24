@@ -22,7 +22,7 @@ import com.ftxeven.aircore.module.placeholders.PlaceholdersModule;
 import com.ftxeven.aircore.module.teleport.TeleportModule;
 import com.ftxeven.aircore.module.variables.VariablesModule;
 import com.ftxeven.aircore.service.ServiceManager;
-import com.ftxeven.aircore.util.Messenger;
+import com.ftxeven.aircore.core.message.Messenger;
 import com.ftxeven.aircore.util.Scheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;

@@ -2,7 +2,8 @@ package com.ftxeven.aircore.core.action;
 
 import com.ftxeven.aircore.core.command.CommandExecution;
 import com.ftxeven.aircore.core.gui.action.ActionArgs;
-import com.ftxeven.aircore.util.Messenger;
+import com.ftxeven.aircore.core.message.Messenger;
+import com.ftxeven.aircore.core.message.Messenger.Message;
 import com.ftxeven.aircore.util.Placeholders;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -13,26 +14,34 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import java.util.logging.Logger;
 
-// the actions that work wherever actions run
+// the actions that work wherever actions run. Args arrive as written: text keeps every space, and whatever reads
+// them as parameters or commands strips them itself
 public final class CommonActions {
 
     private static final String TO = "to:";
 
     public static final Map<String, ActionHandler<ActionScope>> ALL = Map.<String, ActionHandler<ActionScope>>of(
             "message", addressed((context, args) -> send(context, voiced(context, args))),
-            "broadcast", (context, args) -> context.messenger()
-                    .broadcast(List.of(filled(context, context.expand(args))), context.display()),
-            "sound", addressed((context, args) ->
-                    send(context, "<sound:" + args.trim().replaceAll("\\s+", ":") + ">")),
+            "broadcast", (context, args) -> context.messenger().broadcast(
+                    Message.of(List.of(filled(context, context.expand(args))), context.display())
+                            .inSlot(context.slot()),
+                    Messenger.EVERYONE),
+            "sound", stripped(addressed((context, args) ->
+                    send(context, "<sound:" + args.strip().replaceAll("\\s+", ":") + ">"))),
             "actionbar", addressed((context, args) -> send(context, tag("actionbar", voiced(context, args)))),
-            // inherits timing from a preceding [title] on the same action list
-            "subtitle", addressed((context, args) -> send(context, tag("subtitle", voiced(context, args)))),
-            "title", addressed(CommonActions::title),
+            "subtitle", addressed((context, args) -> screen("subtitle", context, args)),
+            "title", addressed((context, args) -> screen("title", context, args)),
             "bossbar", addressed(CommonActions::bossBar),
-            "console", ActionHandler.awaited((context, args) -> CommandExecution.asConsole(context.resolve(args))),
+            "console", ActionHandler.awaited((context, args) ->
+                    CommandExecution.asConsole(context.resolve(args.strip()))),
             "player", ActionHandler.awaited(CommonActions::asPlayer));
 
     private CommonActions() {
+    }
+
+    // for args that are parameters rather than text
+    private static ActionHandler<ActionScope> stripped(ActionHandler<ActionScope> action) {
+        return (context, args) -> action.execute(context, args.strip());
     }
 
     // "to:<name|all> ..." shows it to others instead of the sender, only to players online
@@ -44,7 +53,7 @@ public final class CommonActions {
             }
 
             String[] parts = args.substring(TO.length()).split(" ", 2);
-            String text = parts.length > 1 ? context.expand(parts[1].stripLeading()) : "";
+            String text = parts.length > 1 ? context.expand(parts[1]) : "";
 
             for (Player recipient : context.recipients(context.resolve(parts[0]).trim())) {
                 action.execute(new Redirected(context, recipient), text);
@@ -52,12 +61,13 @@ public final class CommonActions {
         };
     }
 
-    // [title] text  OR  [title] 'text' <fadeIn:#> <stay:#> <fadeOut:#>
-    private static void title(ActionScope context,
-                              String args) {
+    // [title] text  OR  [title] 'text' <fadeIn:#> <stay:#> <fadeOut:#>, and [subtitle] the same
+    private static void screen(String name,
+                               ActionScope context,
+                               String args) {
         TimedArgs timed = TimedArgs.read(args);
 
-        send(context, tag("title", voiced(context, timed.text()),
+        send(context, tag(name, voiced(context, timed.text()),
                 timed.ticks("fadein", context),
                 timed.ticks("stay", context),
                 timed.ticks("fadeout", context)));
@@ -79,7 +89,7 @@ public final class CommonActions {
     private static CompletableFuture<Void> asPlayer(ActionScope context,
                                                     String args) {
         if (context.sender() instanceof Player player) {
-            return CommandExecution.asPlayer(player, context.resolve(args));
+            return CommandExecution.asPlayer(player, context.resolve(args.strip()));
         }
 
         context.logger().warning("[player] action on " + context.origin() + " has no player to run as");
@@ -100,7 +110,8 @@ public final class CommonActions {
 
     private static void send(ActionScope context,
                              String line) {
-        context.messenger().send(context.sender(), List.of(line), context.display(), context.bossBarKey());
+        context.messenger().send(context.sender(),
+                Message.of(List.of(line), context.display()).inSlot(context.slot()));
     }
 
     private static String tag(String name,
@@ -156,8 +167,8 @@ public final class CommonActions {
         }
 
         @Override
-        public String bossBarKey() {
-            return of.bossBarKey();
+        public String slot() {
+            return of.slot();
         }
     }
 }

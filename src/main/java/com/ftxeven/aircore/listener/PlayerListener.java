@@ -1,12 +1,13 @@
 package com.ftxeven.aircore.listener;
 
 import com.ftxeven.aircore.config.ConfigManager;
+import com.ftxeven.aircore.core.message.Messenger;
+import com.ftxeven.aircore.core.message.Messenger.Message;
 import com.ftxeven.aircore.gui.PluginGuiManager;
 import com.ftxeven.aircore.module.ModuleManager;
 import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.service.ServiceManager;
 import com.ftxeven.aircore.service.player.ProfileService;
-import com.ftxeven.aircore.util.Messenger;
 import com.ftxeven.aircore.util.Scheduler;
 import com.ftxeven.aircore.util.Version;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -64,7 +65,8 @@ public final class PlayerListener implements Listener {
         guis.guis().disconnect(player.getUniqueId());
         modules.quit(player); // before the services drop the profile
         services.quit(player);
-        messenger.clearBossBars(player.getUniqueId());
+        messenger.bossBars().clear(player.getUniqueId());
+        messenger.titles().clear(player.getUniqueId());
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -80,10 +82,9 @@ public final class PlayerListener implements Listener {
 
         Scheduler.runEntity(player, () -> {
             if (services.applier().changeGameMode(player, gameMode)) {
-                messenger.send(
-                        player,
+                messenger.send(player, Message.of(
                         configs.lang().get("utilities.gamemode.self"),
-                        Map.of("gamemode", gameMode.name().toLowerCase(Locale.ROOT)));
+                        Map.of("gamemode", gameMode.name().toLowerCase(Locale.ROOT))));
             }
         });
     }
@@ -118,9 +119,10 @@ public final class PlayerListener implements Listener {
             return;
         }
 
-        messenger.send(player, configs.lang().get("general.commands.outdated"), Map.of(
+        messenger.send(player, Message.of(configs.lang().get("general.commands.outdated"), Map.of(
                 "current", Version.current(),
-                "latest", Version.getLatest()));
+                "latest", Version.getLatest()
+        )));
     }
 
     private void notifyDev(Player player) {

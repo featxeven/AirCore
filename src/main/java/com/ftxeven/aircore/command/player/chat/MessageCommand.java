@@ -3,6 +3,8 @@ package com.ftxeven.aircore.command.player.chat;
 import com.ftxeven.aircore.command.BaseCommand;
 import com.ftxeven.aircore.core.command.argument.Targets.Access;
 import com.ftxeven.aircore.core.command.argument.Targets.LiveTarget;
+import com.ftxeven.aircore.core.message.Messenger;
+import com.ftxeven.aircore.core.message.Messenger.Message;
 import com.ftxeven.aircore.module.chat.DirectMessages;
 import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.service.Outcome;
@@ -89,7 +91,9 @@ public final class MessageCommand extends BaseCommand {
                 .map(line -> line.replace("%message%", "<message>"))
                 .toList();
 
-        messenger().broadcastWithInsertion(template, Map.of(), "message", message);
+        messenger().broadcast(
+                Message.of(template, Map.of()).inserting("message", message),
+                Messenger.EVERYONE);
         completeCooldown(invocation);
     }
 

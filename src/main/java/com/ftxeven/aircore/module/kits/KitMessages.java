@@ -3,7 +3,7 @@ package com.ftxeven.aircore.module.kits;
 import com.ftxeven.aircore.model.Kit;
 import com.ftxeven.aircore.module.ModuleContext;
 import com.ftxeven.aircore.service.Denial;
-import com.ftxeven.aircore.util.MiniText;
+import com.ftxeven.aircore.core.message.MiniText;
 import com.ftxeven.aircore.util.TimeFormatter;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;

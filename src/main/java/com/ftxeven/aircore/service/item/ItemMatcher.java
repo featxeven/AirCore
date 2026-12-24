@@ -2,7 +2,7 @@ package com.ftxeven.aircore.service.item;
 
 import com.ftxeven.aircore.core.hook.HookRegistry;
 import com.ftxeven.aircore.util.ItemStacks;
-import com.ftxeven.aircore.util.MiniText;
+import com.ftxeven.aircore.core.message.MiniText;
 import net.kyori.adventure.text.Component;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;

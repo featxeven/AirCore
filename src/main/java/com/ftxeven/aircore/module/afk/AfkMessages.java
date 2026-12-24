@@ -1,9 +1,11 @@
 package com.ftxeven.aircore.module.afk;
 
+import com.ftxeven.aircore.core.message.Messenger;
+import com.ftxeven.aircore.core.message.Messenger.Message;
 import com.ftxeven.aircore.module.ModuleContext;
 import com.ftxeven.aircore.service.Denial;
 import com.ftxeven.aircore.service.text.TextRules;
-import com.ftxeven.aircore.util.MiniText;
+import com.ftxeven.aircore.core.message.MiniText;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -72,7 +74,9 @@ final class AfkMessages {
         Map<String, String> placeholders = placeholders(player.getUniqueId(), session);
 
         if (context.configs().afk().general().broadcast()) {
-            context.messenger().broadcast(context.configs().lang().get(langKey), placeholders);
+            context.messenger().broadcast(
+                    Message.of(context.configs().lang().get(langKey), placeholders),
+                    Messenger.EVERYONE);
         } else {
             context.send(player, langKey, placeholders);
         }

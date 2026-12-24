@@ -11,7 +11,7 @@ import com.ftxeven.aircore.module.commands.CustomCommandsConfig.ArgDef;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.ArgType;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.CommandDef;
 import com.ftxeven.aircore.service.player.PlayerNames;
-import com.ftxeven.aircore.util.MiniText;
+import com.ftxeven.aircore.core.message.MiniText;
 import com.ftxeven.aircore.util.Placeholders;
 import com.ftxeven.aircore.util.Scheduler;
 import org.bukkit.Bukkit;

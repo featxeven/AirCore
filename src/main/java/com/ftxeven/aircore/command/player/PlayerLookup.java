@@ -4,7 +4,7 @@ import com.ftxeven.aircore.config.MainConfig;
 import com.ftxeven.aircore.core.command.argument.Targets;
 import com.ftxeven.aircore.model.PlayerProfile;
 import com.ftxeven.aircore.service.player.ProfileService;
-import com.ftxeven.aircore.util.MiniText;
+import com.ftxeven.aircore.core.message.MiniText;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 

@@ -7,7 +7,8 @@ import com.ftxeven.aircore.module.commands.CustomCommandsConfig.ArgDef;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.ArgType;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.CommandDef;
 import com.ftxeven.aircore.module.economy.AmountFormatter;
-import com.ftxeven.aircore.util.MiniText;
+import com.ftxeven.aircore.core.message.MiniText;
+import com.ftxeven.aircore.core.message.Messenger.Message;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
@@ -61,7 +62,7 @@ final class CommandMessages {
             return false;
         }
 
-        context.messenger().send(invocation.sender(), own, placeholders(def, invocation));
+        context.messenger().send(invocation.sender(), Message.of(own, placeholders(def, invocation)));
         return true;
     }
 
@@ -124,7 +125,7 @@ final class CommandMessages {
 
     void rejected(CommandSender sender,
                   ArgParser.Result.Rejected why) {
-        context.messenger().send(sender, why.message(), why.placeholders());
+        context.messenger().send(sender, Message.of(why.message(), why.placeholders()));
     }
 
     // Requirements
@@ -155,7 +156,8 @@ final class CommandMessages {
     private void send(SenderScope scope,
                       List<String> lines,
                       Map<String, String> placeholders) {
-        context.messenger().send(scope.sender(), lines.stream().map(scope::expand).toList(), placeholders);
+        context.messenger().send(scope.sender(),
+                Message.of(lines.stream().map(scope::expand).toList(), placeholders).inSlot(scope.slot()));
     }
 
     // the command's own message when it has one, the lang one otherwise
@@ -163,10 +165,9 @@ final class CommandMessages {
                       @Nullable List<String> own,
                       String langKey,
                       Map<String, String> placeholders) {
-        context.messenger().send(
-                invocation.sender(),
+        context.messenger().send(invocation.sender(), Message.of(
                 own != null ? own : context.configs().lang().get(langKey),
-                placeholders);
+                placeholders));
     }
 
     private Map<String, String> placeholders(CommandDef def,

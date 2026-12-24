@@ -2,7 +2,7 @@ package com.ftxeven.aircore.config;
 
 import com.ftxeven.aircore.core.animation.AnimationTag;
 import com.ftxeven.aircore.core.message.ReferenceExpander;
-import com.ftxeven.aircore.util.MiniText;
+import com.ftxeven.aircore.core.message.MiniText;
 import com.ftxeven.aircore.util.Placeholders;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;

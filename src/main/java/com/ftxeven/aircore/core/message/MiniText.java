@@ -1,4 +1,4 @@
-package com.ftxeven.aircore.util;
+package com.ftxeven.aircore.core.message;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;

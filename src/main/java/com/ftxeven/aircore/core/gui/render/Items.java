@@ -7,7 +7,7 @@ import com.ftxeven.aircore.core.gui.config.ItemConfig.ClickType;
 import com.ftxeven.aircore.core.gui.config.Props;
 import com.ftxeven.aircore.core.gui.config.Schemas.ItemFields;
 import com.ftxeven.aircore.core.gui.config.Tiered;
-import com.ftxeven.aircore.util.Messenger;
+import com.ftxeven.aircore.core.message.Messenger;
 import com.ftxeven.aircore.util.Placeholders;
 import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;

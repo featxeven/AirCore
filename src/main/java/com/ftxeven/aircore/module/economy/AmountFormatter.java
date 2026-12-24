@@ -1,7 +1,7 @@
 package com.ftxeven.aircore.module.economy;
 
 import com.ftxeven.aircore.config.ConfigManager;
-import com.ftxeven.aircore.util.MiniText;
+import com.ftxeven.aircore.core.message.MiniText;
 
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;

@@ -26,7 +26,7 @@ import com.ftxeven.aircore.core.gui.prompt.Prompts;
 import com.ftxeven.aircore.core.gui.render.DynamicRenderer;
 import com.ftxeven.aircore.core.gui.render.Items;
 import com.ftxeven.aircore.core.gui.render.MaterialResolver;
-import com.ftxeven.aircore.util.Messenger;
+import com.ftxeven.aircore.core.message.Messenger;
 import com.ftxeven.aircore.util.Scheduler;
 import io.papermc.paper.dialog.DialogResponseView;
 import net.kyori.adventure.key.Key;

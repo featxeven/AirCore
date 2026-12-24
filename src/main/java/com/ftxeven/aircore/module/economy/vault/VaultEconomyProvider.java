@@ -3,7 +3,7 @@ package com.ftxeven.aircore.module.economy.vault;
 import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.module.economy.AmountFormatter;
 import com.ftxeven.aircore.module.economy.Balances;
-import com.ftxeven.aircore.util.MiniText;
+import com.ftxeven.aircore.core.message.MiniText;
 import net.milkbowl.vault.economy.Economy;
 import net.milkbowl.vault.economy.EconomyResponse;
 import net.milkbowl.vault.economy.EconomyResponse.ResponseType;

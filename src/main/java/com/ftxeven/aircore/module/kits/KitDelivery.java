@@ -5,7 +5,7 @@ import com.ftxeven.aircore.model.Kit;
 import com.ftxeven.aircore.module.ModuleContext;
 import com.ftxeven.aircore.util.ItemDelivery;
 import com.ftxeven.aircore.util.ItemStacks;
-import com.ftxeven.aircore.util.MiniText;
+import com.ftxeven.aircore.core.message.MiniText;
 import com.ftxeven.aircore.util.TimeFormatter;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextReplacementConfig;

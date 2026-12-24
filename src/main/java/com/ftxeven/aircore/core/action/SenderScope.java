@@ -2,18 +2,15 @@ package com.ftxeven.aircore.core.action;
 
 import com.ftxeven.aircore.core.command.argument.DurationUnits;
 import com.ftxeven.aircore.core.gui.render.Lines;
-import com.ftxeven.aircore.util.Messenger;
-import com.ftxeven.aircore.util.MiniText;
+import com.ftxeven.aircore.core.message.Messenger;
+import com.ftxeven.aircore.core.message.Messenger.Message;
+import com.ftxeven.aircore.core.message.MiniText;
 import com.ftxeven.aircore.util.Placeholders;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.logging.Logger;
@@ -47,7 +44,7 @@ public final class SenderScope implements ActionScope {
     private Function<String, String> flags = Lines.NO_FLAGS;
     private @Nullable Function<String, List<Player>> recipients;
     private Extras extras = Extras.NONE;
-    private String bossBarKey = Messenger.DEFAULT_BOSSBAR_KEY;
+    private String slot = Message.DEFAULT_SLOT;
 
     public SenderScope(CommandSender sender,
                        Messenger messenger,
@@ -120,8 +117,9 @@ public final class SenderScope implements ActionScope {
         return this;
     }
 
-    public SenderScope bossBar(String key) {
-        this.bossBarKey = key;
+    // the slot of this run's boss bars, so they only replace their own
+    public SenderScope bossBar(String slot) {
+        this.slot = slot;
         return this;
     }
 
@@ -130,7 +128,7 @@ public final class SenderScope implements ActionScope {
         SenderScope copy = new SenderScope(sender, messenger, logger, origin)
                 .flags(flags)
                 .extras(extras)
-                .bossBar(bossBarKey);
+                .bossBar(slot);
 
         copy.recipients = recipients;
         copy.placeholders.putAll(placeholders);
@@ -211,12 +209,12 @@ public final class SenderScope implements ActionScope {
     }
 
     @Override
-    public int ticksPerUnit() {
-        return (int) DurationUnits.TICKS_PER_SECOND;
+    public String slot() {
+        return slot;
     }
 
     @Override
-    public String bossBarKey() {
-        return bossBarKey;
+    public int ticksPerUnit() {
+        return (int) DurationUnits.TICKS_PER_SECOND;
     }
 }

@@ -2,8 +2,9 @@ package com.ftxeven.aircore.command;
 
 import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.core.command.CommandDispatcher;
+import com.ftxeven.aircore.core.message.Messenger;
+import com.ftxeven.aircore.core.message.Messenger.Message;
 import com.ftxeven.aircore.service.ServiceManager;
-import com.ftxeven.aircore.util.Messenger;
 import com.ftxeven.aircore.util.Placeholders;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
@@ -38,7 +39,7 @@ public final class Feedback implements CommandDispatcher.Messages {
     public void send(CommandSender sender,
                      String key,
                      Map<String, String> placeholders) {
-        messenger.send(sender, configs.lang().get(key), placeholders);
+        messenger.send(sender, Message.of(configs.lang().get(key), placeholders));
     }
 
     // a one-line lang entry
@@ -148,7 +149,7 @@ public final class Feedback implements CommandDispatcher.Messages {
 
         Map<String, String> withPlayer = new LinkedHashMap<>(placeholders);
         services.names().cached(sender).writeTo(withPlayer, "player");
-        messenger.send(recipient, template, withPlayer);
+        messenger.send(recipient, Message.of(template, withPlayer));
     }
 
     public void notifyTarget(CommandSender sender,

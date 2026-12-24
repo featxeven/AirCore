@@ -13,7 +13,7 @@ import com.ftxeven.aircore.gui.render.GuiFlags;
 import com.ftxeven.aircore.gui.render.GuiPlaceholders;
 import com.ftxeven.aircore.service.leaderboard.LeaderboardService.Entry;
 import com.ftxeven.aircore.service.leaderboard.LeaderboardService.Ranking;
-import com.ftxeven.aircore.util.MiniText;
+import com.ftxeven.aircore.core.message.MiniText;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 

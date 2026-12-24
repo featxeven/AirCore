@@ -1,6 +1,7 @@
 package com.ftxeven.aircore.core.action;
 
-import com.ftxeven.aircore.util.Messenger;
+import com.ftxeven.aircore.core.message.Messenger;
+import com.ftxeven.aircore.core.message.Messenger.Message;
 import com.ftxeven.aircore.util.Placeholders;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
@@ -32,6 +33,11 @@ public interface ActionScope {
     // where this runs, for log messages
     String origin();
 
+    // where this run's boss bars go
+    default String slot() {
+        return Message.DEFAULT_SLOT;
+    }
+
     default Function<String, String> placeholderResolver() {
         return Placeholders.resolver(sender(), placeholders());
     }
@@ -59,11 +65,6 @@ public interface ActionScope {
     // ticks per unit of the times written for a title or bossbar
     default int ticksPerUnit() {
         return 1;
-    }
-
-    // which boss bar this run writes to, so different sources don't replace each other's
-    default String bossBarKey() {
-        return Messenger.DEFAULT_BOSSBAR_KEY;
     }
 
     // something that had to be waited for is done

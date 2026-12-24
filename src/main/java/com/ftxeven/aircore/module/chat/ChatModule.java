@@ -4,7 +4,7 @@ import com.ftxeven.aircore.module.ModuleContext;
 import com.ftxeven.aircore.module.PluginModule;
 import com.ftxeven.aircore.module.afk.AfkModule;
 import com.ftxeven.aircore.service.text.PlayerText;
-import com.ftxeven.aircore.util.MiniText;
+import com.ftxeven.aircore.core.message.MiniText;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import io.papermc.paper.event.player.PlayerCustomClickEvent;
 import net.kyori.adventure.text.Component;

@@ -200,7 +200,7 @@ public final class ActionEngine<C extends ActionScope> {
         return switch (line.key()) {
             case "" -> PROCEED;
             case REQUIREMENT ->
-                    conditions.evaluate(line.args(), context.placeholderResolver()) ? PROCEED : STOP;
+                    conditions.evaluate(line.args().strip(), context.placeholderResolver()) ? PROCEED : STOP;
             case DELAY -> {
                 delay(line.args(), context);
                 yield PROCEED;
@@ -239,15 +239,17 @@ public final class ActionEngine<C extends ActionScope> {
     // [delay] ticks [action]
     private void delay(String args,
                        C context) {
-        int space = args.indexOf(' ');
-        String ticks = space < 0 ? "" : args.substring(0, space);
+        String written = args.stripLeading();
+        int space = written.indexOf(' ');
+        String ticks = space < 0 ? "" : written.substring(0, space);
 
         if (!TICKS.matcher(ticks).matches()) {
             logger.warning("Malformed [delay] action on " + context.origin() + " - expected 'ticks [action]'");
             return;
         }
 
-        List<String> delayed = List.of(args.substring(space + 1).trim());
+        // the delayed line keeps its own trailing spaces
+        List<String> delayed = List.of(written.substring(space + 1).stripLeading());
 
         later(context, () -> run(delayed, context).thenRun(context::onSettled), Math.max(1, Long.parseLong(ticks)));
     }
@@ -330,21 +332,26 @@ public final class ActionEngine<C extends ActionScope> {
                 return line;
             }
 
-            int space = line.args().indexOf(' ');
+            String args = line.args().stripLeading();
+            int space = args.indexOf(' ');
 
-            return space < 0 ? null : target(line.args().substring(space + 1));
+            return space < 0 ? null : target(args.substring(space + 1));
         }
 
-        // null when it isn't '[key] ...'
+        // null when it isn't '[key] ...'. The one space after ']' separates, the rest is the args, as written
         private static @Nullable Line read(String raw) {
-            String trimmed = raw.trim();
-            int close = trimmed.startsWith("[") ? trimmed.indexOf(']') : -1;
+            String line = raw.stripLeading();
+            int close = line.startsWith("[") ? line.indexOf(']') : -1;
 
-            return close < 0
-                    ? null
-                    : new Line(
-                    trimmed.substring(1, close).trim().toLowerCase(Locale.ROOT),
-                    trimmed.substring(close + 1).trim());
+            if (close < 0) {
+                return null;
+            }
+
+            int from = line.startsWith(" ", close + 1) ? close + 2 : close + 1;
+
+            return new Line(
+                    line.substring(1, close).trim().toLowerCase(Locale.ROOT),
+                    line.substring(from));
         }
     }
 }

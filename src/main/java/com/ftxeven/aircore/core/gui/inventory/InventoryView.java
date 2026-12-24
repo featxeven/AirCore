@@ -8,7 +8,7 @@ import com.ftxeven.aircore.core.gui.config.GuiSettings;
 import com.ftxeven.aircore.core.gui.config.ItemConfig;
 import com.ftxeven.aircore.core.gui.render.DynamicRenderer;
 import com.ftxeven.aircore.core.gui.render.Items;
-import com.ftxeven.aircore.util.Messenger;
+import com.ftxeven.aircore.core.message.Messenger;
 import com.ftxeven.aircore.util.Scheduler;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
@@ -53,7 +53,7 @@ public final class InventoryView implements ScreenView {
         session.canvas(canvas);
         draw(viewer, session);
 
-        Component title = messenger.renderLine(viewer, settings.title(), session.placeholders());
+        Component title = messenger.renderLine(viewer, settings.title(), session.placeholders(), session.openTick());
         canvas.title(title);
         session.title(title);
 
@@ -108,7 +108,8 @@ public final class InventoryView implements ScreenView {
         render(viewer, session);
 
         // rendered after the redraw, so that it has what prepare() wrote
-        Component title = messenger.renderLine(viewer, settings(session).title(), session.placeholders());
+        Component title = messenger.renderLine(
+                viewer, settings(session).title(), session.placeholders(), session.openTick());
 
         if (title.equals(session.title())) {
             return true;

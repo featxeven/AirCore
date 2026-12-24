@@ -5,13 +5,12 @@ import com.ftxeven.aircore.core.action.ActionList;
 import com.ftxeven.aircore.core.action.ActionScope;
 import com.ftxeven.aircore.core.action.TimedArgs;
 import com.ftxeven.aircore.core.condition.ConditionEvaluator;
-import com.ftxeven.aircore.core.message.BossbarStyles;
 import com.ftxeven.aircore.core.message.MessageTag;
+import com.ftxeven.aircore.core.message.Messenger;
 import com.ftxeven.aircore.database.repository.PersistentBossbarRepository;
 import com.ftxeven.aircore.database.repository.PersistentBossbarRepository.State;
 import com.ftxeven.aircore.module.ModuleContext;
 import com.ftxeven.aircore.module.announcements.AnnouncementsConfig.Announcement;
-import com.ftxeven.aircore.util.Messenger;
 import com.ftxeven.aircore.util.Placeholders;
 import com.ftxeven.aircore.util.Scheduler;
 import org.bukkit.Bukkit;
@@ -81,7 +80,7 @@ final class PersistentBossBars {
     void clear(String key) {
         Scheduler.runAsync(() -> repository.clear(key));
         Bukkit.getOnlinePlayers().forEach(player ->
-                Scheduler.runEntity(player, () -> messenger.hideBossBar(player.getUniqueId(), key)));
+                Scheduler.runEntity(player, () -> messenger.bossBars().hide(player.getUniqueId(), key)));
     }
 
     void restore(Player player) {
@@ -117,7 +116,7 @@ final class PersistentBossBars {
         return live;
     }
 
-    // player's own thread
+    // player's own thread. The announcement's key is the bar's slot
     private void show(Player player,
                       State state) {
         Timing timing = Timing.of(state, System.currentTimeMillis());
@@ -129,14 +128,15 @@ final class PersistentBossBars {
             return;
         }
 
-        messenger.renderBossBar(player, new MessageTag.BossBar(
-                state.key(),
-                Placeholders.apply(player, state.text(), state.placeholders()),
+        boolean countdown = state.countdown() && !timing.infinite();
+
+        messenger.bossBars().show(player, state.key(), new MessageTag.BossBar(
+                Placeholders.apply(player, Placeholders.expandReferences(state.text()), state.placeholders()),
                 timing.remainingTicks(),
-                BossbarStyles.color(state.color(), logger),
-                BossbarStyles.overlay(state.overlay(), logger),
-                timing.progress(state.initialProgress()),
-                state.countdown() && !timing.infinite()));
+                MessageTag.BossBar.readColor(state.color(), logger),
+                MessageTag.BossBar.readOverlay(state.overlay(), logger),
+                countdown ? timing.progress(state.initialProgress()) : (float) state.initialProgress(),
+                countdown));
     }
 
     private static boolean stores(String raw) {
