@@ -39,8 +39,8 @@ public final class GuiIds {
     public static final String DISPOSAL = "utilities/disposal/main";
     public static final String CONFIRM_DISPOSE = "utilities/disposal/confirm_selected";
     public static final String CONFIRM_DISPOSE_ALL = "utilities/disposal/confirm_all";
-    public static final String INVSEE = "utilities/invsee/invsee";
-    public static final String ENDERSEE = "utilities/invsee/endersee";
+    public static final String INVSEE_INVENTORY = "utilities/invsee/inventory";
+    public static final String INVSEE_ENDERCHEST = "utilities/invsee/endersee";
     public static final String ENDERCHEST = "utilities/invsee/enderchest";
     public static final String CONFIRM_CLEARINVENTORY = "utilities/clear/confirm";
     public static final String CONFIRM_CLEARINVENTORY_ALL = "utilities/clear/confirm_all";

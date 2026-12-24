@@ -3,8 +3,27 @@
 
 settings:
   title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Selected</bold></gradient>"
+  renderer: DIALOG
   inventory:
     rows: 3
+
+# --------------------------------------------------
+# DIALOG
+# --------------------------------------------------
+dialog:
+  template: confirm-cancel
+  body:
+    info:
+      template: details
+      text:
+        - "<gray>Sell the selected items for %worth%<gray>?"
+        - "<gray>Tax: <red>%tax_plain%"
+  buttons:
+    confirm:
+      actions:
+        - "[sell]"
+        - "=can:sell [sound] $success"
+        - "[back]"
 
 # --------------------------------------------------
 # ITEMS

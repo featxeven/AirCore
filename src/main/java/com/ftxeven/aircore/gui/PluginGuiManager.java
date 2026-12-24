@@ -139,8 +139,8 @@ public final class PluginGuiManager {
         screen(HoldingScreen.confirmation(this, HoldingKind.DISPOSAL),
                 GuiIds.CONFIRM_DISPOSE, GuiIds.CONFIRM_DISPOSE_ALL);
 
-        screen(LiveScreen.inventory(this), GuiIds.INVSEE);
-        screen(LiveScreen.enderChest(this), GuiIds.ENDERSEE, GuiIds.ENDERCHEST);
+        screen(LiveScreen.inventory(this), GuiIds.INVSEE_INVENTORY);
+        screen(LiveScreen.enderChest(this), GuiIds.INVSEE_ENDERCHEST, GuiIds.ENDERCHEST);
 
         screen(WorthScreen.list(this), GuiIds.WORTH);
         screen(WorthScreen.search(this), GuiIds.WORTH_SEARCH);

@@ -4,9 +4,27 @@
 settings:
   # If disabled, it won't use confirmation when using /kit <name>
   enabled: false
+  renderer: DIALOG
   title: "<gradient:#5AD1F2:#736EFE><bold>Claim Kit</bold></gradient>"
   inventory:
     rows: 3
+
+# --------------------------------------------------
+# DIALOG
+# --------------------------------------------------
+dialog:
+  template: confirm-back
+  body:
+    info:
+      template: details
+      text:
+        - "<gray>Claim this kit?"
+  buttons:
+    confirm:
+      actions:
+        - "[claim_kit]"
+        - "=can:claim_kit [sound] $success"
+        - "[back]"
 
 # --------------------------------------------------
 # ITEMS

@@ -4,9 +4,30 @@
 settings:
   # If disabled, it won't use confirmation when using /back
   enabled: false
+  renderer: DIALOG
   title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Teleport</bold></gradient>"
   inventory:
     rows: 3
+
+# --------------------------------------------------
+# DIALOG
+# --------------------------------------------------
+dialog:
+  template: confirm-back
+  body:
+    info:
+      template: details
+      text:
+        - "<gray>Return to your last location?"
+        - " "
+        - "<gray>World: <white>%world%"
+        - "<gray>Coords: <white>%x% %y% %z%"
+  buttons:
+    confirm:
+      actions:
+        - "[teleport_back]"
+        - "=can:back_to [sound] $success"
+        - "[close]"
 
 # --------------------------------------------------
 # ITEMS

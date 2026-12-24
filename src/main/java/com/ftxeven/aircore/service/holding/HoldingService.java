@@ -2,10 +2,13 @@ package com.ftxeven.aircore.service.holding;
 
 import com.ftxeven.aircore.util.ItemDelivery;
 import com.ftxeven.aircore.util.ItemStacks;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -46,18 +49,14 @@ public final class HoldingService {
 
     public void giveBack(Player player,
                          HoldingKind kind) {
-        ItemStack[] items = held.remove(new Key(player.getUniqueId(), kind));
-
-        if (items == null) {
-            return;
-        }
-
-        for (ItemStack item : items) {
+        for (ItemStack item : take(player.getUniqueId(), kind)) {
             if (!ItemStacks.isEmpty(item)) {
                 ItemDelivery.give(player, item, item.getAmount(), true);
             }
         }
     }
+
+    // Lifecycle
 
     public void quit(Player player) {
         for (HoldingKind kind : HoldingKind.values()) {
@@ -65,7 +64,38 @@ public final class HoldingService {
         }
     }
 
+    // what is held is still the player's, so a death treats it like the rest of their inventory
+    public void death(PlayerDeathEvent event) {
+        Player player = event.getEntity();
+
+        for (HoldingKind kind : HoldingKind.values()) {
+            if (event.getKeepInventory()) {
+                giveBack(player, kind);
+            } else {
+                drop(player.getUniqueId(), kind, event.getDrops());
+            }
+        }
+    }
+
     // Internals
+
+    private void drop(UUID player,
+                      HoldingKind kind,
+                      List<ItemStack> drops) {
+        for (ItemStack item : take(player, kind)) {
+            // Curse of Vanishing destroys an item on death instead of dropping it
+            if (!ItemStacks.isEmpty(item) && !item.containsEnchantment(Enchantment.VANISHING_CURSE)) {
+                drops.add(item);
+            }
+        }
+    }
+
+    // removes what is held and hands it to the caller
+    private ItemStack[] take(UUID player,
+                             HoldingKind kind) {
+        ItemStack[] items = held.remove(new Key(player, kind));
+        return items != null ? items : NOTHING;
+    }
 
     private ItemStack[] contents(UUID player,
                                  HoldingKind kind) {

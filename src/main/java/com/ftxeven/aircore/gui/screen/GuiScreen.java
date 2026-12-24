@@ -33,6 +33,16 @@ public abstract class GuiScreen implements DynamicRenderer {
         this.modules = guis.modules();
     }
 
+    // The one thing a screen is about. 'source' is the name a dialog body asks for it by ('source: <name>')
+    protected record Featured(String source,
+                              RenderEntry entry) {
+    }
+
+    // Null on a screen that isn't about one thing
+    protected @Nullable Featured featured(Player viewer, GuiSession session) {
+        return null;
+    }
+
     // %target% and friends, on a screen about another player
     @Override
     public void prepare(Player viewer, GuiSession session) {
@@ -41,6 +51,13 @@ public abstract class GuiScreen implements DynamicRenderer {
 
     @Override
     public void render(Player viewer, GuiSession session) {
+    }
+
+    @Override
+    public final @Nullable RenderEntry entry(Player viewer, GuiSession session, String source) {
+        Featured featured = featured(viewer, session);
+
+        return featured != null && featured.source().equals(source) ? featured.entry() : null;
     }
 
     protected LayoutConfig layout(GuiSession session) {

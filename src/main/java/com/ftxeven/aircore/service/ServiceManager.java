@@ -17,6 +17,7 @@ import com.ftxeven.aircore.service.player.SessionService;
 import com.ftxeven.aircore.service.text.ProfanityService;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.event.entity.PlayerDeathEvent;
 
 import java.util.UUID;
 import java.util.function.BiConsumer;
@@ -87,12 +88,17 @@ public final class ServiceManager {
         sessions.saveAll();
     }
 
-    // Players, both on the player's own thread
+    // Players, all on the player's own thread
 
     public void join(Player player,
                      BiConsumer<PlayerProfile, Boolean> onResolved) {
         sessions.join(player, onResolved);
         inventories.join(player);
+    }
+
+    // call before the GUIs close, or what a menu holds goes back into an inventory the death may be about to empty
+    public void death(PlayerDeathEvent event) {
+        holding.death(event);
     }
 
     // call after the GUIs disconnected them, so anything a menu still held is handed back

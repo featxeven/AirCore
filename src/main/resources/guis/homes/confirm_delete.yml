@@ -8,9 +8,30 @@
 settings:
   # If disabled, it won't use confirmation when using /delhome <name>
   enabled: false
+  renderer: DIALOG
   title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Delete</bold></gradient>"
   inventory:
     rows: 3
+
+# --------------------------------------------------
+# DIALOG
+# --------------------------------------------------
+dialog:
+  template: confirm-back
+  body:
+    home:
+      template: home
+    info:
+      template: details
+      text:
+        - "=is:owned_home <gray>Delete your home <white>%home%</white>?"
+        - "!=is:owned_home <gray>Delete <white>%target%</white>'s home <white>%home%</white>?"
+  buttons:
+    confirm:
+      actions:
+        - "[delete_home]"
+        - "=is:valid_home [sound] $success"
+        - "[back]"
 
 # --------------------------------------------------
 # LAYOUT

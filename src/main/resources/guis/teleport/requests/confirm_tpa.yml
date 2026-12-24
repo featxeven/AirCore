@@ -4,9 +4,29 @@
 settings:
   # If disabled, it will fallback to chat confirmation
   enabled: true
+  renderer: DIALOG
   title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Request</bold></gradient>"
   inventory:
     rows: 3
+
+# --------------------------------------------------
+# DIALOG
+# --------------------------------------------------
+dialog:
+  template: confirm-close
+  body:
+    head:
+      template: target-head
+    info:
+      template: details
+      text:
+        - "<gray>Send a teleport request to <white>%target%</white>?"
+  buttons:
+    confirm:
+      actions:
+        - "[tpa] target:%target_realname%"
+        - "=is:online:%target_realname% [sound] $success"
+        - "[close]"
 
 # --------------------------------------------------
 # ITEMS

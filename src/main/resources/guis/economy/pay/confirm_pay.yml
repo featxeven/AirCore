@@ -4,9 +4,30 @@
 settings:
   # If disabled, it will fallback to chat confirmation
   enabled: true
+  renderer: DIALOG
   title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Payment</bold></gradient>"
   inventory:
     rows: 3
+
+# --------------------------------------------------
+# DIALOG
+# --------------------------------------------------
+dialog:
+  template: confirm-close
+  body:
+    head:
+      template: target-head
+    info:
+      template: details
+      text:
+        - "<gray>Send %amount% <gray>to <white>%target%</white>?"
+        - "<gray>Tax: <red>%tax_plain%"
+  buttons:
+    confirm:
+      actions:
+        - "[pay]"
+        - "=can:pay:%target_realname% [sound] $success"
+        - "[close]"
 
 # --------------------------------------------------
 # ITEMS

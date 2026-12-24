@@ -27,6 +27,7 @@ import com.ftxeven.aircore.core.gui.render.DynamicRenderer;
 import com.ftxeven.aircore.core.gui.render.Items;
 import com.ftxeven.aircore.core.gui.render.MaterialResolver;
 import com.ftxeven.aircore.core.message.Messenger;
+import com.ftxeven.aircore.core.message.Messenger.Message;
 import com.ftxeven.aircore.util.Scheduler;
 import io.papermc.paper.dialog.DialogResponseView;
 import net.kyori.adventure.key.Key;
@@ -437,7 +438,7 @@ public final class GuiManager {
         }
 
         if (message != null) {
-            messenger.send(viewer, List.of(message), Map.of("timeout", cooldownFormatter.apply(remaining)));
+            messenger.send(viewer, Message.of(List.of(message), Map.of("timeout", cooldownFormatter.apply(remaining))));
         }
 
         return true;

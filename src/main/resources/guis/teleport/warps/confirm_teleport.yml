@@ -4,9 +4,27 @@
 settings:
   # If disabled, it won't use confirmation when using /warp <name>
   enabled: false
+  renderer: DIALOG
   title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Teleport</bold></gradient>"
   inventory:
     rows: 3
+
+# --------------------------------------------------
+# DIALOG
+# --------------------------------------------------
+dialog:
+  template: confirm-back
+  body:
+    info:
+      template: details
+      text:
+        - "<gray>Teleport to warp <white>%name%</white>?"
+  buttons:
+    confirm:
+      actions:
+        - "[teleport_warp]"
+        - "[sound] $success"
+        - "[close]"
 
 # --------------------------------------------------
 # ITEMS

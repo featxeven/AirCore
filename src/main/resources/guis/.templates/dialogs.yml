@@ -1,0 +1,83 @@
+# --------------------------------------------------
+# DIALOG TEMPLATES
+# Reusable dialog parts. Reference them with template: <name>
+# on a dialog, body entry or button.
+# --------------------------------------------------
+
+body-templates:
+  # The home the screen is about, drawn the way 'layout.home' draws it.
+  home:
+    type: ITEM
+    source: home
+
+  target-head:
+    type: ITEM
+    material: head-%target_realname%
+    display-name: "<white>%target%"
+
+  details:
+    type: TEXT
+    width: 250
+
+button-templates:
+  confirm:
+    label: "<green><bold>Confirm"
+
+  cancel:
+    label: "<red><bold>Cancel"
+    tooltip: "<gray>Click to cancel this action."
+    actions:
+      - "[back]"
+      - "[sound] $deny"
+
+  close:
+    label: "<red><bold>Close"
+    tooltip: "<gray>Click to go back to game."
+    actions:
+      - "[close]"
+      - "[sound] $click"
+
+  back:
+    label: "<white><bold>Back"
+    tooltip: "<gray>Return to the previous menu."
+    actions:
+      - "[back]"
+      - "[sound] $deny"
+    priority:
+      # No screen to return to when the GUI was opened directly (e.g. /home <home>)
+      - conditions:
+          - "%previous_gui% == null"
+        label: "<red><bold>Close"
+        tooltip: "<gray>Click to go back to game."
+        actions:
+          - "[close]"
+          - "[sound] $click"
+
+# The first button is "yes". Pressing Esc clicks the second one.
+dialog-templates:
+  # Used by: homes, warps, /back, kits
+  confirm-back:
+    type: CONFIRMATION
+    buttons:
+      confirm:
+        template: confirm
+      cancel:
+        template: back
+
+  # Used by: tpa, tpahere, tpahere all, pay
+  confirm-close:
+    type: CONFIRMATION
+    buttons:
+      confirm:
+        template: confirm
+      cancel:
+        template: close
+
+  # Used by: sell
+  confirm-cancel:
+    type: CONFIRMATION
+    buttons:
+      confirm:
+        template: confirm
+      cancel:
+        template: cancel

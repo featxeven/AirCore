@@ -3,8 +3,27 @@
 
 settings:
   title: "<gradient:#5AD1F2:#736EFE><bold>Confirm All</bold></gradient>"
+  renderer: DIALOG
   inventory:
     rows: 3
+
+# --------------------------------------------------
+# DIALOG
+# --------------------------------------------------
+dialog:
+  template: confirm-cancel
+  body:
+    info:
+      template: details
+      text:
+        - "<gray>Sell everything for %worth_all%<gray>?"
+        - "<gray>Tax: <red>%tax_all_plain%"
+  buttons:
+    confirm:
+      actions:
+        - "[sell_all]"
+        - "=can:sell_all [sound] $success"
+        - "[back]"
 
 # --------------------------------------------------
 # ITEMS

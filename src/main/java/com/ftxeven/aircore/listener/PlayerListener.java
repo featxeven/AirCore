@@ -1,6 +1,7 @@
 package com.ftxeven.aircore.listener;
 
 import com.ftxeven.aircore.config.ConfigManager;
+import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.core.message.Messenger;
 import com.ftxeven.aircore.core.message.Messenger.Message;
 import com.ftxeven.aircore.gui.PluginGuiManager;
@@ -16,6 +17,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerGameModeChangeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -25,7 +27,6 @@ import org.bukkit.event.player.PlayerToggleFlightEvent;
 import java.util.Locale;
 import java.util.Map;
 
-// what happens to every player whatever the modules are. Each module listens for its own events
 public final class PlayerListener implements Listener {
 
     private final ServiceManager services;
@@ -67,6 +68,19 @@ public final class PlayerListener implements Listener {
         services.quit(player);
         messenger.bossBars().clear(player.getUniqueId());
         messenger.titles().clear(player.getUniqueId());
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onDeath(PlayerDeathEvent event) {
+        Player player = event.getEntity();
+        GuiSession session = guis.guis().session(player);
+
+        if (session != null) {
+            session.settle(); // what was only just put in the window is held too
+        }
+
+        services.death(event);
+        guis.guis().close(player);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

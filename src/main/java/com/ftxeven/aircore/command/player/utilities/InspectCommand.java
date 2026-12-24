@@ -24,11 +24,11 @@ public final class InspectCommand extends BaseCommand {
     }
 
     public static InspectCommand invsee(Context ctx) {
-        return new InspectCommand(ctx, "invsee", InventoryKind.MAIN, GuiIds.INVSEE);
+        return new InspectCommand(ctx, "invsee", InventoryKind.MAIN, GuiIds.INVSEE_INVENTORY);
     }
 
     public static InspectCommand endersee(Context ctx) {
-        return new InspectCommand(ctx, "endersee", InventoryKind.ENDER, GuiIds.ENDERSEE);
+        return new InspectCommand(ctx, "endersee", InventoryKind.ENDER, GuiIds.INVSEE_ENDERCHEST);
     }
 
     @Override

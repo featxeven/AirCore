@@ -8,6 +8,7 @@
 settings:
   # If disabled, it won't use confirmation when using /home <name>
   enabled: false
+  renderer: DIALOG
   title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Teleport</bold></gradient>"
   inventory:
     rows: 3
@@ -37,6 +38,26 @@ layout:
       - "!=is:selected_icon:all  <dark_gray>- <gray>Icon: <white>%icon%"
       - "=is:bundled_icon  "
       - "=is:bundled_icon  <dark_gray>- <gray>Bundle: <white>%bundle%"
+
+# --------------------------------------------------
+# DIALOG
+# --------------------------------------------------
+dialog:
+  template: confirm-back
+  body:
+    home:
+      template: home
+    info:
+      template: details
+      text:
+        - "=is:owned_home <gray>Teleport to your home <white>%home%</white>?"
+        - "!=is:owned_home <gray>Teleport to <white>%target%</white>'s home <white>%home%</white>?"
+  buttons:
+    confirm:
+      actions:
+        - "[teleport_home] id:%home%"
+        - "=is:valid_home [sound] $success"
+        - "=is:valid_home [close]"
 
 # --------------------------------------------------
 # ITEMS

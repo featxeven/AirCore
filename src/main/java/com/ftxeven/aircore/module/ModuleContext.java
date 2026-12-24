@@ -43,7 +43,7 @@ public record ModuleContext(AirCore plugin,
     public void send(CommandSender to,
                      String langKey,
                      Map<String, String> placeholders) {
-        messenger.send(to, configs.lang().get(langKey), placeholders);
+        messenger.send(to, Messenger.Message.of(configs.lang().get(langKey), placeholders));
     }
 
     // the first line of a lang.yml entry

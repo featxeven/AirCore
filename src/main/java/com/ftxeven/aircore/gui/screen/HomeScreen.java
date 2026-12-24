@@ -45,6 +45,9 @@ public final class HomeScreen extends GuiScreen {
     public static final String SLOT_USED = "used";
     public static final String SLOT_FAVORITE = "favorite";
 
+    // The name a dialog body asks for the home with ('source: home')
+    private static final String SOURCE_HOME = "home";
+
     public enum Type {
         BROWSE,
         SEARCH,
@@ -82,6 +85,16 @@ public final class HomeScreen extends GuiScreen {
                 renderIcons(viewer, session);
             }
         }
+    }
+
+    @Override
+    protected @Nullable Featured featured(Player viewer, GuiSession session) {
+        Tiered template = layout(session).template(Template.HOME);
+        Home home = session.attribute(SessionKeys.HOME, Home.class);
+
+        return template != null && home != null
+                ? new Featured(SOURCE_HOME, homeEntry(viewer, session, owner(viewer, session), template, home))
+                : null;
     }
 
     // Lists
@@ -138,7 +151,7 @@ public final class HomeScreen extends GuiScreen {
         if (template != null) {
             for (Object item : result.items()) {
                 if (item instanceof Home home) {
-                    entries.add(entry(viewer, session, owner, template, home));
+                    entries.add(homeEntry(viewer, session, owner, template, home));
                 }
             }
         }
@@ -246,14 +259,10 @@ public final class HomeScreen extends GuiScreen {
     }
 
     private void renderHome(Player viewer, GuiSession session) {
-        LayoutConfig layout = layout(session);
-        Tiered template = layout.template(Template.HOME);
-        Home home = session.attribute(SessionKeys.HOME, Home.class);
+        Featured featured = featured(viewer, session);
 
-        if (template != null && home != null) {
-            drawEntries(viewer, session,
-                    List.of(entry(viewer, session, owner(viewer, session), template, home)),
-                    layout.slots(Area.HOME).iterator());
+        if (featured != null) {
+            drawEntries(viewer, session, List.of(featured.entry()), layout(session).slots(Area.HOME).iterator());
         }
     }
 
@@ -343,7 +352,7 @@ public final class HomeScreen extends GuiScreen {
         return GuiFlags.forHome(viewer, configs.filter(), owner, home, name -> modules.homes().find(owner, name));
     }
 
-    private RenderEntry entry(Player viewer, GuiSession session, UUID owner, Tiered template, Home home) {
+    private RenderEntry homeEntry(Player viewer, GuiSession session, UUID owner, Tiered template, Home home) {
         Props icon = home.icon() != null
                 ? configs.filter().homeIcon(home.icon()).map(FilterConfig.HomeIcon::home).orElse(Props.EMPTY)
                 : Props.EMPTY;

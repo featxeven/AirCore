@@ -69,7 +69,8 @@ public record DialogConfig(Type type,
     }
 
     public enum NumberKind
-    {INTEGER,
+    {
+        INTEGER,
         DOUBLE
     }
 

@@ -22,8 +22,20 @@ public record LayoutConfig(Cycler filters,
 ) {
     // every '<name>-slots' key
     public enum Area {
-        ITEM, STORAGE, HOTBAR, ARMOR, OFFHAND, ENDERCHEST, SHULKER,
-        PREVIEW, HOME, ICON, ENTRY, DISPOSAL, SELL, WORTH;
+        ITEM,
+        STORAGE,
+        HOTBAR,
+        ARMOR,
+        OFFHAND,
+        ENDERCHEST,
+        SHULKER,
+        PREVIEW,
+        HOME,
+        ICON,
+        ENTRY,
+        DISPOSAL,
+        SELL,
+        WORTH;
 
         public String key() {
             return name().toLowerCase(Locale.ROOT) + "-slots";
