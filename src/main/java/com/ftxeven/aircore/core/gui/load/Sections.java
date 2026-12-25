@@ -18,10 +18,6 @@ public final class Sections {
         this.warn = warn;
     }
 
-    public Sections(Logger logger) {
-        this(logger::warning);
-    }
-
     // Reading
 
     // the map at 'key', or null when it isn't written
@@ -104,11 +100,6 @@ public final class Sections {
     }
 
     // Merging
-
-    public static @Nullable ConfigurationSection merge(@Nullable ConfigurationSection base,
-                                                       @Nullable ConfigurationSection override) {
-        return merge(base, override, false);
-    }
 
     // 'overrideLast' moves the keys 'override' writes after the ones it leaves alone
     public static @Nullable ConfigurationSection merge(@Nullable ConfigurationSection base,

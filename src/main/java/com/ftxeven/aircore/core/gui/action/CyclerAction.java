@@ -1,5 +1,7 @@
 package com.ftxeven.aircore.core.gui.action;
 
+import com.ftxeven.aircore.core.action.ActionArgs;
+import com.ftxeven.aircore.core.action.ActionHandler;
 import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.util.Placeholders;
 import org.jetbrains.annotations.Nullable;
@@ -8,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 // '[key] by:<dimension> to:<value|next|previous|first|last|N>': moves a value of the session through its options
-public abstract class CyclerAction implements Action {
+public abstract class CyclerAction implements ActionHandler<ActionContext> {
 
     private final String name;
 

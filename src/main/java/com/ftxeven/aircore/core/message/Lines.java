@@ -1,4 +1,4 @@
-package com.ftxeven.aircore.core.gui.render;
+package com.ftxeven.aircore.core.message;
 
 import com.ftxeven.aircore.util.Placeholders;
 import org.bukkit.entity.Player;

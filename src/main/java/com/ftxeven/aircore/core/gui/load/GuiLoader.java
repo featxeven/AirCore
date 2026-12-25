@@ -22,7 +22,7 @@ public final class GuiLoader {
     private static final Path SHARED_FILE = Path.of("shared.yml");
 
     // Folders of guis/ where nothing is looked up by file name: bundled files only fill them while they don't exist
-    private static final Set<String> SEEDED_FOLDERS = Set.of(".templates");
+    private static final Set<String> SEEDED_FOLDERS = Set.of(".templates", ".fonts");
 
     private final ResourceExtractor resourceExtractor;
     private final Logger logger;
@@ -112,7 +112,10 @@ public final class GuiLoader {
         TemplateLoader templates = new TemplateLoader(logger, guisFolder);
         ok &= templates.load();
 
-        SharedConfig newShared = new SharedConfig(defaults, aliases, templates.templates());
+        FontLoader fonts = new FontLoader(logger, guisFolder);
+        ok &= fonts.load();
+
+        SharedConfig newShared = new SharedConfig(defaults, aliases, templates.templates(), fonts.fonts());
 
         reader = new ConfigReader(logger, newShared);
         dialogReader = new DialogReader(reader);
@@ -218,17 +221,10 @@ public final class GuiLoader {
             return null;
         }
 
-        Map<Integer, GuiConfig.PageOverride> pages = readPages(pagesSec, id, "", shared, base);
-
-        Map<String, GuiConfig.ContextOverride> contexts = readContexts(
-                yaml.getConfigurationSection("contexts"),
+        return base.config(
                 id,
-                shared,
-                base,
-                pagesSec
-        );
-
-        return new GuiConfig(id, base.settings(), base.items(), base.layoutSec(), base.dialog(), contexts, pages);
+                readContexts(yaml.getConfigurationSection("contexts"), id, shared, base, pagesSec),
+                readPages(pagesSec, id, "", shared, base));
     }
 
     private static String describe(String id,
@@ -361,16 +357,16 @@ public final class GuiLoader {
         return items;
     }
 
-    private Map<String, GuiConfig.ContextOverride> readContexts(@Nullable ConfigurationSection sec,
-                                                                String id,
-                                                                SharedConfig shared,
-                                                                Layer base,
-                                                                @Nullable ConfigurationSection pagesSec) {
+    private Map<String, GuiConfig> readContexts(@Nullable ConfigurationSection sec,
+                                                String id,
+                                                SharedConfig shared,
+                                                Layer base,
+                                                @Nullable ConfigurationSection pagesSec) {
         if (sec == null) {
             return Map.of();
         }
 
-        Map<String, GuiConfig.ContextOverride> contexts = new LinkedHashMap<>();
+        Map<String, GuiConfig> contexts = new LinkedHashMap<>();
 
         for (String pathKey : sec.getKeys(false)) {
             ConfigurationSection entry = sec.getConfigurationSection(pathKey);
@@ -381,35 +377,21 @@ public final class GuiLoader {
 
             String label = "contexts.'" + pathKey + "'";
 
-            settingsReader.check(
-                    entry.getConfigurationSection("settings"),
-                    "GUI '" + id + "', " + label + " settings"
-            );
+            settingsReader.check(entry.getConfigurationSection("settings"), describe(id, label) + " settings");
 
             Layer layer = overlay(entry, base, id, shared, label);
 
-            Map<Integer, GuiConfig.PageOverride> pages = readPages(pagesSec, id, label + " ", shared, layer);
-
-            contexts.put(
-                    pathKey,
-                    new GuiConfig.ContextOverride(
-                            layer.settings(),
-                            layer.items(),
-                            layer.layoutSec(),
-                            layer.dialog(),
-                            pages
-                    )
-            );
+            contexts.put(pathKey, layer.config(id, Map.of(), readPages(pagesSec, id, label + " ", shared, layer)));
         }
 
         return contexts;
     }
 
-    private Map<Integer, GuiConfig.PageOverride> readPages(@Nullable ConfigurationSection sec,
-                                                           String id,
-                                                           String scope,
-                                                           SharedConfig shared,
-                                                           Layer base) {
+    private Map<Integer, GuiConfig> readPages(@Nullable ConfigurationSection sec,
+                                              String id,
+                                              String scope,
+                                              SharedConfig shared,
+                                              Layer base) {
         if (sec == null) {
             return Map.of();
         }
@@ -425,41 +407,33 @@ public final class GuiLoader {
             }
 
             String label = scope + "pages.'" + pageKey + "'";
-            Set<Integer> numbers = Sections.slots(pageKey, "GUI '" + id + "', " + label, logger);
+            Set<Integer> numbers = Sections.slots(pageKey, describe(id, label), logger);
 
             // pages that reach this block with the same layers beneath it share one parsed copy of it
             Map<Layer, Layer> layered = new IdentityHashMap<>();
 
             for (int page : numbers) {
                 if (page < 1) {
-                    logger.warning("Page " + page + " in GUI '" + id + "', " + label
-                            + " must be 1 or higher, skipping");
+                    logger.warning("Page " + page + " in " + describe(id, label) + " must be 1 or higher, skipping");
                     continue;
                 }
 
                 if (pageCount > 1 && page > pageCount) {
-                    logger.warning("Page " + page + " in GUI '" + id + "', " + label
-                            + " is beyond the GUI's " + pageCount + " pages (inventory.pages), it won't show there");
+                    logger.warning("Page " + page + " in " + describe(id, label) + " is beyond the GUI's "
+                            + pageCount + " pages (inventory.pages), it won't show there");
                 }
 
                 Layer beneath = built.getOrDefault(page, base);
 
-                built.put(
-                        page,
-                        layered.computeIfAbsent(
-                                beneath,
-                                below -> overlay(entry, below, id, shared, label)
-                        )
-                );
+                built.put(page, layered.computeIfAbsent(beneath, below -> overlay(entry, below, id, shared, label)));
             }
         }
 
-        Map<Integer, GuiConfig.PageOverride> pages = new LinkedHashMap<>();
+        Map<Integer, GuiConfig> pages = new LinkedHashMap<>();
 
-        built.forEach((page, layer) -> pages.put(
-                page,
-                new GuiConfig.PageOverride(layer.settings(), layer.items(), layer.layoutSec())
-        ));
+        // a page keeps the dialog of what it is laid over: only inventories have pages
+        built.forEach((page, layer) -> pages.put(page, new GuiConfig(
+                id, layer.settings(), layer.items(), layer.layoutSec(), base.dialog(), Map.of(), Map.of())));
 
         return pages;
     }
@@ -473,16 +447,18 @@ public final class GuiLoader {
                           String label) {
         ConfigurationSection layoutOverride = entry.getConfigurationSection("layout");
 
+        @Nullable ConfigurationSection override = entry.getConfigurationSection("dialog");
+        @Nullable ConfigurationSection override1 = entry.getConfigurationSection("settings");
         Layer layer = readLayer(
-                Sections.merge(base.settingsSec(), entry.getConfigurationSection("settings")),
+                Sections.merge(base.settingsSec(), override1, false),
                 // overridden items go last, so they win shared slots
                 Sections.merge(base.itemsSec(), entry.getConfigurationSection("items"), true),
                 replaceFullReplaceKeys(
                         base.layoutSec(),
                         layoutOverride,
-                        Sections.merge(base.layoutSec(), layoutOverride)
+                        Sections.merge(base.layoutSec(), layoutOverride, false)
                 ),
-                Sections.merge(base.dialogSec(), entry.getConfigurationSection("dialog")),
+                Sections.merge(base.dialogSec(), override, false),
                 base,
                 id,
                 label,
@@ -550,5 +526,10 @@ public final class GuiLoader {
                          Map<String, ItemConfig> items,
                          @Nullable DialogConfig dialog
     ) {
+        private GuiConfig config(String id,
+                                 Map<String, GuiConfig> contexts,
+                                 Map<Integer, GuiConfig> pages) {
+            return new GuiConfig(id, settings, items, layoutSec, dialog, contexts, pages);
+        }
     }
 }

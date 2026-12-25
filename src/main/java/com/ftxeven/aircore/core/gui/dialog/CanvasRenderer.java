@@ -1,6 +1,8 @@
 package com.ftxeven.aircore.core.gui.dialog;
 
-import com.ftxeven.aircore.core.gui.render.Lines;
+import com.ftxeven.aircore.core.gui.config.Fonts;
+import com.ftxeven.aircore.core.gui.render.Items;
+import com.ftxeven.aircore.core.message.Lines;
 import com.ftxeven.aircore.core.message.Messenger;
 import com.ftxeven.aircore.util.Placeholders;
 import net.kyori.adventure.key.Key;
@@ -9,43 +11,39 @@ import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.ObjectComponent;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.event.HoverEventSource;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.ShadowColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
-import java.text.Normalizer;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.logging.Logger;
+import java.util.*;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 
-// Draws a CANVAS body as one text. Spacing characters of its font move the cursor to each layer along a line, and
-// the '{shift}' copies of a font move it down within the line's 9 pixels
+// Draws a CANVAS body as one text. Spacing characters move the cursor to each layer along a line, and the lowered
+// copies of a font move it down within the line's 9 pixels. What answers the mouse is drawn too, with the invisible
+// hitbox glyph, as the client hits a glyph exactly where it is drawn. All of it comes from guis/.fonts/
 final class CanvasRenderer {
 
-    private static final int LINE = 9;
+    private static final int LINE = 9; // the client's line height, and so the hitbox glyph's
     private static final int OBJECT_WIDTH = 8; // <head:...> and <sprite:...>
-    private static final char BACKWARD = '\uF801'; // the first of 11 characters moving -1, -2, -4 ... -1024
-    private static final char FORWARD = '\uF821';  // and of those moving 1, 2, 4 ... 1024
-    private static final Key DEFAULT_FONT = Key.key("minecraft", "default");
-
-    // the vanilla font's narrow and wide characters, by how far they move the cursor. Every other one moves it 6
-    private static final Map<Integer, String> ADVANCES = Map.of(
-            2, "!',.:;i|", 3, "l`", 4, " \"()*I[]t{}", 5, "<>fk", 7, "@~");
 
     private final Messenger messenger;
-    private final Logger logger;
-    private final Set<String> warned = ConcurrentHashMap.newKeySet();
+    private final Items items;
+    private final Supplier<Fonts> fonts;
+    private final Consumer<String> warn;
 
     CanvasRenderer(Messenger messenger,
-                   Logger logger) {
+                   Items items,
+                   Supplier<Fonts> fonts,
+                   Consumer<String> warn) {
         this.messenger = messenger;
-        this.logger = logger;
+        this.items = items;
+        this.fonts = fonts;
+        this.warn = warn;
     }
 
     // one thing on one line: where it starts, how far it moves the cursor and what it draws
@@ -54,11 +52,27 @@ final class CanvasRenderer {
                        Component drawn) {
     }
 
+    private record Measured(Component drawn,
+                            int width) {
+    }
+
+    // a stretch of a line, 'to' not included
+    private record Span(int from,
+                        int to) {
+
+        private Stream<Span> without(Span other) {
+            return Stream.of(new Span(from, Math.min(to, other.from)), new Span(Math.max(from, other.to), to))
+                    .filter(left -> left.from < left.to);
+        }
+    }
+
     // the canvas being drawn: its lines fill up as the layers are painted
     private record Painting(Player viewer,
                             ResolvedDialog dialog,
                             ResolvedDialog.Body.Canvas canvas,
                             DialogBuilder.ClickRoute route,
+                            Fonts fonts,
+                            Fonts.Spacing spacing,
                             List<List<Run>> lines) {
     }
 
@@ -66,43 +80,55 @@ final class CanvasRenderer {
                      ResolvedDialog dialog,
                      ResolvedDialog.Body.Canvas canvas,
                      DialogBuilder.ClickRoute route) {
+        Fonts current = fonts.get();
+        Fonts.Spacing spacing = current.spacing();
+
+        if (spacing == null) {
+            return Component.empty(); // refused on load
+        }
+
         List<List<Run>> lines = new ArrayList<>();
 
         for (int i = 0; i < Math.ceilDiv(canvas.height(), LINE); i++) {
             lines.add(new ArrayList<>());
         }
 
-        Painting painting = new Painting(viewer, dialog, canvas, route, lines);
-        canvas.layers().forEach(layer -> draw(painting, layer));
+        Painting painting = new Painting(viewer, dialog, canvas, route, current, spacing, lines);
+        List<ResolvedDialog.Layer> layers = canvas.layers();
 
-        Key spacing = font(canvas.font(), 0);
+        for (int i = 0; i < layers.size(); i++) {
+            ResolvedDialog.Layer layer = layers.get(i);
+            Map<String, String> placeholders = new HashMap<>(dialog.display());
+            placeholders.putAll(layer.vars());
+
+            draw(painting, layer, placeholders);
+
+            if (layer.interactive()) {
+                cover(painting, layer, layers.subList(i + 1, layers.size()), placeholders);
+            }
+        }
 
         return Component.join(JoinConfiguration.newlines(),
                 lines.stream().map(runs -> row(runs, canvas.width(), spacing)).toList());
     }
 
+    // what the layer shows. None of it answers the mouse, which is left to 'cover'
     private void draw(Painting painting,
-                      ResolvedDialog.Layer layer) {
+                      ResolvedDialog.Layer layer,
+                      Map<String, String> placeholders) {
         ResolvedDialog dialog = painting.dialog();
-        Map<String, String> placeholders = new HashMap<>(dialog.display());
-        placeholders.putAll(layer.vars());
+        Key font = layer.font() != null ? layer.font() : painting.canvas().font();
 
-        String font = layer.font() != null ? layer.font() : painting.canvas().font();
-        HoverEvent<Component> hover = layer.tooltip().isEmpty()
-                ? null
-                : HoverEvent.showText(tooltip(painting.viewer(), dialog, layer.tooltip(), placeholders));
-        boolean image = layer.glyph() != null && !layer.glyph().isBlank();
-
-        if (image) {
-            Component drawn = Component.text()
-                    .font(font(font, layer.y()))
+        if (layer.glyph() != null && !layer.glyph().isBlank()) {
+            Component glyph = Component.text()
                     .color(NamedTextColor.WHITE)
                     .shadowColor(ShadowColor.none())
                     .append(messenger.renderLine(painting.viewer(), layer.glyph(), placeholders, dialog.openTick()))
                     .build();
 
             // a glyph moves the cursor one pixel past what it shows
-            place(painting, layer.y(), new Run(layer.x(), layer.width() + 1, bind(painting, layer, drawn, hover)));
+            place(painting, layer.y(), new Run(layer.x(), layer.width() + 1,
+                    lay(painting, glyph, font, false, layer.y()).drawn()));
         }
 
         int y = layer.y();
@@ -110,43 +136,194 @@ final class CanvasRenderer {
         for (String written : layer.text()) {
             for (String part : Placeholders.apply(painting.viewer(), written, placeholders).split("\n", -1)) {
                 if (!part.isEmpty()) {
-                    Component line = messenger.renderLine(painting.viewer(), part, placeholders, dialog.openTick());
-                    int width = width(line, false);
+                    Measured line = lay(painting, messenger.render(part, dialog.openTick()), font, false, y);
                     int x = layer.x() + switch (layer.align()) {
                         case LEFT -> 0;
-                        case CENTER -> (layer.width() - width) / 2;
-                        case RIGHT -> layer.width() - width;
+                        case CENTER -> (layer.width() - line.width()) / 2;
+                        case RIGHT -> layer.width() - line.width();
                     };
-                    Component drawn = Component.text().font(font(font, y)).append(line).build();
 
-                    place(painting, y, new Run(x, width, bind(painting, layer, drawn, hover)));
+                    place(painting, y, new Run(x, line.width(), line.drawn()));
                 }
 
                 y += LINE;
             }
         }
+    }
 
-        boolean interactive = hover != null || !layer.actions().isEmpty();
+    // the box that answers the mouse, filled with hitbox glyphs. The client takes the last one hit, and a lower line
+    // comes after a higher one however early it was painted, so a box leaves out what the boxes painted later take
+    private void cover(Painting painting,
+                       ResolvedDialog.Layer layer,
+                       List<ResolvedDialog.Layer> later,
+                       Map<String, String> placeholders) {
+        Fonts.Hitbox hitbox = painting.fonts().hitbox();
 
-        // with no glyph to click or hover, the box itself is: blank space on every line it touches
-        if (!image && interactive && layer.width() > 0 && layer.height() > 0) {
-            Component blank = space(layer.width(), font(painting.canvas().font(), 0));
-            Component area = bind(painting, layer, blank, hover);
-            int last = Math.floorDiv(layer.y() + layer.height() - 1, LINE);
+        if (hitbox == null) {
+            return; // refused on load
+        }
 
-            for (int line = Math.floorDiv(layer.y(), LINE); line <= last; line++) {
-                place(painting, line * LINE, new Run(layer.x(), layer.width(), area));
+        HoverEventSource<?> hover = hover(painting, layer, placeholders);
+        List<ResolvedDialog.Layer> over = later.stream()
+                .filter(other -> other.interactive() && layer.overlaps(other))
+                .toList();
+        Span box = new Span(Math.max(0, layer.x()), Math.min(painting.canvas().width(), layer.x() + layer.width()));
+
+        for (int y : rows(layer, over)) {
+            for (Span span : uncovered(box, over, y)) {
+                int width = span.to() - span.from();
+                Component hit = painting.route().clickable(hitRow(painting, hitbox, width, y), layer);
+
+                place(painting, y, new Run(span.from(), width, hover != null ? hit.hoverEvent(hover) : hit));
             }
         }
     }
 
-    private static Component bind(Painting painting,
-                                  ResolvedDialog.Layer layer,
-                                  Component drawn,
-                                  @Nullable HoverEvent<Component> hover) {
-        Component bound = painting.route().clickable(drawn, layer);
+    // what hovering the layer shows: its tooltip, or the screen's entry it stands for
+    private @Nullable HoverEventSource<?> hover(Painting painting,
+                                                ResolvedDialog.Layer layer,
+                                                Map<String, String> placeholders) {
+        ResolvedDialog dialog = painting.dialog();
 
-        return hover != null ? bound.hoverEvent(hover) : bound;
+        if (!layer.tooltip().isEmpty()) {
+            return HoverEvent.showText(tooltip(painting.viewer(), dialog, layer.tooltip(), placeholders));
+        }
+
+        ResolvedDialog.Sourced sourced = layer.sourced();
+
+        if (sourced == null) {
+            return null;
+        }
+
+        Items.Resolved resolved = sourced.resolved();
+        return items.build(resolved.props(), painting.viewer(), sourced.entry().placeholders(), resolved.flagResolver(), dialog.trimLore(), "GUI '" + dialog.guiId() + "', layer '" + layer.name() + "'", dialog.openTick(), sourced.entry().baseItem());
+    }
+
+    // where the box's rows of hitbox glyphs start, each a line tall. They start over wherever a box over it begins or
+    // ends, so that leaving that box out takes no more of this one than it has to
+    private static Set<Integer> rows(ResolvedDialog.Layer layer,
+                                     List<ResolvedDialog.Layer> over) {
+        int top = layer.y();
+        int bottom = top + layer.height();
+        NavigableSet<Integer> edges = new TreeSet<>(List.of(bottom));
+
+        over.forEach(other -> Stream.of(other.y(), other.y() + other.height())
+                .filter(edge -> edge > top && edge < bottom)
+                .forEach(edges::add));
+
+        Set<Integer> rows = new LinkedHashSet<>();
+        int from = top;
+
+        for (int to : edges) {
+            for (int y = from; y < to; y += LINE) {
+                rows.add(Math.max(top, Math.min(y, to - LINE)));
+            }
+
+            from = to;
+        }
+
+        return rows;
+    }
+
+    // what is left of 'box' on the row at 'y' once the boxes over it have taken theirs
+    private static List<Span> uncovered(Span box,
+                                        List<ResolvedDialog.Layer> over,
+                                        int y) {
+        List<Span> left = box.from() < box.to() ? List.of(box) : List.of();
+
+        for (ResolvedDialog.Layer other : over) {
+            if (other.y() < y + LINE && other.y() + other.height() > y) {
+                Span taken = new Span(other.x(), other.x() + other.width());
+                left = left.stream().flatMap(span -> span.without(taken)).toList();
+            }
+        }
+
+        return left;
+    }
+
+    // 'width' pixels of the hitbox glyph. The last one steps back, so that it ends exactly there
+    private Component hitRow(Painting painting,
+                             Fonts.Hitbox hitbox,
+                             int width,
+                             int y) {
+        Fonts.Font font = declared(painting.fonts(), hitbox.font());
+        int advance = font.advance(hitbox.glyph().codePointAt(0));
+        Key key = lowered(font, y);
+        int rest = width % advance;
+
+        TextComponent.Builder row = Component.text()
+                .shadowColor(ShadowColor.none())
+                .append(Component.text(hitbox.glyph().repeat(width / advance)).font(key));
+
+        if (rest > 0) {
+            row.append(painting.spacing().move(rest - advance))
+                    .append(Component.text(hitbox.glyph()).font(key));
+        }
+
+        return row.build();
+    }
+
+    // 'component' as drawn at 'y': its font, and each one a <font> tag names, is swapped for the copy lowered to
+    // that height, and measured with that font's widths
+    private Measured lay(Painting painting,
+                         Component component,
+                         Key inherited,
+                         boolean bold,
+                         int y) {
+        Key own = component.style().font();
+        Key key = own != null ? own : inherited;
+        Fonts.Font font = declared(painting.fonts(), key);
+
+        TextDecoration.State state = component.decoration(TextDecoration.BOLD);
+        boolean heavy = state == TextDecoration.State.NOT_SET ? bold : state == TextDecoration.State.TRUE;
+
+        int width = switch (component) {
+            case TextComponent text -> text.content().codePoints()
+                    .map(symbol -> font.advance(symbol) + (heavy ? 1 : 0))
+                    .sum();
+            case ObjectComponent ignored -> OBJECT_WIDTH;
+            default -> {
+                warn.accept("'<lang:...>', '<key:...>' and the like can't be measured, don't use them on a canvas");
+                yield 0;
+            }
+        };
+
+        List<Component> children = new ArrayList<>(component.children().size());
+
+        for (Component child : component.children()) {
+            Measured measured = lay(painting, child, key, heavy, y);
+            children.add(measured.drawn());
+            width += measured.width();
+        }
+
+        Component rebuilt = component.children(children);
+
+        return new Measured(rebuilt.style(rebuilt.style().font(lowered(font, y))), width);
+    }
+
+    private Fonts.Font declared(Fonts all,
+                                Key key) {
+        Fonts.Font font = all.get(key);
+
+        if (font != null) {
+            return font;
+        }
+
+        warn.accept("Font '" + key.asString() + "' isn't declared in guis/.fonts/, its widths are guessed");
+        return new Fonts.Font(key, null, Fonts.DEFAULT_ADVANCE, Map.of());
+    }
+
+    private Key lowered(Fonts.Font font,
+                        int y) {
+        Key key = font.lowered(Math.floorMod(y, LINE));
+
+        if (key != null) {
+            return key;
+        }
+
+        warn.accept("Font '" + font.key().asString() + "' has no 'shifted' copies in guis/.fonts/, "
+                + "so it can only draw on multiples of 9 pixels");
+        return font.key();
     }
 
     private void place(Painting painting,
@@ -157,7 +334,7 @@ final class CanvasRenderer {
 
         if (line < 0 || line >= painting.lines().size()
                 || run.x() < 0 || run.x() + run.advance() > canvas.width() + 1) {
-            warn("A layer of canvas '" + canvas.name() + "' in GUI '" + painting.dialog().guiId()
+            warn.accept("A layer of canvas '" + canvas.name() + "' in GUI '" + painting.dialog().guiId()
                     + "' reaches outside its " + canvas.width() + "x" + canvas.height() + ", that part isn't drawn");
             return;
         }
@@ -168,107 +345,27 @@ final class CanvasRenderer {
     // every line ends exactly at the canvas's width, so that the client centers them all alike
     private static Component row(List<Run> runs,
                                  int width,
-                                 Key spacing) {
+                                 Fonts.Spacing spacing) {
         TextComponent.Builder row = Component.text();
         int cursor = 0;
 
         for (Run run : runs) {
-            row.append(space(run.x() - cursor, spacing)).append(run.drawn());
+            row.append(spacing.move(run.x() - cursor)).append(run.drawn());
             cursor = run.x() + run.advance();
         }
 
-        return row.append(space(width - cursor, spacing)).build();
+        return row.append(spacing.move(width - cursor)).build();
     }
 
     private Component tooltip(Player viewer,
                               ResolvedDialog dialog,
                               List<String> lines,
                               Map<String, String> placeholders) {
-        return Component.join(JoinConfiguration.newlines(), Lines.expand(viewer, lines, placeholders).stream()
-                .map(line -> messenger.renderLine(viewer, line, placeholders, dialog.openTick()))
-                .toList());
-    }
+        List<String> expanded = Lines.expand(viewer, lines, placeholders);
 
-    // '{shift}' names the pack's copy of a font that draws that many pixels below the top of a line
-    private Key font(String written,
-                     int y) {
-        int shift = Math.floorMod(y, LINE);
-
-        if (shift != 0 && !written.contains("{shift}")) {
-            warn("Font '" + written + "' has no '{shift}', so it can only draw on multiples of 9 pixels");
-        }
-
-        String name = written.replace("{shift}", String.valueOf(shift));
-
-        if (Key.parseable(name)) {
-            return Key.key(name);
-        }
-
-        warn("Invalid font '" + name + "', using minecraft:default");
-        return DEFAULT_FONT;
-    }
-
-    // moves the cursor either way, with every power of two up to 1024
-    private static Component space(int pixels,
-                                   Key font) {
-        if (pixels == 0) {
-            return Component.empty();
-        }
-
-        char first = pixels < 0 ? BACKWARD : FORWARD;
-        StringBuilder moves = new StringBuilder();
-
-        for (int bit = 10, left = Math.abs(pixels); bit >= 0; bit--) {
-            while (left >= 1 << bit) {
-                moves.append((char) (first + bit));
-                left -= 1 << bit;
-            }
-        }
-
-        return Component.text(moves.toString()).font(font);
-    }
-
-    // Measuring
-
-    private int width(Component component,
-                      boolean bold) {
-        TextDecoration.State state = component.decoration(TextDecoration.BOLD);
-        boolean heavy = state == TextDecoration.State.NOT_SET ? bold : state == TextDecoration.State.TRUE;
-
-        int width = switch (component) {
-            case TextComponent text -> text.content().codePoints()
-                    .map(symbol -> advance(symbol) + (heavy ? 1 : 0))
-                    .sum();
-            case ObjectComponent ignored -> OBJECT_WIDTH;
-            default -> {
-                warn("'<lang:...>', '<key:...>' and the like can't be measured, don't use them on a canvas");
-                yield 0;
-            }
-        };
-
-        for (Component child : component.children()) {
-            width += width(child, heavy);
-        }
-
-        return width;
-    }
-
-    private static int advance(int symbol) {
-        // an accented letter is about as wide as its plain one
-        int plain = Normalizer.normalize(Character.toString(symbol), Normalizer.Form.NFD).codePointAt(0);
-
-        for (Map.Entry<Integer, String> entry : ADVANCES.entrySet()) {
-            if (entry.getValue().indexOf(plain) >= 0) {
-                return entry.getKey();
-            }
-        }
-
-        return 6;
-    }
-
-    private void warn(String message) {
-        if (warned.add(message)) {
-            logger.warning(message);
-        }
+        return Component.join(JoinConfiguration.newlines(),
+                (dialog.trimLore() ? Lines.trim(expanded) : expanded).stream()
+                        .map(line -> messenger.render(line, dialog.openTick()))
+                        .toList());
     }
 }

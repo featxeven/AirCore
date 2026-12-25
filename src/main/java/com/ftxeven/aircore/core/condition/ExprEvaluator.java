@@ -7,6 +7,21 @@ public final class ExprEvaluator {
     private ExprEvaluator() {
     }
 
+    // 'text' as a number or as arithmetic over numbers, such as '(3 - 1) * 20'. NaN when it is neither
+    public static double calculate(String text) {
+        double number = parseNumber(text);
+
+        if (!Double.isNaN(number)) {
+            return number;
+        }
+
+        try {
+            return asNumber(ConditionParser.parseExpression(text), key -> "");
+        } catch (ConditionParser.SyntaxException e) {
+            return Double.NaN;
+        }
+    }
+
     public static double asNumber(Condition.Expr expr,
                                   Function<String, String> placeholders) {
         return switch (expr) {

@@ -1,6 +1,8 @@
 package com.ftxeven.aircore.core.gui.action;
 
+import com.ftxeven.aircore.core.action.ActionArgs;
 import com.ftxeven.aircore.core.action.CommonActions;
+import com.ftxeven.aircore.core.command.argument.Targets;
 import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.core.gui.config.DialogConfig;
 import com.ftxeven.aircore.core.gui.config.GuiSettings;
@@ -17,8 +19,9 @@ public final class BuiltinActions {
     private BuiltinActions() {
     }
 
-    public static void install(Actions registry) {
-        CommonActions.ALL.forEach((key, action) -> registry.register(key, Action.of(action)));
+    public static void install(Actions registry,
+                               Targets targets) {
+        CommonActions.all(targets).forEach(registry::register);
 
         registry
                 .register("close", (ctx, args) -> ctx.manager().close(ctx.viewer()))
@@ -32,7 +35,7 @@ public final class BuiltinActions {
     // [back] <optional restore:<...>>
     private static void back(ActionContext ctx,
                              String args) {
-        Navigation.Params params = Navigation.parse(args, ctx);
+        Navigation.Params params = Navigation.parse(args, ctx, null);
 
         if (params.hasForwardParams()) {
             ctx.logger().warning("[back] only takes 'restore:<...>', ignoring the other params of '" + args + "'");
@@ -69,7 +72,7 @@ public final class BuiltinActions {
     }
 
     // [state] by:<key> to:<value|next|previous|first|last|N>, over what a dialog declares under 'dialog.state'
-    private static Action state() {
+    private static CyclerAction state() {
         return new CyclerAction("state") {
             @Override
             protected String attributeFor(String key) {
@@ -88,7 +91,7 @@ public final class BuiltinActions {
     // [open] gui:<id> <optional params>
     private static void open(ActionContext ctx,
                              String args) {
-        Navigation.Params params = Navigation.parse(args, ctx);
+        Navigation.Params params = Navigation.parse(args, ctx, null);
 
         if (params.guiId() == null) {
             ctx.logger().warning("[open] action requires 'gui:<id>', got '" + args + "'");

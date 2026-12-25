@@ -2,6 +2,7 @@ package com.ftxeven.aircore.core.gui.config;
 
 import com.ftxeven.aircore.core.gui.load.ConfigReader;
 import com.ftxeven.aircore.core.gui.load.Sections;
+import net.kyori.adventure.key.Key;
 import org.bukkit.configuration.ConfigurationSection;
 import org.jetbrains.annotations.Nullable;
 
@@ -49,6 +50,18 @@ public final class Props {
         public static Field<List<String>> lines(String key) {
             return new Field<>(key, (r, sec, k, label) ->
                     r.aliases().expandAll(Sections.lines(sec, k), label + " " + k));
+        }
+
+        // between 'min' and 'max' numbers, each of them written as such or as a placeholder
+        public static Field<List<String>> numbers(String key,
+                                                  int min,
+                                                  int max) {
+            return new Field<>(key, (r, sec, k, label) -> r.numbers(sec, k, min, max, label));
+        }
+
+        // a resource pack font that guis/.fonts/ declares
+        public static Field<Key> font(String key) {
+            return new Field<>(key, (r, sec, k, label) -> r.font(sec, k, label));
         }
 
         public static Field<List<String>> list(String key) {
@@ -108,6 +121,15 @@ public final class Props {
             Set<String> keys = new LinkedHashSet<>(structural);
             fields.forEach(field -> keys.add(field.key()));
             return Collections.unmodifiableSet(keys);
+        }
+
+        // what a block nested in one of these (a priority tier, a frame) may hold: 'without' one key, 'with' more
+        public Set<String> nestedKeys(String without,
+                                      String... with) {
+            Set<String> keys = new LinkedHashSet<>(keys());
+            keys.remove(without);
+            keys.addAll(List.of(with));
+            return keys;
         }
     }
 

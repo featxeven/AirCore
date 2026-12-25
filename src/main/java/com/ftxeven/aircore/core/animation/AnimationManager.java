@@ -70,10 +70,6 @@ public final class AnimationManager {
         return out.toString();
     }
 
-    public String resolve(String text) {
-        return resolve(text, 0);
-    }
-
     public List<String> resolve(List<String> lines,
                                 long startTick) {
         List<String> resolved = new ArrayList<>(lines.size());

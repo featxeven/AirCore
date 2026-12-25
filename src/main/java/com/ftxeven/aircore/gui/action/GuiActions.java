@@ -4,7 +4,7 @@ import com.ftxeven.aircore.command.player.PlayerLookup;
 import com.ftxeven.aircore.core.gui.GuiManager;
 import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.core.gui.action.Action;
-import com.ftxeven.aircore.core.gui.action.ActionArgs;
+import com.ftxeven.aircore.core.action.ActionArgs;
 import com.ftxeven.aircore.core.gui.action.ActionContext;
 import com.ftxeven.aircore.core.gui.action.Actions;
 import com.ftxeven.aircore.core.gui.action.CyclerAction;
@@ -166,7 +166,7 @@ public final class GuiActions {
             return;
         }
 
-        Navigation.Params parsed = Navigation.parse("page:1 target:current " + params, context);
+        Navigation.Params parsed = Navigation.parse("page:1 target:current " + params, context, null);
 
         Navigation.plan(context, parsed, guiId, context.guiId(), parsed.replace())
                 .open(context, attributes);

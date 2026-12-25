@@ -18,8 +18,8 @@ public interface DynamicRenderer {
                          GuiSession session) {
     }
 
-    // What a dialog body ITEM with 'source: <name>' shows, drawn the way 'render' draws it. Null when the screen
-    // has nothing by that name
+    // What a dialog body ITEM or canvas layer with 'source: <name>' shows, drawn the way 'render' draws it. Null
+    // when the screen has nothing by that name
     default @Nullable RenderEntry entry(Player viewer,
                                         GuiSession session,
                                         String source) {

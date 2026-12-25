@@ -4,7 +4,7 @@ import com.ftxeven.aircore.core.action.ActionEngine;
 import com.ftxeven.aircore.core.action.ActionList;
 import com.ftxeven.aircore.core.command.argument.DurationUnits;
 import com.ftxeven.aircore.core.condition.ExprEvaluator;
-import com.ftxeven.aircore.core.gui.action.ActionArgs;
+import com.ftxeven.aircore.core.action.ActionArgs;
 import com.ftxeven.aircore.gui.action.GuiActions;
 import com.ftxeven.aircore.module.ModuleContext;
 import com.ftxeven.aircore.module.announcements.AnnouncementsModule;

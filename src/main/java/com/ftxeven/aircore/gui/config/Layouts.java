@@ -74,7 +74,7 @@ public final class Layouts {
         Map<LayoutConfig.Area, Set<Integer>> areas = new EnumMap<>(LayoutConfig.Area.class);
         Map<LayoutConfig.Template, Tiered> templates = new EnumMap<>(LayoutConfig.Template.class);
 
-        new Sections(reader.logger()).warnUnknown(sec, LayoutConfig.KEYS, context);
+        new Sections(reader.logger()::warning).warnUnknown(sec, LayoutConfig.KEYS, context);
 
         for (LayoutConfig.Area area : LayoutConfig.Area.values()) {
             if (sec.isSet(area.key())) {

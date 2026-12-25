@@ -3,7 +3,7 @@ package com.ftxeven.aircore.core.gui.nav;
 import com.ftxeven.aircore.core.gui.GuiManager;
 import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.core.gui.OpenOptions;
-import com.ftxeven.aircore.core.gui.action.ActionArgs;
+import com.ftxeven.aircore.core.action.ActionArgs;
 import com.ftxeven.aircore.core.gui.action.ActionContext;
 import com.ftxeven.aircore.util.Placeholders;
 import org.bukkit.entity.Player;
@@ -94,11 +94,6 @@ public final class Navigation {
     }
 
     // Parsing
-
-    public static Params parse(@Nullable String raw,
-                               ActionContext context) {
-        return parse(raw, context, null);
-    }
 
     // 'valueKey' is a key that carries the answer to a prompt inline
     public static Params parse(@Nullable String raw,

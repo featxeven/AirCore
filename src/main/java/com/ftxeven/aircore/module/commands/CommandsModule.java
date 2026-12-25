@@ -6,7 +6,7 @@ import com.ftxeven.aircore.core.command.CommandRegistrar;
 import com.ftxeven.aircore.core.command.argument.DurationUnits;
 import com.ftxeven.aircore.core.command.tabcomplete.TabCompleteEngine;
 import com.ftxeven.aircore.core.gui.GuiSession;
-import com.ftxeven.aircore.core.gui.action.ActionArgs;
+import com.ftxeven.aircore.core.action.ActionArgs;
 import com.ftxeven.aircore.module.ModuleContext;
 import com.ftxeven.aircore.module.PluginModule;
 import com.ftxeven.aircore.module.announcements.AnnouncementsModule;

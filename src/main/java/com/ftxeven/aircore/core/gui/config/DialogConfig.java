@@ -5,6 +5,7 @@ import org.jetbrains.annotations.Nullable;
 import java.math.BigDecimal;
 import java.util.*;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 // the 'dialog' section of a GUI: its shape, and the named body entries, inputs and buttons on it. Every entry keeps
@@ -22,6 +23,9 @@ public record DialogConfig(Type type,
     // What a dialog template may hold
     public static final Set<String> KEYS = Set.of(
             "type", "columns", "state", "body", "inputs", "buttons", "exit", "template");
+
+    // '%key%', or '{key}' spliced into another. Neither the '{3}' nor the '\p{L}' of a regex is one
+    private static final Pattern PLACEHOLDER = Pattern.compile("%|(?<!\\\\[pP])\\{[A-Za-z_][A-Za-z0-9_]*}");
 
     public DialogConfig {
         state = frozen(state);
@@ -48,7 +52,7 @@ public record DialogConfig(Type type,
 
     // A value without placeholders: the same however many times the dialog is shown
     public static boolean literal(String value) {
-        return value.indexOf('%') < 0;
+        return !PLACEHOLDER.matcher(value).find();
     }
 
     // A plain number, written or typed

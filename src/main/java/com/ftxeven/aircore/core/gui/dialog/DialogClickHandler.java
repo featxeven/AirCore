@@ -5,6 +5,7 @@ import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.core.gui.action.ActionContext;
 import com.ftxeven.aircore.core.gui.action.Actions;
 import com.ftxeven.aircore.core.gui.config.GuiSettings;
+import com.ftxeven.aircore.core.gui.inventory.RenderEntry;
 import com.ftxeven.aircore.util.Scheduler;
 import io.papermc.paper.dialog.DialogResponseView;
 import net.kyori.adventure.key.Key;
@@ -94,8 +95,16 @@ public final class DialogClickHandler {
         ResolvedDialog current = dialogs.resolve(viewer, session, values, Map.of());
         ResolvedDialog.Click click = current != null ? current.click(id.id()) : null;
 
-        if (click == null) {
+        // the screen's entry a layer stood for can have left, or another one taken its place
+        boolean stale = RenderEntry.replaced(clicked.entryId(), click != null ? click.entryId() : null);
+
+        if (click == null || stale) {
             dialogs.show(viewer, session, values, Map.of());
+
+            if (stale) {
+                manager.staleClick(viewer, session);
+            }
+
             return null;
         }
 
@@ -127,18 +136,19 @@ public final class DialogClickHandler {
         ResolvedDialog.Click click = answer.click();
 
         Map<String, String> placeholders = new LinkedHashMap<>(current.placeholders());
-        placeholders.putAll(click.vars());
         Map<String, String> display = new LinkedHashMap<>(current.display());
+
+        // a canvas click brings nothing typed, so a screen's own actions run from one see none of it
+        if (click instanceof ResolvedDialog.Layer) {
+            placeholders.keySet().removeIf(key -> key.startsWith(ResolvedDialog.INPUT_PREFIX));
+            display.keySet().removeIf(key -> key.startsWith(ResolvedDialog.INPUT_PREFIX));
+        }
+
+        placeholders.putAll(click.vars());
         display.putAll(click.vars());
 
-        ActionContext context = manager.context(
-                viewer,
-                session,
-                "<click:" + click.name() + ">",
-                placeholders,
-                display,
-                current.flagResolver()
-        );
+        String itemKey = "<click:" + click.name() + ">";
+        ActionContext context = new ActionContext(viewer, session, manager, placeholders, display, click.flags(current.flagResolver()), itemKey);
 
         CompletableFuture<Void> done = actions.start(click.actions(), context);
 

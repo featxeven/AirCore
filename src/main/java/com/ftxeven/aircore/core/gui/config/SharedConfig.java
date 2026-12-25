@@ -8,11 +8,15 @@ import java.util.EnumMap;
 import java.util.Map;
 import java.util.Set;
 
-// Everything guis/shared.yml and guis/.templates/ share across GUIs
+// Everything guis/shared.yml, guis/.templates/ and guis/.fonts/ share across GUIs
 public record SharedConfig(GuiSettings defaults,
                            Map<String, String> aliases,
-                           Map<TemplateKind, Map<String, ConfigurationSection>> templates
+                           Map<TemplateKind, Map<String, ConfigurationSection>> templates,
+                           Fonts fonts
 ) {
+    // for config that stands on its own, without the aliases, templates and fonts GUIs share
+    public static final SharedConfig EMPTY = new SharedConfig(GuiSettings.DEFAULT, Map.of(), Map.of(), Fonts.NONE);
+
     public SharedConfig {
         aliases = Map.copyOf(aliases);
 

@@ -3,11 +3,8 @@ package com.ftxeven.aircore.core.action;
 import com.ftxeven.aircore.core.message.Messenger;
 import com.ftxeven.aircore.core.message.Messenger.Message;
 import com.ftxeven.aircore.util.Placeholders;
-import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
-import org.bukkit.entity.Player;
 
-import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.logging.Logger;
@@ -49,17 +46,6 @@ public interface ActionScope {
 
     default String resolve(String text) {
         return Placeholders.apply(sender(), expand(text), placeholders());
-    }
-
-    // who 'to:<token>' reaches
-    default List<Player> recipients(String token) {
-        if (token.equals("*") || token.equalsIgnoreCase("all")) {
-            return List.copyOf(Bukkit.getOnlinePlayers());
-        }
-
-        Player online = Bukkit.getPlayerExact(token);
-
-        return online != null ? List.of(online) : List.of();
     }
 
     // ticks per unit of the times written for a title or bossbar

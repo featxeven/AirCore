@@ -3,7 +3,7 @@ package com.ftxeven.aircore.module.announcements;
 import com.ftxeven.aircore.core.action.ActionList;
 import com.ftxeven.aircore.core.action.SenderScope;
 import com.ftxeven.aircore.core.action.TimedArgs;
-import com.ftxeven.aircore.core.gui.action.ActionArgs;
+import com.ftxeven.aircore.core.action.ActionArgs;
 import com.ftxeven.aircore.model.PlayerProfile;
 import com.ftxeven.aircore.module.ModuleContext;
 import com.ftxeven.aircore.module.PluginModule;

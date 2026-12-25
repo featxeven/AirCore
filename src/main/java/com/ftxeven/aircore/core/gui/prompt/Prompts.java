@@ -249,14 +249,7 @@ public final class Prompts {
                            Map<String, String> typed,
                            Map<String, String> errors) {
         ActionContext context = request.context();
-        DialogSource source = new DialogSource(
-                "prompt/" + request.name(),
-                prompt.config(),
-                prompt.settings(),
-                context.display(),
-                context.session().openTick(),
-                context.flagResolver()
-        );
+        DialogSource source = new DialogSource("prompt/" + request.name(), prompt.config(), prompt.settings(), context.display(), context.session().openTick(), context.flagResolver(), name -> null);
 
         ResolvedDialog shown = context.manager().dialogs().show(request.viewer(), source, typed, errors,
                 (dialog, button) -> DialogAction.customClick(

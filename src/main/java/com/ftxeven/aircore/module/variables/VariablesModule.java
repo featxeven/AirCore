@@ -5,7 +5,7 @@ import com.ftxeven.aircore.core.action.ActionHandler;
 import com.ftxeven.aircore.core.action.ActionList;
 import com.ftxeven.aircore.core.action.SenderScope;
 import com.ftxeven.aircore.core.condition.ExprEvaluator;
-import com.ftxeven.aircore.core.gui.action.ActionArgs;
+import com.ftxeven.aircore.core.action.ActionArgs;
 import com.ftxeven.aircore.database.cache.VariableBucket;
 import com.ftxeven.aircore.database.cache.VariableStore;
 import com.ftxeven.aircore.model.PlayerProfile;

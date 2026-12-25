@@ -96,20 +96,16 @@ public final class Messenger {
                                 String line,
                                 Map<String, String> placeholders,
                                 long startTick) {
-        String text = Placeholders.apply(viewer, line, placeholders);
-        long start = startTick == NOW ? animations.currentTick() : startTick;
-
-        return MessageRenderer.component(animations.resolve(text, start), Map.of(), logger)
-                .decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
+        return render(Placeholders.apply(viewer, line, placeholders), startTick);
     }
 
-    public List<Component> renderLines(@Nullable CommandSender viewer,
-                                       List<String> lines,
-                                       Map<String, String> placeholders,
-                                       long startTick) {
-        return lines.stream()
-                .map(line -> renderLine(viewer, line, placeholders, startTick))
-                .toList();
+    // a line whose placeholders are already filled. Filling them again would run whatever their values hold
+    public Component render(String filled,
+                            long startTick) {
+        long start = startTick == NOW ? animations.currentTick() : startTick;
+
+        return MessageRenderer.component(animations.resolve(filled, start), Map.of(), logger)
+                .decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
     }
 
     // a line without its tags and formatting

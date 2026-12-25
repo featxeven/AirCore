@@ -10,6 +10,7 @@ import com.ftxeven.aircore.core.gui.config.Props.Schema;
 import com.ftxeven.aircore.core.gui.config.SharedConfig.TemplateKind;
 import com.ftxeven.aircore.core.gui.load.ConfigReader;
 import com.ftxeven.aircore.core.gui.load.Sections;
+import net.kyori.adventure.key.Key;
 import org.bukkit.configuration.ConfigurationSection;
 import org.jetbrains.annotations.Nullable;
 
@@ -68,6 +69,14 @@ public final class Schemas {
 
         public static final Schema SCHEMA = APPEARANCE.plus(COOLDOWN, COOLDOWN_MESSAGE, ACTIONS, ANIMATION);
 
+        // every key 'actions' understands
+        private static final Set<String> CLICK_KEYS = Stream.concat(
+                        Stream.of("any"),
+                        Arrays.stream(ClickType.values())
+                                .flatMap(type -> Stream.of(type.key(), type.group()))
+                                .filter(Objects::nonNull))
+                .collect(Collectors.toUnmodifiableSet());
+
         private ItemFields() {
         }
 
@@ -80,6 +89,8 @@ public final class Schemas {
             if (block == null) {
                 return null;
             }
+
+            reader.sections().warnUnknown(block, CLICK_KEYS, label + " actions");
 
             Map<String, List<String>> raw = new LinkedHashMap<>();
 
@@ -119,9 +130,14 @@ public final class Schemas {
                 return null;
             }
 
+            reader.sections().warnUnknown(block, Set.of("interval", "loop", "frames"), label + " animation");
+
             List<Props> frames = MapLists.parseAll(block.getMapList("frames"), (entry, index) -> {
                 String where = label + " animation frame #" + index;
-                return reader.props(reader.extend(entry, TemplateKind.ITEM, where), SCHEMA, where);
+                ConfigurationSection frame = reader.extend(entry, TemplateKind.ITEM, where);
+
+                reader.sections().warnUnknown(frame, SCHEMA.nestedKeys("priority"), where);
+                return reader.props(frame, SCHEMA, where);
             });
 
             if (frames.isEmpty()) {
@@ -145,12 +161,13 @@ public final class Schemas {
         public static final Field<DialogConfig.Description> DESCRIPTION = Field.custom("description", BodyFields::description);
         public static final Field<Boolean> SHOW_DECORATIONS = Field.bool("show-decorations");
         public static final Field<Boolean> HIDDEN = Field.bool("hidden");
-        // the name of something the screen draws, which an ITEM entry then starts from instead of a 'material'
+        // the name of something the screen draws: an ITEM entry starts from it instead of a 'material', a canvas
+        // layer takes its hover, its click and its placeholders from it
         public static final Field<String> SOURCE = Field.text("source");
         // '[width, height]' of a canvas, or of a layer on one
-        public static final Field<List<String>> SIZE = Field.lines("size");
+        public static final Field<List<String>> SIZE = Field.numbers("size", 2, 2);
         // the resource pack's font that a canvas, or a layer on one, draws with
-        public static final Field<String> FONT = Field.alias("font");
+        public static final Field<Key> FONT = Field.font("font");
 
         public static final Schema TEXT_SCHEMA = Schema.of(TEXT, WIDTH, HIDDEN).typed();
         public static final Schema ITEM_SCHEMA = ItemFields.APPEARANCE
@@ -178,6 +195,7 @@ public final class Schemas {
             }
 
             String where = label + " description";
+            reader.sections().warnUnknown(block, Set.of("text", "width"), where);
 
             return new DialogConfig.Description(
                     block.isSet("text")
@@ -191,13 +209,13 @@ public final class Schemas {
     // one layer of a CANVAS. What it shares with body entries and buttons is declared there
     public static final class LayerFields {
 
-        public static final Field<List<String>> AT = Field.lines("at");
+        public static final Field<List<String>> AT = Field.numbers("at", 2, 2);
         // the character(s) of an image in the resource pack's font, as wide as 'size' says
         public static final Field<String> GLYPH = Field.alias("glyph");
         public static final Field<DialogConfig.Align> ALIGN = Field.custom("align", (reader, sec, key, label) ->
                 reader.sections().enumOr(sec, key, DialogConfig.Align.class, DialogConfig.Align.LEFT, key, label));
-        public static final Field<List<String>> REPEAT = Field.lines("repeat");
-        public static final Field<List<String>> GAP = Field.lines("gap");
+        public static final Field<List<String>> REPEAT = Field.numbers("repeat", 1, 2);
+        public static final Field<List<String>> GAP = Field.numbers("gap", 1, 2);
 
         public static final Schema SCHEMA = new Schema(List.of(
                 AT,
@@ -208,6 +226,7 @@ public final class Schemas {
                 BodyFields.FONT,
                 REPEAT,
                 GAP,
+                BodyFields.SOURCE,
                 ButtonFields.TOOLTIP,
                 ButtonFields.ACTIONS,
                 ButtonFields.COOLDOWN,
@@ -269,6 +288,7 @@ public final class Schemas {
             }
 
             String where = label + " multiline";
+            reader.sections().warnUnknown(block, Set.of("max-lines", "height"), where);
 
             return new Multiline(
                     reader.range(block, "max-lines", 1, Integer.MAX_VALUE, where),
@@ -306,6 +326,8 @@ public final class Schemas {
             }
 
             String where = label + " validate";
+            reader.sections().warnUnknown(block, Set.of("required", "pattern", "number", "min", "max", "error"), where);
+
             NumberKind number = null;
 
             if (block.isSet("number")) {

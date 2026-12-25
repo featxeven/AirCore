@@ -1,5 +1,6 @@
 package com.ftxeven.aircore.core.gui.action;
 
+import com.ftxeven.aircore.core.action.ActionHandler;
 import com.ftxeven.aircore.core.gui.nav.Navigation;
 import com.ftxeven.aircore.util.Placeholders;
 import org.jetbrains.annotations.Nullable;
@@ -11,7 +12,7 @@ import java.util.function.Consumer;
 
 // '[key] <navigation params>': asks the player for a value with a prompt of guis/.prompts/, then opens a screen
 // with it. '<valueKey>:<answer>' in the params skips the question
-public final class PromptAction implements Action {
+public final class PromptAction implements ActionHandler<ActionContext> {
 
     private final String prompt;
     private final String defaultTarget;

@@ -1,5 +1,6 @@
 package com.ftxeven.aircore.core.gui.dialog;
 
+import com.ftxeven.aircore.core.gui.config.Fonts;
 import com.ftxeven.aircore.core.gui.config.GuiSettings;
 import com.ftxeven.aircore.core.gui.config.Schemas.BodyFields;
 import com.ftxeven.aircore.core.gui.config.Schemas.ItemFields;
@@ -7,7 +8,7 @@ import com.ftxeven.aircore.core.gui.dialog.ResolvedDialog.Body;
 import com.ftxeven.aircore.core.gui.dialog.ResolvedDialog.Input;
 import com.ftxeven.aircore.core.gui.inventory.RenderEntry;
 import com.ftxeven.aircore.core.gui.render.Items;
-import com.ftxeven.aircore.core.gui.render.Lines;
+import com.ftxeven.aircore.core.message.Lines;
 import com.ftxeven.aircore.core.message.Messenger;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
@@ -29,7 +30,8 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.logging.Logger;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 // the counterpart of Items#build: turns a ResolvedDialog into what the client is sent
 public final class DialogBuilder {
@@ -40,15 +42,16 @@ public final class DialogBuilder {
     private final Messenger messenger;
     private final Items items;
     private final CanvasRenderer canvases;
-    private final Logger logger;
+    private final Consumer<String> warn;
 
     public DialogBuilder(Messenger messenger,
                          Items items,
-                         Logger logger) {
+                         Supplier<Fonts> fonts,
+                         Consumer<String> warn) {
         this.messenger = messenger;
         this.items = items;
-        this.canvases = new CanvasRenderer(messenger, logger);
-        this.logger = logger;
+        this.canvases = new CanvasRenderer(messenger, items, fonts, warn);
+        this.warn = warn;
     }
 
     @FunctionalInterface
@@ -116,7 +119,7 @@ public final class DialogBuilder {
     private @Nullable DialogType unavailable(ResolvedDialog resolved,
                                              String need,
                                              int shown) {
-        logger.warning("GUI '" + resolved.guiId() + "' has a " + resolved.type() + " dialog that " + need
+        warn.accept("GUI '" + resolved.guiId() + "' has a " + resolved.type() + " dialog that " + need
                 + " but shows " + shown + " right now (a priority tier hides some), it can't be shown");
         return null;
     }
@@ -218,9 +221,7 @@ public final class DialogBuilder {
         Items.Resolved resolved = items.resolve(
                 entry.template(), viewer, entry.placeholders(), entry.flags(), source.openTick(), entry.baseItem());
 
-        return resolved != null
-                ? items.build(resolved, viewer, entry.placeholders(), trimLore, context, source.openTick(), entry.baseItem())
-                : null;
+        return resolved != null ? items.build(resolved.props(), viewer, entry.placeholders(), resolved.flagResolver(), trimLore, context, source.openTick(), entry.baseItem()) : null;
     }
 
     // Inputs
@@ -348,7 +349,7 @@ public final class DialogBuilder {
                 return DialogAction.staticAction(ClickEvent.openUrl(button.url()));
             }
 
-            logger.warning("Button '" + button.name() + "' in GUI '" + resolved.guiId() + "' has a 'url' that isn't "
+            warn.accept("Button '" + button.name() + "' in GUI '" + resolved.guiId() + "' has a 'url' that isn't "
                     + "an http or https link, ignoring it");
             return null;
         }
@@ -397,7 +398,7 @@ public final class DialogBuilder {
 
         return Component.join(
                 JoinConfiguration.newlines(),
-                shown.stream().map(text -> line(viewer, resolved, text)).toList()
+                shown.stream().map(text -> messenger.render(text, resolved.openTick())).toList()
         );
     }
 }

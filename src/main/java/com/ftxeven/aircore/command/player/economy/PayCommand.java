@@ -3,7 +3,7 @@ package com.ftxeven.aircore.command.player.economy;
 import com.ftxeven.aircore.command.BaseCommand;
 import com.ftxeven.aircore.command.Screens;
 import com.ftxeven.aircore.core.gui.GuiSession;
-import com.ftxeven.aircore.core.gui.render.Lines;
+import com.ftxeven.aircore.core.message.Lines;
 import com.ftxeven.aircore.gui.GuiIds;
 import com.ftxeven.aircore.gui.SessionKeys;
 import com.ftxeven.aircore.module.economy.EconomyModule;

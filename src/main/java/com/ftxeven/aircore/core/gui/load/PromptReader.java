@@ -178,6 +178,7 @@ public final class PromptReader {
                 : null;
     }
 
+    // a prompt's dialog is never sent again on its own
     private GuiSettings.Dialog settings(String title,
                                         boolean canClose) {
         GuiSettings.Dialog base = shared.defaults().dialog();
@@ -188,7 +189,8 @@ public final class PromptReader {
                 base.trimLore(),
                 canClose,
                 GuiSettings.Dialog.AfterAction.NONE,
-                base.actionTimeout()
+                base.actionTimeout(),
+                -1
         );
     }
 

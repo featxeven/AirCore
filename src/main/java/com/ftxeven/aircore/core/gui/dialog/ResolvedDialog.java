@@ -3,7 +3,10 @@ package com.ftxeven.aircore.core.gui.dialog;
 import com.ftxeven.aircore.core.gui.config.DialogConfig;
 import com.ftxeven.aircore.core.gui.config.GuiSettings;
 import com.ftxeven.aircore.core.gui.config.Props;
+import com.ftxeven.aircore.core.gui.inventory.RenderEntry;
+import com.ftxeven.aircore.core.gui.render.Items;
 import io.papermc.paper.dialog.DialogResponseView;
+import net.kyori.adventure.key.Key;
 import org.jetbrains.annotations.Nullable;
 
 import java.math.BigDecimal;
@@ -46,6 +49,16 @@ public record ResolvedDialog(String guiId,
 
     private static Map<String, String> frozen(Map<String, String> map) {
         return Collections.unmodifiableMap(new LinkedHashMap<>(map));
+    }
+
+    // Whether the dialog can be sent again on its own. The client only takes a whole dialog and says nothing of what
+    // it does with it, so there has to be nothing typed to lose, no button that opens a screen over it, and no way to
+    // leave it that the server doesn't hear of
+    public boolean resendable() {
+        return afterAction == GuiSettings.Dialog.AfterAction.NONE
+                && inputs.isEmpty()
+                && (!canClose || type == DialogConfig.Type.MULTI_ACTION && exit != null)
+                && buttons.stream().allMatch(button -> button.url() == null && button.suggest() == null);
     }
 
     // The button or canvas layer a click came from, or null when it is not shown right now
@@ -113,6 +126,16 @@ public record ResolvedDialog(String guiId,
         default Map<String, String> vars() {
             return Map.of();
         }
+
+        // the screen entry it stands for, when it stands for one that can be told apart
+        default @Nullable String entryId() {
+            return null;
+        }
+
+        // what answers the '=flag' prefixes of its actions, 'dialogs' being what the rest of the dialog answers to
+        default Function<String, String> flags(Function<String, String> dialogs) {
+            return dialogs;
+        }
     }
 
     // Body
@@ -146,7 +169,7 @@ public record ResolvedDialog(String guiId,
         record Canvas(String name,
                       int width,
                       int height,
-                      String font,
+                      Key font,
                       List<Layer> layers
         ) implements Body {
             public Canvas {
@@ -167,6 +190,12 @@ public record ResolvedDialog(String guiId,
         }
     }
 
+    // what a layer with 'source' stands for: the screen's entry, as it was just resolved
+    public record Sourced(RenderEntry entry,
+                          Items.Resolved resolved
+    ) {
+    }
+
     // one thing painted on a canvas, at its place on it
     public record Layer(String id,
                         String name,
@@ -177,18 +206,39 @@ public record ResolvedDialog(String guiId,
                         @Nullable String glyph,
                         List<String> text,
                         DialogConfig.Align align,
-                        @Nullable String font,
+                        @Nullable Key font,
                         List<String> tooltip,
                         List<String> actions,
                         double cooldown,
                         @Nullable String cooldownMessage,
-                        Map<String, String> vars
+                        Map<String, String> vars,
+                        @Nullable Sourced sourced
     ) implements Click {
         public Layer {
             text = List.copyOf(text);
             tooltip = List.copyOf(tooltip);
             actions = List.copyOf(actions);
-            vars = Map.copyOf(vars);
+            vars = frozen(vars);
+        }
+
+        // whether the layer's box answers the mouse
+        public boolean interactive() {
+            return width > 0 && height > 0 && (!actions.isEmpty() || !tooltip.isEmpty() || sourced != null);
+        }
+
+        public boolean overlaps(Layer other) {
+            return x < other.x + other.width && other.x < x + width
+                    && y < other.y + other.height && other.y < y + height;
+        }
+
+        @Override
+        public @Nullable String entryId() {
+            return sourced != null ? sourced.entry().entryId() : null;
+        }
+
+        @Override
+        public Function<String, String> flags(Function<String, String> dialogs) {
+            return sourced != null ? sourced.entry().flags() : dialogs;
         }
     }
 

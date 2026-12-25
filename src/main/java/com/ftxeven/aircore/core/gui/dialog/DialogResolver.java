@@ -1,8 +1,11 @@
 package com.ftxeven.aircore.core.gui.dialog;
 
 import com.ftxeven.aircore.core.condition.ConditionEvaluator;
+import com.ftxeven.aircore.core.condition.ExprEvaluator;
 import com.ftxeven.aircore.core.gui.config.DialogConfig;
+import com.ftxeven.aircore.core.gui.config.Fonts;
 import com.ftxeven.aircore.core.gui.config.GuiSettings;
+import com.ftxeven.aircore.core.gui.config.ItemConfig.ClickType;
 import com.ftxeven.aircore.core.gui.config.Props;
 import com.ftxeven.aircore.core.gui.config.Schemas.BodyFields;
 import com.ftxeven.aircore.core.gui.config.Schemas.ButtonFields;
@@ -10,16 +13,17 @@ import com.ftxeven.aircore.core.gui.config.Schemas.InputFields;
 import com.ftxeven.aircore.core.gui.config.Schemas.ItemFields;
 import com.ftxeven.aircore.core.gui.config.Schemas.LayerFields;
 import com.ftxeven.aircore.core.gui.config.Tiered;
-import com.ftxeven.aircore.core.gui.render.Lines;
+import com.ftxeven.aircore.core.gui.inventory.RenderEntry;
+import com.ftxeven.aircore.core.gui.render.Items;
+import com.ftxeven.aircore.core.message.Lines;
 import com.ftxeven.aircore.util.Placeholders;
-import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
 import java.math.BigDecimal;
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.logging.Logger;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
@@ -29,24 +33,25 @@ import static com.ftxeven.aircore.core.gui.dialog.ResolvedDialog.INPUT_PREFIX;
 // and the values the inputs hold, and works out what each input is and holds
 public final class DialogResolver {
 
-    private static final MiniMessage MINI = MiniMessage.miniMessage();
-
     private static final int TEXT_WIDTH = 200;
     private static final int ITEM_SIZE = 16;
     private static final int BUTTON_WIDTH = 150;
     private static final int INPUT_WIDTH = 200;
     private static final int DEFAULT_MAX_LENGTH = 32;
     private static final int SLIDER_DECIMALS = 2;
-    private static final String CANVAS_FONT = "minecraft:default";
     private static final int MAX_CANVAS_WIDTH = 1008;
-    private static final int MAX_COPIES = 500;
+    private static final int MAX_LAYERS = 1000; // on one canvas, every repeated copy counted
 
     private final ConditionEvaluator conditions;
-    private final Logger logger;
+    private final Items items;
+    private final Consumer<String> warn;
 
-    public DialogResolver(ConditionEvaluator conditions, Logger logger) {
+    public DialogResolver(ConditionEvaluator conditions,
+                          Items items,
+                          Consumer<String> warn) {
         this.conditions = conditions;
-        this.logger = logger;
+        this.items = items;
+        this.warn = warn;
     }
 
     // 'carried' holds the value each input had when the dialog was last shown or answered, by key: empty the first
@@ -78,8 +83,7 @@ public final class DialogResolver {
         int position = 0;
 
         for (Map.Entry<String, DialogConfig.Body> entry : config.body().entrySet()) {
-            ResolvedDialog.Body resolved = readBody(
-                    entry.getKey(), position++, entry.getValue(), scope, source.flagResolver());
+            ResolvedDialog.Body resolved = readBody(entry.getKey(), position++, entry.getValue(), scope, source);
 
             if (resolved != null) {
                 body.add(resolved);
@@ -153,7 +157,7 @@ public final class DialogResolver {
 
         values.forEach((key, value) -> display.put(
                 INPUT_PREFIX + key,
-                config.inputs().get(key).type() == DialogConfig.ControlType.TEXT ? MINI.escapeTags(value) : value
+                config.inputs().get(key).type() == DialogConfig.ControlType.TEXT ? Placeholders.typed(value) : value
         ));
 
         return display;
@@ -165,12 +169,14 @@ public final class DialogResolver {
                                                    int position,
                                                    DialogConfig.Body body,
                                                    Scope scope,
-                                                   Function<String, String> flags) {
+                                                   DialogSource source) {
         Props props = scope.resolve(body.tiered());
 
         if (props.is(BodyFields.HIDDEN)) {
             return null;
         }
+
+        Function<String, String> flags = source.flagResolver();
 
         return switch (body.type()) {
             case TEXT -> new ResolvedDialog.Body.Text(
@@ -178,7 +184,7 @@ public final class DialogResolver {
                     Lines.gate(props.get(BodyFields.TEXT, List.of()), flags),
                     props.get(BodyFields.WIDTH, TEXT_WIDTH));
             case ITEM -> readItem(name, props, flags);
-            case CANVAS -> readCanvas(name, position, body, props, scope, flags);
+            case CANVAS -> readCanvas(name, position, body, props, scope, source);
         };
     }
 
@@ -212,35 +218,37 @@ public final class DialogResolver {
                         Map<String, String> vars) {
     }
 
+    // what every layer of the canvas being settled shares
+    private record Painting(DialogSource source,
+                            Scope scope,
+                            List<ResolvedDialog.Layer> painted) {
+    }
+
     private ResolvedDialog.@Nullable Body readCanvas(String name,
                                                      int position,
                                                      DialogConfig.Body body,
                                                      Props props,
                                                      Scope scope,
-                                                     Function<String, String> flags) {
+                                                     DialogSource source) {
         List<Integer> size = scope.numbers(props.get(BodyFields.SIZE));
 
         if (size.size() != 2 || size.get(0) < 1 || size.get(0) > MAX_CANVAS_WIDTH || size.get(1) < 1) {
-            logger.warning("Canvas '" + name + "' in GUI '" + scope.guiId + "' needs 'size: [width, height]', "
+            warn.accept("Canvas '" + name + "' in GUI '" + scope.guiId + "' needs 'size: [width, height]', "
                     + "the width up to " + MAX_CANVAS_WIDTH);
             return null;
         }
 
-        List<ResolvedDialog.Layer> painted = new ArrayList<>();
-        Spot origin = new Spot("canvas." + position, name, 0, 0, Map.of());
-
-        paint(body.layers(), origin, scope, flags, painted);
+        Painting painting = new Painting(source, scope, new ArrayList<>());
+        paint(body.layers(), new Spot("canvas." + position, name, 0, 0, Map.of()), painting);
 
         return new ResolvedDialog.Body.Canvas(
-                name, size.get(0), size.get(1), props.get(BodyFields.FONT, CANVAS_FONT), painted);
+                name, size.get(0), size.get(1), props.get(BodyFields.FONT, Fonts.DEFAULT), painting.painted());
     }
 
-    // adds the layers and what is inside them to 'painted', each before its children
+    // adds every copy of the layers to the canvas, each before what is inside it
     private void paint(Map<String, DialogConfig.Layer> layers,
                        Spot parent,
-                       Scope scope,
-                       Function<String, String> flags,
-                       List<ResolvedDialog.Layer> painted) {
+                       Painting painting) {
         int number = 0;
 
         for (Map.Entry<String, DialogConfig.Layer> entry : layers.entrySet()) {
@@ -248,59 +256,126 @@ public final class DialogResolver {
             String id = parent.id() + "." + number++;
             String name = parent.name() + "." + entry.getKey();
 
-            Scope outer = scope.and(parent.vars());
+            Scope outer = painting.scope().and(parent.vars());
             List<Integer> repeat = outer.numbers(outer.resolve(layer.tiered()).get(LayerFields.REPEAT));
-            int columns = repeat.isEmpty() ? 1 : Math.clamp(repeat.getFirst(), 0, MAX_COPIES);
-            int rows = repeat.size() < 2 ? 1 : Math.clamp(repeat.get(1), 0, MAX_COPIES);
+            int columns = repeat.isEmpty() ? 1 : Math.clamp(repeat.getFirst(), 0, MAX_LAYERS);
+            int rows = repeat.size() < 2 ? 1 : Math.clamp(repeat.get(1), 0, MAX_LAYERS);
 
-            for (int i = 0; i < Math.min(columns * rows, MAX_COPIES); i++) {
+            for (int i = 0; i < Math.min(columns * rows, MAX_LAYERS); i++) {
+                if (painting.painted().size() >= MAX_LAYERS) {
+                    warn.accept("'" + name + "' in GUI '" + outer.guiId + "' takes its canvas past "
+                            + MAX_LAYERS + " layers, the rest aren't drawn");
+                    return;
+                }
+
                 Map<String, String> vars = new HashMap<>(parent.vars());
 
                 if (!repeat.isEmpty()) {
-                    vars.put("index", String.valueOf(i + 1));
-                    vars.put("column", String.valueOf(i % columns + 1));
-                    vars.put("row", String.valueOf(i / columns + 1));
+                    count(vars, "index", i + 1);
+                    count(vars, "column", i % columns + 1);
+                    count(vars, "row", i / columns + 1);
                 }
 
-                Scope local = scope.and(vars);
-                Props props = local.resolve(layer.tiered());
-
-                if (props.is(ButtonFields.HIDDEN)) {
-                    continue;
-                }
-
-                List<Integer> at = local.numbers(props.get(LayerFields.AT));
-                List<Integer> size = local.numbers(props.get(BodyFields.SIZE));
-                List<Integer> gap = local.numbers(props.get(LayerFields.GAP));
-
-                int width = size.size() == 2 ? size.get(0) : 0;
-                int height = size.size() == 2 ? size.get(1) : 0;
-                int gapX = gap.isEmpty() ? 0 : gap.getFirst();
-                int gapY = gap.size() < 2 ? gapX : gap.get(1);
-                int x = parent.x() + (at.size() == 2 ? at.get(0) : 0) + (i % columns) * (width + gapX);
-                int y = parent.y() + (at.size() == 2 ? at.get(1) : 0) + (i / columns) * (height + gapY);
-                String copy = repeat.isEmpty() ? id : id + "_" + i;
-
-                painted.add(new ResolvedDialog.Layer(
-                        copy,
-                        name,
-                        x,
-                        y,
-                        width,
-                        height,
-                        props.get(LayerFields.GLYPH),
-                        Lines.gate(props.get(BodyFields.TEXT, List.of()), flags),
-                        props.get(LayerFields.ALIGN, DialogConfig.Align.LEFT),
-                        props.get(BodyFields.FONT),
-                        Lines.gate(props.get(ButtonFields.TOOLTIP, List.of()), flags),
-                        props.get(ButtonFields.ACTIONS, List.of()),
-                        props.get(ButtonFields.COOLDOWN, 0.0),
-                        props.get(ButtonFields.COOLDOWN_MESSAGE),
-                        vars
-                ));
-
-                paint(layer.layers(), new Spot(copy, name, x, y, vars), scope, flags, painted);
+                Spot spot = new Spot(repeat.isEmpty() ? id : id + "_" + i, name, parent.x(), parent.y(), vars);
+                paintCopy(layer, spot, i % columns, i / columns, painting);
             }
+        }
+    }
+
+    // one copy of a layer. 'spot' holds where its parent is, 'column' and 'row' which copy of the repeat it is
+    private void paintCopy(DialogConfig.Layer layer,
+                           Spot spot,
+                           int column,
+                           int row,
+                           Painting painting) {
+        DialogSource source = painting.source();
+        Map<String, String> vars = spot.vars();
+        Scope scope = painting.scope().and(vars);
+        Props props = scope.resolve(layer.tiered());
+
+        String name = spot.name();
+        String from = props.get(BodyFields.SOURCE);
+        ResolvedDialog.Sourced sourced = null;
+
+        // what the screen holds by that name joins the layer's placeholders, which its own tiers then see
+        if (from != null) {
+            String key = scope.apply(from);
+            sourced = readSource(key, scope.viewer, source);
+
+            if (sourced == null) {
+                return;
+            }
+
+            name += "#" + key;
+            vars = new HashMap<>(vars);
+            vars.putAll(sourced.entry().placeholders());
+            scope = painting.scope().and(vars);
+            props = scope.resolve(layer.tiered());
+        }
+
+        if (props.is(ButtonFields.HIDDEN)) {
+            return;
+        }
+
+        List<Integer> at = scope.numbers(props.get(LayerFields.AT));
+        List<Integer> size = scope.numbers(props.get(BodyFields.SIZE));
+        List<Integer> gap = scope.numbers(props.get(LayerFields.GAP));
+
+        int width = size.size() == 2 ? size.get(0) : 0;
+        int height = size.size() == 2 ? size.get(1) : 0;
+        int gapX = gap.isEmpty() ? 0 : gap.getFirst();
+        int gapY = gap.size() < 2 ? gapX : gap.get(1);
+        int x = spot.x() + (at.size() == 2 ? at.get(0) : 0) + column * (width + gapX);
+        int y = spot.y() + (at.size() == 2 ? at.get(1) : 0) + row * (height + gapY);
+
+        // what the layer writes itself goes on top of what the screen drew
+        Function<String, String> flags = sourced != null ? sourced.entry().flags() : source.flagResolver();
+        Items.Resolved drawn = sourced != null ? sourced.resolved() : null;
+        List<String> actions = drawn != null ? drawn.actions().getOrDefault(ClickType.LEFT, List.of()) : List.of();
+
+        painting.painted().add(new ResolvedDialog.Layer(
+                spot.id(),
+                name,
+                x,
+                y,
+                width,
+                height,
+                props.get(LayerFields.GLYPH),
+                Lines.gate(props.get(BodyFields.TEXT, List.of()), flags),
+                props.get(LayerFields.ALIGN, DialogConfig.Align.LEFT),
+                props.get(BodyFields.FONT),
+                Lines.gate(props.get(ButtonFields.TOOLTIP, List.of()), flags),
+                props.get(ButtonFields.ACTIONS, actions),
+                props.get(ButtonFields.COOLDOWN, drawn != null ? drawn.cooldown() : 0.0),
+                props.get(ButtonFields.COOLDOWN_MESSAGE, drawn != null ? drawn.cooldownMessage() : null),
+                vars,
+                sourced
+        ));
+
+        paint(layer.layers(), new Spot(spot.id(), name, x, y, vars), painting);
+    }
+
+    // what the screen draws as 'name', null when it has nothing by that name
+    private ResolvedDialog.@Nullable Sourced readSource(String name,
+                                                        Player viewer,
+                                                        DialogSource source) {
+        RenderEntry entry = source.entries().apply(name);
+        Items.Resolved resolved = entry != null
+                ? items.resolve(entry.template(), viewer, entry.placeholders(), entry.flags(), source.openTick(),
+                entry.baseItem())
+                : null;
+
+        return resolved != null ? new ResolvedDialog.Sourced(entry, resolved) : null;
+    }
+
+    // a copy's '%index%', '%column%' or '%row%'. What a repeat around it set moves to '%parent_<name>%', and so on out
+    private static void count(Map<String, String> vars,
+                              String name,
+                              int number) {
+        String pushed = String.valueOf(number);
+
+        for (String key = name; pushed != null; key = "parent_" + key) {
+            pushed = vars.put(key, pushed);
         }
     }
 
@@ -435,7 +510,7 @@ public final class DialogResolver {
 
         if (min == null || max == null) {
             if (report) {
-                logger.warning("The 'min' or 'max' of slider '" + key + "' in GUI '" + scope.guiId
+                warn.accept("The 'min' or 'max' of slider '" + key + "' in GUI '" + scope.guiId
                         + "' isn't a number, it won't be shown");
             }
 
@@ -487,7 +562,7 @@ public final class DialogResolver {
 
         if (step == null || step <= 0) {
             if (report) {
-                logger.warning("The 'step' of slider '" + key + "' in GUI '" + scope.guiId
+                warn.accept("The 'step' of slider '" + key + "' in GUI '" + scope.guiId
                         + "' isn't a positive number, ignoring it");
             }
 
@@ -525,7 +600,7 @@ public final class DialogResolver {
                 validate.number(),
                 bound(validate.min(), "min", scope),
                 bound(validate.max(), "max", scope),
-                scope.applyKeeping(validate.error(), "value", "min", "max")
+                validate.error() // filled when it is shown, once
         );
     }
 
@@ -537,7 +612,7 @@ public final class DialogResolver {
         Double bound = scope.number(raw);
 
         if (bound == null) {
-            logger.warning("The '" + name + "' of a validation in GUI '" + scope.guiId + "' isn't a number, ignoring it");
+            warn.accept("The '" + name + "' of a validation in GUI '" + scope.guiId + "' isn't a number, ignoring it");
         }
 
         return bound;
@@ -629,18 +704,14 @@ public final class DialogResolver {
             return text != null ? apply(text) : null;
         }
 
-        private String applyKeeping(String text, String... kept) {
-            Map<String, String> map = new HashMap<>(placeholders);
-
-            for (String key : kept) {
-                map.put(key, "%" + key + "%");
+        // a number or arithmetic, once its placeholders are filled. Null when it is neither
+        private @Nullable Double number(@Nullable String raw) {
+            if (raw == null) {
+                return null;
             }
 
-            return Placeholders.apply(viewer, text, map);
-        }
-
-        private @Nullable Double number(@Nullable String raw) {
-            return raw != null ? DialogConfig.number(apply(raw)) : null;
+            double value = ExprEvaluator.calculate(apply(raw));
+            return Double.isFinite(value) ? value : null;
         }
 
         // the whole numbers of a '[x, y]' field. Empty when it isn't written or one of them isn't a number
@@ -655,7 +726,7 @@ public final class DialogResolver {
                 Double number = number(value);
 
                 if (number == null) {
-                    logger.warning("'" + value + "' in GUI '" + guiId + "' isn't a number");
+                    warn.accept("'" + value + "' in GUI '" + guiId + "' isn't a number");
                     return List.of();
                 }
 

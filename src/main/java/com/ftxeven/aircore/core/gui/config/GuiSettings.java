@@ -35,7 +35,8 @@ public record GuiSettings(Renderer renderer,
                     true,
                     true,
                     Dialog.AfterAction.NONE,
-                    200),
+                    200,
+                    -1),
             new Prompt(
                     PromptType.DIALOG,
                     PromptType.CHAT)
@@ -44,6 +45,11 @@ public record GuiSettings(Renderer renderer,
     // Whether the GUI is on, for the renderer it is set to use
     public boolean enabled() {
         return renderer == Renderer.DIALOG ? dialog.enabled() : inventory.enabled();
+    }
+
+    // -1 is off, and so is anything else below 1: the scheduler would refuse it as a period
+    private static int period(int ticks) {
+        return ticks < 1 ? -1 : ticks;
     }
 
     public enum Renderer {
@@ -67,6 +73,7 @@ public record GuiSettings(Renderer renderer,
         public static final int PLAYER_SLOTS = 36;
 
         public Inventory {
+            refreshInterval = period(refreshInterval);
             openActions = List.copyOf(openActions);
             closeActions = List.copyOf(closeActions);
         }
@@ -82,8 +89,13 @@ public record GuiSettings(Renderer renderer,
                          boolean trimLore,
                          boolean canClose,
                          AfterAction afterAction,
-                         int actionTimeout
+                         int actionTimeout,
+                         int refreshInterval
     ) {
+        public Dialog {
+            refreshInterval = period(refreshInterval);
+        }
+
         public enum AfterAction {
             NONE,
             CLOSE,

@@ -1,5 +1,6 @@
 package com.ftxeven.aircore.core.gui.load;
 
+import com.ftxeven.aircore.core.condition.ExprEvaluator;
 import com.ftxeven.aircore.core.gui.config.*;
 import com.ftxeven.aircore.core.gui.config.DialogConfig.*;
 import com.ftxeven.aircore.core.gui.config.Props.Schema;
@@ -9,7 +10,8 @@ import com.ftxeven.aircore.core.gui.config.Schemas.InputFields;
 import com.ftxeven.aircore.core.gui.config.Schemas.ItemFields;
 import com.ftxeven.aircore.core.gui.config.Schemas.LayerFields;
 import com.ftxeven.aircore.core.gui.config.SharedConfig.TemplateKind;
-import com.ftxeven.aircore.core.gui.render.Lines;
+import com.ftxeven.aircore.core.message.Lines;
+import com.ftxeven.aircore.util.Placeholders;
 import org.bukkit.configuration.ConfigurationSection;
 import org.jetbrains.annotations.Nullable;
 
@@ -23,7 +25,10 @@ import java.util.stream.Stream;
 // reads the 'dialog' section of a GUI
 public final class DialogReader {
 
-    private static final Pattern INPUT_REFERENCE = Pattern.compile("%input_([A-Za-z0-9_.-]+)%");
+    // both ways one is written: '%input_<key>%', and '{input_<key>}' spliced into another
+    private static final Pattern INPUT_REFERENCE = Pattern.compile(
+            "(?<open>[%{])input_(?<key>[A-Za-z0-9_.-]+)[%}]", Pattern.CASE_INSENSITIVE);
+    private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]+"); // all '%...%' and an input key can hold
     private static final Pattern FORMAT_ARGUMENT = Pattern.compile("%s");
     private static final Pattern LEAVES = Pattern.compile("^\\[\\s*(close|open|back)\\s*]", Pattern.CASE_INSENSITIVE);
     // spaces inside the brackets run too, so they have to be checked too
@@ -142,6 +147,8 @@ public final class DialogReader {
 
             if (sec != null) {
                 for (String key : sec.getKeys(false)) {
+                    checkName(key, context + " state");
+
                     List<String> values = sec.getStringList(key);
 
                     if (values.isEmpty()) {
@@ -224,6 +231,10 @@ public final class DialogReader {
                 reader.fail(label + " is a CANVAS without 'size'");
             }
 
+            if (type == BodyType.CANVAS && reader.fonts().spacing() == null) {
+                reader.fail(label + " is a CANVAS, which needs 'spacing' in guis/.fonts/");
+            }
+
             return new Body(type, tiered, type == BodyType.CANVAS ? readLayers(resolved, label) : Map.of());
         }
 
@@ -250,6 +261,8 @@ public final class DialogReader {
         private @Nullable Input readInput(ConfigurationSection entry,
                                           String name) {
             String label = context + " input '" + name + "'";
+            checkName(name, context + " input");
+
             ConfigurationSection resolved = reader.extend(entry, TemplateKind.INPUT, label);
 
             reader.sections().warnUnknown(resolved, InputFields.SCHEMA.keys(), label);
@@ -311,11 +324,28 @@ public final class DialogReader {
 
         // Checks that hold whichever tier wins
 
+        private void checkName(String name,
+                               String label) {
+            if (!NAME.matcher(name).matches()) {
+                reader.fail(label + ": '" + name + "' can only hold letters, digits and '_'");
+            }
+        }
+
         private void checkLayer(Props shape, String label) {
             String glyph = shape.get(LayerFields.GLYPH);
+            boolean sized = shape.get(BodyFields.SIZE) != null;
+            boolean answers = shape.get(ButtonFields.TOOLTIP) != null || shape.get(ButtonFields.ACTIONS) != null;
 
-            if (glyph != null && !glyph.isBlank() && shape.get(BodyFields.SIZE) == null) {
+            if (glyph != null && !glyph.isBlank() && !sized) {
                 reader.fail(label + " has a 'glyph' without 'size', which says how wide it is");
+            }
+
+            if (answers && !sized) {
+                reader.fail(label + " has a 'tooltip' or 'actions' without 'size', the box that answers the mouse");
+            }
+
+            if (sized && (answers || shape.get(BodyFields.SOURCE) != null) && reader.fonts().hitbox() == null) {
+                reader.fail(label + " answers the mouse, which needs 'hitbox' in guis/.fonts/");
             }
 
             // a canvas is clicked as text, which can't bring what the inputs hold
@@ -350,24 +380,22 @@ public final class DialogReader {
         }
 
         private void checkSlider(Props shape, String label) {
-            String minText = shape.get(InputFields.MIN);
-            String maxText = shape.get(InputFields.MAX);
+            String min = shape.get(InputFields.MIN);
+            String max = shape.get(InputFields.MAX);
 
-            if (minText == null || maxText == null) {
+            if (min == null || max == null) {
                 reader.fail(label + " is a SLIDER without 'min' and 'max'");
                 return;
             }
 
-            Double min = DialogConfig.number(minText);
-            Double max = DialogConfig.number(maxText);
-
-            if (min != null && max != null && max < min) {
+            // what holds a placeholder is NaN here, which no comparison holds for
+            if (ExprEvaluator.calculate(max) < ExprEvaluator.calculate(min)) {
                 reader.fail(label + " has a 'max' lower than its 'min'");
             }
 
-            Double step = DialogConfig.number(shape.get(InputFields.STEP));
+            String step = shape.get(InputFields.STEP);
 
-            if (step != null && step <= 0) {
+            if (step != null && ExprEvaluator.calculate(step) <= 0) {
                 reader.warn(label + " has a 'step' that isn't a positive number, it will be ignored");
             }
 
@@ -442,19 +470,26 @@ public final class DialogReader {
         }
 
         // Every '%input_<key>%' needs an input, and an input is what those are made of: its own fields can't use them.
+        // '{input_<key>}' is read as part of a placeholder, so typed text can't be written that way
         private void checkTexts(Map<String, Body> body,
                                 Map<String, Input> inputs,
                                 Map<String, Tiered> buttons,
                                 @Nullable Tiered exit) {
             Set<String> referenced = new LinkedHashSet<>();
+            Set<String> spliced = new HashSet<>();
             Consumer<String> collect = text -> {
                 Matcher matcher = INPUT_REFERENCE.matcher(text);
 
                 while (matcher.find()) {
-                    referenced.add(matcher.group(1));
+                    referenced.add(matcher.group("key"));
+
+                    if (matcher.group("open").equals("{")) {
+                        spliced.add(matcher.group("key"));
+                    }
                 }
             };
 
+            collect.accept(settings.title());
             body.values().forEach(entry -> entry.tiered().texts(true, collect));
             body.values().stream().flatMap(Body::walk).forEach(layer -> layer.tiered().texts(true, collect));
             inputs.values().forEach(entry -> entry.tiered().texts(true, collect));
@@ -465,8 +500,13 @@ public final class DialogReader {
             }
 
             for (String key : referenced) {
-                if (!inputs.containsKey(key)) {
+                Input input = inputs.get(key);
+
+                if (input == null) {
                     reader.fail(context + " uses '%input_" + key + "%' but has no input named '" + key + "'");
+                } else if (input.type() == ControlType.TEXT && spliced.contains(key)) {
+                    reader.fail(context + " uses '{input_" + key + "}', which would read typed text as a placeholder: "
+                            + "write '%input_" + key + "%'");
                 }
             }
 
@@ -496,15 +536,18 @@ public final class DialogReader {
                                    Map<String, Input> inputs,
                                    String label) {
             for (Props shape : button.variants()) {
-                for (String line : shape.get(ButtonFields.ACTIONS, List.<String>of())) {
+                for (String written : shape.get(ButtonFields.ACTIONS, List.<String>of())) {
+                    // a reference is filled before the line runs, so what it holds is checked too
+                    String line = Placeholders.expandReferences(written);
+
                     if (!CONSOLE.matcher(line).find()) {
                         continue;
                     }
 
-                    Matcher references = INPUT_REFERENCE.matcher(line);
+                    Matcher mentioned = INPUT_REFERENCE.matcher(line);
 
-                    while (references.find()) {
-                        String key = references.group(1);
+                    while (mentioned.find()) {
+                        String key = mentioned.group("key");
                         Input input = inputs.get(key);
 
                         if (input != null

@@ -1,4 +1,4 @@
-package com.ftxeven.aircore.core.gui.action;
+package com.ftxeven.aircore.core.action;
 
 import org.jetbrains.annotations.Nullable;
 

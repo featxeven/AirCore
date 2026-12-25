@@ -17,10 +17,7 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 // The INVENTORY renderer: a session's window, from opening it to taking it away
 public final class InventoryView implements ScreenView {
@@ -228,9 +225,8 @@ public final class InventoryView implements ScreenView {
             return null;
         }
 
-        ItemStack stack = items.build(
-                resolved, viewer, session.placeholders(), settings(session).trimLore(),
-                context(session, item.key()), session.openTick(), null);
+        String context = context(session, item.key());
+        ItemStack stack = items.build(resolved.props(), viewer, session.placeholders(), resolved.flagResolver(), settings(session).trimLore(), context, session.openTick(), null);
 
         for (int slot : item.slots()) {
             if (!session.covered(slot)) {
@@ -258,13 +254,6 @@ public final class InventoryView implements ScreenView {
         return slots;
     }
 
-    public void drawEntries(Player viewer,
-                            GuiSession session,
-                            List<RenderEntry> entries,
-                            Set<Integer> slots) {
-        drawEntries(viewer, session, entries, slots.iterator());
-    }
-
     private void drawEntry(Player viewer,
                            GuiSession session,
                            RenderEntry entry,
@@ -278,9 +267,8 @@ public final class InventoryView implements ScreenView {
 
         String key = "slot-" + slot;
 
-        session.surface().set(slot, items.build(
-                resolved, viewer, entry.placeholders(), settings(session).trimLore(),
-                context(session, key), session.openTick(), entry.baseItem()));
+        String context = context(session, key);
+        session.surface().set(slot, items.build(resolved.props(), viewer, entry.placeholders(), resolved.flagResolver(), settings(session).trimLore(), context, session.openTick(), entry.baseItem()));
 
         session.dynamicSlot(slot, key, entry.placeholders(), resolved, entry.entryId(), entry.kind());
     }

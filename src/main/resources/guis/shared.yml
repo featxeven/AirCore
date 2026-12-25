@@ -6,6 +6,7 @@
 #
 # Text prompts live in .prompts/.
 # Templates live in .templates/ (any file name, any folder depth).
+# Dialog canvas fonts live in .fonts/ (any file name, any folder depth).
 
 # ---------------------------------------------------------------
 # DEFAULTS
@@ -57,6 +58,16 @@ defaults:
     # Longest an action chain may run after a dialog click.
     # Value is in ticks (20 ticks = 1 second).
     action-timeout: 200
+
+    # How often an open dialog is sent again, which updates its placeholders,
+    # conditions and animations. -1 = disabled. Value is in ticks.
+    #
+    # It only runs on a dialog that has:
+    #   - after-action: NONE
+    #   - no inputs
+    #   - no 'url' or 'suggest' button
+    #   - can-close: false, or type MULTI_ACTION with an 'exit' button
+    refresh-interval: -1
 
   # --- Text prompts ---
   prompt:

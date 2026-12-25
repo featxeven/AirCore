@@ -20,14 +20,6 @@ public record DialogSource(String guiId,
                            Function<String, String> flagResolver,
                            Function<String, @Nullable RenderEntry> entries
 ) {
-    public DialogSource(String guiId,
-                        DialogConfig config,
-                        GuiSettings.Dialog settings,
-                        Map<String, String> placeholders,
-                        long openTick,
-                        Function<String, String> flagResolver) {
-        this(guiId, config, settings, placeholders, openTick, flagResolver, name -> null);
-    }
 
     // null when the session's GUI has no dialog
     public static @Nullable DialogSource of(GuiSession session,

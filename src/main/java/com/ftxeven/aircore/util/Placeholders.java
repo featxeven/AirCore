@@ -17,6 +17,9 @@ import java.util.regex.Pattern;
 
 public final class Placeholders {
 
+    // a zero-width character, put where typed text would be read as a tag or a placeholder
+    public static final char BREAK = '\u200C';
+
     private static final Pattern TOKEN = Pattern.compile("%([a-zA-Z0-9_]+)%");
     private static final Pattern NESTED = Pattern.compile("\\{([a-zA-Z0-9_]+)}");
     private static final Pattern HAS_PERMISSION_KEY = Pattern.compile("has_permission_(.+)", Pattern.CASE_INSENSITIVE);
@@ -32,6 +35,11 @@ public final class Placeholders {
 
     public static String expandReferences(String line) {
         return references.expand(line);
+    }
+
+    // what a player typed, made safe to render however often it is filled
+    public static String typed(String value) {
+        return value.replace("<", "<" + BREAK).replace("%", "%" + BREAK).replace("{", "{" + BREAK);
     }
 
     public static String apply(CommandSender viewer,
@@ -93,13 +101,16 @@ public final class Placeholders {
 
         while (matcher.find()) {
             String key = matcher.group(1);
-            String resolved;
+            String resolved = "";
 
-            if (!resolving.add(key)) {
-                resolved = "";
-            } else {
+            if (resolving.add(key)) {
                 resolved = apply(viewer, "%" + key + "%", placeholders, resolving);
                 resolving.remove(key);
+
+                // nothing by that name: what was written stays, such as the '{3}' of a regex
+                if (resolved.equals("%" + key + "%")) {
+                    resolved = matcher.group();
+                }
             }
 
             result.append(template, last, matcher.start()).append(resolved);

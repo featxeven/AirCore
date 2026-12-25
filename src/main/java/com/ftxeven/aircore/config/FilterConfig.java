@@ -1,6 +1,5 @@
 package com.ftxeven.aircore.config;
 
-import com.ftxeven.aircore.core.gui.config.GuiSettings;
 import com.ftxeven.aircore.core.gui.config.Props;
 import com.ftxeven.aircore.core.gui.config.Schemas.ItemFields;
 import com.ftxeven.aircore.core.gui.config.SharedConfig;
@@ -27,9 +26,6 @@ public final class FilterConfig extends BaseConfig {
 
     public static final String ALL_ID = "all";
 
-    // filter.yml stands on its own, without the aliases and templates GUIs share
-    private static final SharedConfig NO_SHARED = new SharedConfig(GuiSettings.DEFAULT, Map.of(), Map.of());
-
     private volatile Map<String, String> homeWorlds;
     private volatile Map<String, HomeIconFilter> homeIconFilters;
     private volatile Map<String, HomeIcon> homeIcons;
@@ -41,7 +37,7 @@ public final class FilterConfig extends BaseConfig {
 
     @Override
     protected void read(ConfigurationSection yaml) {
-        ConfigReader reader = new ConfigReader(plugin.getLogger(), NO_SHARED);
+        ConfigReader reader = new ConfigReader(plugin.getLogger(), SharedConfig.EMPTY);
 
         ConfigurationSection homesSec = orEmpty(yaml.getConfigurationSection("homes"));
         homeWorlds = readLabelMap(homesSec.getConfigurationSection("worlds"));

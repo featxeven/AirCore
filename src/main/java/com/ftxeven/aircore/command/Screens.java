@@ -2,7 +2,7 @@ package com.ftxeven.aircore.command;
 
 import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.core.gui.OpenOptions;
-import com.ftxeven.aircore.core.gui.render.Lines;
+import com.ftxeven.aircore.core.message.Lines;
 import com.ftxeven.aircore.gui.PluginGuiManager;
 import com.ftxeven.aircore.gui.action.GuiActions;
 import com.ftxeven.aircore.service.ServiceManager;

@@ -5,7 +5,7 @@ import com.ftxeven.aircore.command.Feedback;
 import com.ftxeven.aircore.core.command.argument.Targets;
 import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.core.gui.OpenOptions;
-import com.ftxeven.aircore.core.gui.action.ActionArgs;
+import com.ftxeven.aircore.core.action.ActionArgs;
 import com.ftxeven.aircore.gui.SessionKeys;
 import com.ftxeven.aircore.gui.action.GuiActions;
 import com.ftxeven.aircore.util.Scheduler;

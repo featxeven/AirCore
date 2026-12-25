@@ -1,6 +1,7 @@
 package com.ftxeven.aircore.core.gui;
 
 import com.ftxeven.aircore.core.animation.AnimationManager;
+import com.ftxeven.aircore.core.command.argument.Targets;
 import com.ftxeven.aircore.core.condition.ConditionEvaluator;
 import com.ftxeven.aircore.core.gui.action.ActionContext;
 import com.ftxeven.aircore.core.gui.action.Actions;
@@ -49,6 +50,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.DoubleFunction;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -71,6 +73,8 @@ public final class GuiManager {
     private final ScreenMemory memory = new ScreenMemory();
     private final Map<UUID, GuiSession> sessions = new ConcurrentHashMap<>();
     private final Map<String, DynamicRenderer> renderers = new ConcurrentHashMap<>();
+    private volatile BiConsumer<Player, GuiSession> staleClickHandler = (viewer, session) -> {
+    };
 
     private final PlayerInventoryMask inventoryMask;
     private final InventoryView inventories;
@@ -90,18 +94,21 @@ public final class GuiManager {
 
         this.conditions = new ConditionEvaluator(logger::warning);
         this.actions = new Actions(conditions, logger);
-        BuiltinActions.install(actions);
+        BuiltinActions.install(actions, builder.targets);
 
-        MaterialResolver materials = new MaterialResolver(builder.hooks, builder.heads, logger);
-        this.items = new Items(conditions, materials, messenger, animations, logger);
+        Consumer<String> warn = message -> loader.reader().warn(message); // once per load
+
+        MaterialResolver materials = new MaterialResolver(builder.hooks, builder.heads, warn);
+        this.items = new Items(conditions, materials, messenger, animations, warn);
 
         this.inventoryMask = PlayerInventoryMask.create();
         this.inventories = new InventoryView(this, items, messenger, inventoryMask);
         this.dialogs = new DialogView(
                 this,
-                new DialogResolver(conditions, logger),
-                new DialogBuilder(messenger, items, logger),
-                builder.plugin.getName().toLowerCase(Locale.ROOT)
+                new DialogResolver(conditions, items, warn),
+                new DialogBuilder(messenger, items, () -> loader.shared().fonts(), warn),
+                builder.plugin.getName().toLowerCase(Locale.ROOT),
+                warn
         );
         this.inventoryClicks = new InventoryClickHandler(this, inventories, items, actions);
         this.dialogClicks = new DialogClickHandler(this, dialogs, actions, logger);
@@ -109,17 +116,12 @@ public final class GuiManager {
 
     public static Builder builder(JavaPlugin plugin,
                                   Messenger messenger,
-                                  AnimationManager animations) {
-        return new Builder(plugin, messenger, animations);
+                                  AnimationManager animations,
+                                  Targets targets) {
+        return new Builder(plugin, messenger, animations, targets);
     }
 
     // Opening
-
-    public void open(Player viewer,
-                     String guiId,
-                     Map<String, String> placeholders) {
-        open(viewer, guiId, placeholders, OpenOptions.DEFAULT);
-    }
 
     public void open(Player viewer,
                      String guiId,
@@ -445,22 +447,13 @@ public final class GuiManager {
     }
 
     // 'display' is what messages are written with
-    public ActionContext context(Player viewer,
-                                 GuiSession session,
-                                 String itemKey,
-                                 Map<String, String> placeholders,
-                                 Map<String, String> display,
-                                 Function<String, String> flagResolver) {
-        return new ActionContext(viewer, session, this, messenger, placeholders, display, flagResolver,
-                itemKey, logger);
-    }
 
     public ActionContext context(Player viewer,
                                  GuiSession session,
                                  String itemKey,
                                  Map<String, String> placeholders,
                                  Function<String, String> flagResolver) {
-        return context(viewer, session, itemKey, placeholders, placeholders, flagResolver);
+        return new ActionContext(viewer, session, this, placeholders, placeholders, flagResolver, itemKey);
     }
 
     // Host API
@@ -475,21 +468,14 @@ public final class GuiManager {
         return renderers.get(guiId);
     }
 
+    // fires when a clicked dynamic entry is gone by the time its screen is brought up to date
     public GuiManager onStaleClick(BiConsumer<Player, GuiSession> handler) {
-        inventoryClicks.onStaleClick(handler);
+        this.staleClickHandler = handler;
         return this;
     }
 
-    private volatile Function<String, List<Player>> recipients =
-            token -> Optional.ofNullable(Bukkit.getPlayerExact(token)).stream().toList();
-
-    public GuiManager recipientsBy(Function<String, List<Player>> recipients) {
-        this.recipients = recipients;
-        return this;
-    }
-
-    public List<Player> recipients(String token) {
-        return recipients.apply(token);
+    public void staleClick(Player viewer, GuiSession session) {
+        staleClickHandler.accept(viewer, session);
     }
 
     public boolean reload() {
@@ -529,6 +515,14 @@ public final class GuiManager {
         return loader.reader();
     }
 
+    public Messenger messenger() {
+        return messenger;
+    }
+
+    public Logger logger() {
+        return logger;
+    }
+
     public Actions actions() {
         return actions;
     }
@@ -566,6 +560,7 @@ public final class GuiManager {
         private final JavaPlugin plugin;
         private final Messenger messenger;
         private final AnimationManager animations;
+        private final Targets targets;
 
         private MaterialResolver.HookResolver hooks = MaterialResolver.HookResolver.NONE;
         private MaterialResolver.HeadResolver heads = MaterialResolver.HeadResolver.NONE;
@@ -575,10 +570,11 @@ public final class GuiManager {
                 seconds -> String.valueOf(Math.max(1L, (long) Math.ceil(seconds)));
         private Set<String> layoutReplaceKeys = Set.of();
 
-        private Builder(JavaPlugin plugin, Messenger messenger, AnimationManager animations) {
+        private Builder(JavaPlugin plugin, Messenger messenger, AnimationManager animations, Targets targets) {
             this.plugin = plugin;
             this.messenger = messenger;
             this.animations = animations;
+            this.targets = targets;
             this.dialogSupport = new DialogClientSupport(plugin.getLogger());
         }
 

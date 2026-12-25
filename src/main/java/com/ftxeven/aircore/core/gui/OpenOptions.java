@@ -3,7 +3,7 @@ package com.ftxeven.aircore.core.gui;
 import com.ftxeven.aircore.core.gui.nav.BackLink;
 import com.ftxeven.aircore.core.gui.nav.ScreenKey;
 import com.ftxeven.aircore.core.gui.nav.ScreenState;
-import com.ftxeven.aircore.core.gui.render.Lines;
+import com.ftxeven.aircore.core.message.Lines;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.LinkedHashMap;
@@ -62,14 +62,6 @@ public record OpenOptions(Function<String, String> flagResolver,
         attrs.putAll(extra);
 
         return new OpenOptions(flagResolver, attrs, Kind.NAVIGATE, ancestorChain);
-    }
-
-    public static OpenOptions forScreen(Function<String, String> flagResolver,
-                                        ScreenKey screen,
-                                        ScreenState state,
-                                        @Nullable BackLink navBack,
-                                        List<String> ancestorChain) {
-        return forScreen(flagResolver, screen, state, navBack, ancestorChain, Map.of());
     }
 
     public enum Kind {
