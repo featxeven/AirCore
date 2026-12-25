@@ -11,6 +11,7 @@ import net.kyori.adventure.key.Key;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -67,9 +68,18 @@ public final class DialogClickHandler {
     private @Nullable Answer accept(Player viewer,
                                     GuiSession session,
                                     ResolvedDialog shown,
-                                    DialogView.ClickId click,
+                                    DialogView.ClickId id,
                                     @Nullable DialogResponseView response) {
-        Map<String, String> values = shown.read(response);
+        ResolvedDialog.Click clicked = shown.click(id.id());
+
+        if (clicked == null) {
+            return null;
+        }
+
+        // a canvas is clicked as text, which brings nothing of what the inputs hold: the last known values stand
+        Map<String, String> values = clicked instanceof ResolvedDialog.Layer
+                ? session.dialog().values()
+                : shown.read(response);
 
         if (values == null) {
             return null;
@@ -78,19 +88,19 @@ public final class DialogClickHandler {
         // From here on a [refresh] keeps what was typed
         session.dialog().values(values);
 
-        // settled against what was just submitted: a priority tier can stop showing the button
+        // settled against what was just submitted: a priority tier can stop showing what was clicked
         manager.prepare(viewer, session);
 
         ResolvedDialog current = dialogs.resolve(viewer, session, values, Map.of());
-        ResolvedDialog.Button button = current != null ? current.button(click.button()) : null;
+        ResolvedDialog.Click click = current != null ? current.click(id.id()) : null;
 
-        if (button == null) {
+        if (click == null) {
             dialogs.show(viewer, session, values, Map.of());
             return null;
         }
 
         // The rules are the ones the player saw: they were settled when the dialog was shown.
-        if (button.validate()) {
+        if (click.validate()) {
             Map<String, String> errors = shown.errors(values);
 
             if (!errors.isEmpty()) {
@@ -99,7 +109,7 @@ public final class DialogClickHandler {
             }
         }
 
-        if (manager.coolingDown(viewer, session, cooldownKey(shown, button), button.cooldown(), button.cooldownMessage())) {
+        if (manager.coolingDown(viewer, session, cooldownKey(shown, click), click.cooldown(), click.cooldownMessage())) {
             if (shown.afterAction() != GuiSettings.Dialog.AfterAction.NONE) {
                 dialogs.show(viewer, session, values, Map.of());
             }
@@ -107,25 +117,30 @@ public final class DialogClickHandler {
             return null;
         }
 
-        return new Answer(shown, current, button, click.exit(), click.generation());
+        return new Answer(shown, current, click, id.exit(), id.generation());
     }
 
     private void run(Player viewer,
                      GuiSession session,
                      Answer answer) {
         ResolvedDialog current = answer.current();
-        ResolvedDialog.Button button = answer.button();
+        ResolvedDialog.Click click = answer.click();
+
+        Map<String, String> placeholders = new LinkedHashMap<>(current.placeholders());
+        placeholders.putAll(click.vars());
+        Map<String, String> display = new LinkedHashMap<>(current.display());
+        display.putAll(click.vars());
 
         ActionContext context = manager.context(
                 viewer,
                 session,
-                "<button:" + button.name() + ">",
-                current.placeholders(),
-                current.display(),
+                "<click:" + click.name() + ">",
+                placeholders,
+                display,
                 current.flagResolver()
         );
 
-        CompletableFuture<Void> done = actions.start(button.actions(), context);
+        CompletableFuture<Void> done = actions.start(click.actions(), context);
 
         if (done.isDone()) {
             conclude(viewer, session, answer);
@@ -146,7 +161,7 @@ public final class DialogClickHandler {
 
         Scheduler.runEntityLater(viewer, () -> {
             if (!concluded.get()) {
-                logger.warning("The actions of button '" + button.name() + "' in GUI '" + answer.shown().guiId()
+                logger.warning("The actions of '" + click.name() + "' in GUI '" + answer.shown().guiId()
                         + "' took longer than dialog.action-timeout (" + timeout + " ticks), carrying on without them");
                 finish.run();
             }
@@ -179,16 +194,16 @@ public final class DialogClickHandler {
         }
     }
 
-    // tracked per player, GUI and button
+    // tracked per player, GUI and button or layer
     private static String cooldownKey(ResolvedDialog shown,
-                                      ResolvedDialog.Button button) {
-        return "dialog:" + shown.guiId() + ":" + button.name();
+                                      ResolvedDialog.Click click) {
+        return "dialog:" + shown.guiId() + ":" + click.name();
     }
 
     // 'shown' is the dialog the player clicked in, 'current' the same dialog settled against what they submitted
     private record Answer(ResolvedDialog shown,
                           ResolvedDialog current,
-                          ResolvedDialog.Button button,
+                          ResolvedDialog.Click click,
                           boolean exit,
                           long generation
     ) {

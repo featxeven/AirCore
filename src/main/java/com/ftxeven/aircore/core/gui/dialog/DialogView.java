@@ -7,18 +7,20 @@ import com.ftxeven.aircore.core.gui.render.DynamicRenderer;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import net.kyori.adventure.key.Key;
+import net.kyori.adventure.nbt.api.BinaryTagHolder;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
-// The DIALOG renderer. Every showing of a session's dialog gets a generation, which its buttons carry back as
-// '<namespace>:dialog/<generation>/<button>', so clicks from a replaced dialog can be ignored
+// The DIALOG renderer. Every showing of a session's dialog gets a generation, which its clicks carry back as
+// '<namespace>:dialog/<generation>/<id>', so clicks from a replaced dialog can be ignored
 public final class DialogView implements ScreenView {
 
     private static final String CLICK_PREFIX = "dialog/";
-    private static final String EXIT = "exit";
 
     private final GuiManager manager;
     private final DialogResolver resolver;
@@ -141,13 +143,28 @@ public final class DialogView implements ScreenView {
     // Click keys
 
     private DialogBuilder.ClickRoute keyed(long generation) {
-        return (dialog, button) -> button.reported()
-                ? DialogAction.customClick(clickKey(generation, button.index()), null)
-                : null;
+        return new DialogBuilder.ClickRoute() {
+            @Override
+            public @Nullable DialogAction route(ResolvedDialog dialog,
+                                                ResolvedDialog.Button button) {
+                return button.reported()
+                        ? DialogAction.customClick(clickKey(generation, button.id()), null)
+                        : null;
+            }
+
+            @Override
+            public Component clickable(Component drawn,
+                                       ResolvedDialog.Layer layer) {
+                return layer.actions().isEmpty()
+                        ? drawn
+                        : drawn.clickEvent(ClickEvent.custom(
+                        clickKey(generation, layer.id()), BinaryTagHolder.binaryTagHolder("{}")));
+            }
+        };
     }
 
-    private Key clickKey(long generation, int button) {
-        return Key.key(namespace, CLICK_PREFIX + generation + "/" + (button < 0 ? EXIT : String.valueOf(button)));
+    private Key clickKey(long generation, String id) {
+        return Key.key(namespace, CLICK_PREFIX + generation + "/" + id);
     }
 
     // null for a key that isn't one of this view's.
@@ -163,26 +180,18 @@ public final class DialogView implements ScreenView {
         }
 
         try {
-            long generation = Long.parseLong(parts[0]);
-
-            if (parts[1].equals(EXIT)) {
-                return new ClickId(generation, -1);
-            }
-
-            int button = Integer.parseInt(parts[1]);
-
-            return button >= 0 ? new ClickId(generation, button) : null;
+            return new ClickId(Long.parseLong(parts[0]), parts[1]);
         } catch (NumberFormatException e) {
             return null;
         }
     }
 
-    // 'button' is the position among the dialog's 'buttons', -1 for 'exit'.
+    // 'id' is that of a footer button or a canvas layer
     public record ClickId(long generation,
-                          int button) {
+                          String id) {
 
         public boolean exit() {
-            return button < 0;
+            return id.equals(ResolvedDialog.Button.EXIT);
         }
     }
 }

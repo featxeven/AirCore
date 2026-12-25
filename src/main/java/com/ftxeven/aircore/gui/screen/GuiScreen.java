@@ -81,8 +81,8 @@ public abstract class GuiScreen implements DynamicRenderer {
     protected static void place(GuiSession session,
                                 int slot,
                                 @Nullable ItemStack item) {
-        if (item != null && !item.getType().isAir() && session.canvas().contains(slot)) {
-            session.canvas().set(slot, item.clone());
+        if (item != null && !item.getType().isAir() && session.surface().contains(slot)) {
+            session.surface().set(slot, item.clone());
             session.claim(slot);
         }
     }

@@ -82,7 +82,7 @@ public final class InventoryClickHandler {
             return;
         }
 
-        int size = session.canvas().getInventory().getSize();
+        int size = session.surface().getInventory().getSize();
 
         if (event.getRawSlots().stream().noneMatch(slot -> slot < size)) {
             return;
@@ -122,7 +122,7 @@ public final class InventoryClickHandler {
 
     // a GUI that hides the player's inventory has nothing to trade items with
     private static @Nullable LiveContainer liveContainer(GuiSession session) {
-        return session.canvas().hidesPlayerInventory() ? null : session.liveContainer();
+        return session.surface().hidesPlayerInventory() ? null : session.liveContainer();
     }
 
     // Configured items and dynamic entries
@@ -132,14 +132,14 @@ public final class InventoryClickHandler {
                        GuiSession session) {
         event.setCancelled(true);
 
-        if (session.canvas().hidesPlayerInventory()) {
+        if (session.surface().hidesPlayerInventory()) {
             inventories.resync(viewer);
         }
 
-        // raw slots run on into the player's inventory, which is part of the canvas only while hidden
+        // raw slots run on into the player's inventory, which is part of the surface only while hidden
         int slot = event.getRawSlot();
 
-        if (!session.canvas().contains(slot)) {
+        if (!session.surface().contains(slot)) {
             return;
         }
 
@@ -214,7 +214,7 @@ public final class InventoryClickHandler {
                            Player viewer,
                            GuiSession session,
                            LiveContainer live) {
-        Inventory top = session.canvas().getInventory();
+        Inventory top = session.surface().getInventory();
 
         if (event.getClick() == ClickType.DOUBLE_CLICK && collectsLocked(top, live, event.getCursor())) {
             event.setCancelled(true);

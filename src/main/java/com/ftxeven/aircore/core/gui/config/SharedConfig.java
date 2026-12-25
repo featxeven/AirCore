@@ -27,6 +27,7 @@ public record SharedConfig(GuiSettings defaults,
         ITEM("item-templates", "item", ItemConfig.KEYS),
         DIALOG("dialog-templates", "dialog", DialogConfig.KEYS),
         BODY("body-templates", "body entry", Schemas.BodyFields.KEYS),
+        LAYER("layer-templates", "layer", Schemas.LayerFields.SCHEMA.keys()),
         INPUT("input-templates", "input", Schemas.InputFields.SCHEMA.keys()),
         BUTTON("button-templates", "button", Schemas.ButtonFields.SCHEMA.keys());
 

@@ -7,6 +7,7 @@ import com.ftxeven.aircore.core.gui.config.GuiSettings;
 import com.ftxeven.aircore.core.gui.inventory.RenderEntry;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Function;
 
@@ -34,13 +35,20 @@ public record DialogSource(String guiId,
         GuiConfig definition = session.definition();
         DialogConfig config = definition.dialog();
 
-        return config == null
-                ? null
-                : new DialogSource(
+        if (config == null) {
+            return null;
+        }
+
+        Map<String, String> placeholders = new LinkedHashMap<>(session.placeholders());
+
+        config.state().keySet().forEach(key -> placeholders.put("state_" + key,
+                config.state(key, session.attribute(DialogConfig.stateAttribute(key), String.class))));
+
+        return new DialogSource(
                 definition.id(),
                 config,
                 definition.settings().dialog(),
-                session.placeholders(),
+                placeholders,
                 session.openTick(),
                 session.flagResolver(),
                 entries

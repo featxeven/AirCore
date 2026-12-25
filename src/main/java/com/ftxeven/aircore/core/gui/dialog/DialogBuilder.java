@@ -34,8 +34,12 @@ import java.util.logging.Logger;
 // the counterpart of Items#build: turns a ResolvedDialog into what the client is sent
 public final class DialogBuilder {
 
+    private static final int MAX_BODY_WIDTH = 1024;
+    private static final int CANVAS_SLACK = 16; // keeps the client from wrapping a canvas line
+
     private final Messenger messenger;
     private final Items items;
+    private final CanvasRenderer canvases;
     private final Logger logger;
 
     public DialogBuilder(Messenger messenger,
@@ -43,6 +47,7 @@ public final class DialogBuilder {
                          Logger logger) {
         this.messenger = messenger;
         this.items = items;
+        this.canvases = new CanvasRenderer(messenger, logger);
         this.logger = logger;
     }
 
@@ -52,6 +57,12 @@ public final class DialogBuilder {
         // the action of 'button' in 'dialog', or null when a click on it needn't reach the server
         @Nullable DialogAction route(ResolvedDialog dialog,
                                      ResolvedDialog.Button button);
+
+        // 'drawn' with the click of a canvas layer on it. Left alone where canvases only show
+        default Component clickable(Component drawn,
+                                    ResolvedDialog.Layer layer) {
+            return drawn;
+        }
     }
 
     // Null when the dialog can't be shown as it is: a priority tier hid buttons, and what is left doesn't fit the
@@ -70,7 +81,7 @@ public final class DialogBuilder {
                 .canCloseWithEscape(resolved.canClose())
                 .pause(false)
                 .afterAction(afterAction(resolved.afterAction()))
-                .body(body(viewer, source, resolved))
+                .body(body(viewer, source, resolved, route))
                 .inputs(inputs(viewer, resolved))
                 .build();
 
@@ -122,7 +133,8 @@ public final class DialogBuilder {
 
     private List<DialogBody> body(Player viewer,
                                   DialogSource source,
-                                  ResolvedDialog resolved) {
+                                  ResolvedDialog resolved,
+                                  ClickRoute route) {
         List<DialogBody> body = new ArrayList<>(resolved.body().size());
 
         for (Body entry : resolved.body()) {
@@ -141,6 +153,9 @@ public final class DialogBuilder {
                         body.add(built);
                     }
                 }
+                case Body.Canvas canvas -> body.add(DialogBody.plainMessage(
+                        canvases.render(viewer, resolved, canvas, route),
+                        Math.min(MAX_BODY_WIDTH, canvas.width() + CANVAS_SLACK)));
             }
         }
 

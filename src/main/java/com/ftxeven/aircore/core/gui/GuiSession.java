@@ -4,7 +4,7 @@ import com.ftxeven.aircore.core.gui.config.GuiConfig;
 import com.ftxeven.aircore.core.gui.config.GuiSettings;
 import com.ftxeven.aircore.core.gui.config.ItemConfig;
 import com.ftxeven.aircore.core.gui.dialog.DialogState;
-import com.ftxeven.aircore.core.gui.inventory.Canvas;
+import com.ftxeven.aircore.core.gui.inventory.Surface;
 import com.ftxeven.aircore.core.gui.inventory.LiveContainer;
 import com.ftxeven.aircore.core.gui.nav.BackLink;
 import com.ftxeven.aircore.core.gui.nav.ScreenKey;
@@ -45,7 +45,7 @@ public final class GuiSession {
     private final GuiSettings.Renderer renderer;
     private GuiConfig shown;
     private int shownPage = -1;
-    private Canvas canvas;
+    private Surface surface;
     private @Nullable Component title;
     private final DialogState dialog = new DialogState();
     private final Map<String, String> placeholders;
@@ -89,8 +89,8 @@ public final class GuiSession {
         return renderer;
     }
 
-    public void canvas(Canvas canvas) {
-        this.canvas = canvas;
+    public void surface(Surface surface) {
+        this.surface = surface;
     }
 
     // the title the client is showing
@@ -199,13 +199,13 @@ public final class GuiSession {
         return baseDefinition;
     }
 
-    public Canvas canvas() {
-        return canvas;
+    public Surface surface() {
+        return surface;
     }
 
     // whether 'inventory' is the window this session is drawn on
     public boolean owns(Inventory inventory) {
-        return canvas != null && canvas.getInventory().equals(inventory);
+        return surface != null && surface.getInventory().equals(inventory);
     }
 
     public Map<String, String> placeholders() {

@@ -1,7 +1,7 @@
 package com.ftxeven.aircore.gui.container;
 
 import com.ftxeven.aircore.core.gui.GuiSession;
-import com.ftxeven.aircore.core.gui.inventory.Canvas;
+import com.ftxeven.aircore.core.gui.inventory.Surface;
 import com.ftxeven.aircore.core.gui.inventory.LiveContainer;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -20,7 +20,7 @@ public abstract class SlotContainer implements LiveContainer {
     private final List<Integer> slots; // in the order a shift-click fills them
     private final ItemStack[] items; // what each slot holds, by position in 'slots'
     private final Map<Integer, ItemStack> background = new HashMap<>(); // what an empty slot shows, by slot
-    private @Nullable Canvas painted;
+    private @Nullable Surface painted;
 
     protected SlotContainer(Collection<Integer> slots) {
         this.slots = List.copyOf(slots);
@@ -29,14 +29,14 @@ public abstract class SlotContainer implements LiveContainer {
 
     // draws what is held over what the file drew there. Only called from a screen's 'render'
     public final void paint(GuiSession session) {
-        Canvas canvas = session.canvas();
-        painted = canvas;
+        Surface surface = session.surface();
+        painted = surface;
 
         for (int i = 0; i < slots.size(); i++) {
             int slot = slots.get(i);
 
-            if (inWindow(canvas, slot)) {
-                background.put(slot, copy(canvas.getInventory().getItem(slot)));
+            if (inWindow(surface, slot)) {
+                background.put(slot, copy(surface.getInventory().getItem(slot)));
                 show(session, i);
             }
         }
@@ -112,10 +112,10 @@ public abstract class SlotContainer implements LiveContainer {
 
     @Override
     public final void reconcile(GuiSession session) {
-        Canvas canvas = painted;
+        Surface surface = painted;
 
         // nothing to read back from a window this never drew on, such as a dialog's
-        if (canvas == null || canvas != session.canvas()) {
+        if (surface == null || surface != session.surface()) {
             return;
         }
 
@@ -124,11 +124,11 @@ public abstract class SlotContainer implements LiveContainer {
         for (int i = 0; i < slots.size(); i++) {
             int slot = slots.get(i);
 
-            if (!inWindow(canvas, slot)) {
+            if (!inWindow(surface, slot)) {
                 continue;
             }
 
-            ItemStack shown = copy(canvas.getInventory().getItem(slot));
+            ItemStack shown = copy(surface.getInventory().getItem(slot));
             ItemStack current = items[i] == null && Objects.equals(shown, background.get(slot)) ? null : shown;
 
             if (!Objects.equals(current, items[i])) {
@@ -183,20 +183,20 @@ public abstract class SlotContainer implements LiveContainer {
 
     private void show(GuiSession session,
                       int index) {
-        Canvas canvas = painted;
+        Surface surface = painted;
         int slot = slots.get(index);
 
-        if (canvas == null || canvas != session.canvas() || !inWindow(canvas, slot)) {
+        if (surface == null || surface != session.surface() || !inWindow(surface, slot)) {
             return;
         }
 
-        canvas.getInventory().setItem(slot, copy(items[index] != null ? items[index] : background.get(slot)));
+        surface.getInventory().setItem(slot, copy(items[index] != null ? items[index] : background.get(slot)));
         session.claim(slot);
     }
 
-    private static boolean inWindow(Canvas canvas,
+    private static boolean inWindow(Surface surface,
                                     int slot) {
-        return slot < canvas.getInventory().getSize();
+        return slot < surface.getInventory().getSize();
     }
 
     private static boolean isEmpty(@Nullable ItemStack item) {

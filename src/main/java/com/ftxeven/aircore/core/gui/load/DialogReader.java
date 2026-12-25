@@ -7,6 +7,7 @@ import com.ftxeven.aircore.core.gui.config.Schemas.BodyFields;
 import com.ftxeven.aircore.core.gui.config.Schemas.ButtonFields;
 import com.ftxeven.aircore.core.gui.config.Schemas.InputFields;
 import com.ftxeven.aircore.core.gui.config.Schemas.ItemFields;
+import com.ftxeven.aircore.core.gui.config.Schemas.LayerFields;
 import com.ftxeven.aircore.core.gui.config.SharedConfig.TemplateKind;
 import com.ftxeven.aircore.core.gui.render.Lines;
 import org.bukkit.configuration.ConfigurationSection;
@@ -56,8 +57,8 @@ public final class DialogReader {
         });
     }
 
-    private static boolean leaves(Tiered button) {
-        return button.variants().stream()
+    private static boolean leaves(Tiered clickable) {
+        return clickable.variants().stream()
                 .flatMap(shape -> shape.get(ButtonFields.ACTIONS, List.<String>of()).stream())
                 .anyMatch(line -> LEAVES.matcher(Lines.strip(line.trim()).trim()).find());
     }
@@ -85,6 +86,7 @@ public final class DialogReader {
                 return null;
             }
 
+            Map<String, List<String>> state = readState(dialog);
             Map<String, Body> body = readNamed(dialog, "body", this::readBody);
             Map<String, Input> inputs = readNamed(dialog, "inputs", this::readInput);
             Map<String, Tiered> buttons = readNamed(dialog, "buttons",
@@ -94,11 +96,11 @@ public final class DialogReader {
             checkButtonCount(type, buttons);
             checkTexts(body, inputs, buttons, exit);
             checkElevated(inputs, buttons, exit);
-            checkEscape(buttons, exit);
+            checkEscape(body, buttons, exit);
 
             return reader.errors() > baseline
                     ? null
-                    : new DialogConfig(type, readColumns(dialog), body, inputs, buttons, exit);
+                    : new DialogConfig(type, readColumns(dialog), state, body, inputs, buttons, exit);
         }
 
         // Shape
@@ -133,7 +135,27 @@ public final class DialogReader {
             return DialogConfig.DEFAULT_COLUMNS;
         }
 
-        // 'body', 'inputs' and 'buttons': a map of named entries, each of them a map
+        // 'state': the values each key can take, the first being where it starts
+        private Map<String, List<String>> readState(ConfigurationSection dialog) {
+            Map<String, List<String>> state = new LinkedHashMap<>();
+            ConfigurationSection sec = reader.sections().map(dialog, "state", context);
+
+            if (sec != null) {
+                for (String key : sec.getKeys(false)) {
+                    List<String> values = sec.getStringList(key);
+
+                    if (values.isEmpty()) {
+                        reader.fail(context + ": 'state." + key + "' needs a list of values");
+                    } else {
+                        state.put(key.toLowerCase(Locale.ROOT), List.copyOf(values));
+                    }
+                }
+            }
+
+            return state;
+        }
+
+        // 'body', 'inputs', 'buttons' and 'layers': a map of named entries, each of them a map
         private <T> Map<String, T> readNamed(ConfigurationSection dialog,
                                              String key,
                                              BiFunction<ConfigurationSection, String, T> read) {
@@ -178,7 +200,11 @@ public final class DialogReader {
                 return null;
             }
 
-            Schema schema = type == BodyType.TEXT ? BodyFields.TEXT_SCHEMA : BodyFields.ITEM_SCHEMA;
+            Schema schema = switch (type) {
+                case TEXT -> BodyFields.TEXT_SCHEMA;
+                case ITEM -> BodyFields.ITEM_SCHEMA;
+                case CANVAS -> BodyFields.CANVAS_SCHEMA;
+            };
 
             reader.sections().warnUnknown(resolved, schema.keys(), label);
 
@@ -194,7 +220,31 @@ public final class DialogReader {
                 reader.fail(label + " is an ITEM entry without 'material' or 'source'");
             }
 
-            return new Body(type, tiered);
+            if (type == BodyType.CANVAS && tiered.base().get(BodyFields.SIZE) == null) {
+                reader.fail(label + " is a CANVAS without 'size'");
+            }
+
+            return new Body(type, tiered, type == BodyType.CANVAS ? readLayers(resolved, label) : Map.of());
+        }
+
+        private Map<String, Layer> readLayers(ConfigurationSection parent,
+                                              String owner) {
+            return readNamed(parent, "layers", (entry, name) -> readLayer(entry, owner + " layer '" + name + "'"));
+        }
+
+        private Layer readLayer(ConfigurationSection entry,
+                                String label) {
+            ConfigurationSection resolved = reader.extend(entry, TemplateKind.LAYER, label);
+
+            reader.sections().warnUnknown(resolved, LayerFields.SCHEMA.keys(), label);
+
+            Tiered tiered = reader.tiered(resolved, TemplateKind.LAYER, LayerFields.SCHEMA, label);
+
+            for (Props shape : tiered.variants()) {
+                checkLayer(shape, label);
+            }
+
+            return new Layer(tiered, readLayers(resolved, label));
         }
 
         private @Nullable Input readInput(ConfigurationSection entry,
@@ -260,6 +310,19 @@ public final class DialogReader {
         }
 
         // Checks that hold whichever tier wins
+
+        private void checkLayer(Props shape, String label) {
+            String glyph = shape.get(LayerFields.GLYPH);
+
+            if (glyph != null && !glyph.isBlank() && shape.get(BodyFields.SIZE) == null) {
+                reader.fail(label + " has a 'glyph' without 'size', which says how wide it is");
+            }
+
+            // a canvas is clicked as text, which can't bring what the inputs hold
+            if (shape.get(ButtonFields.ACTIONS, List.<String>of()).stream().anyMatch(DialogReader::mentionsInput)) {
+                reader.fail(label + " uses '%input_<key>%' in its actions, which only a button can");
+            }
+        }
 
         private void checkControl(ControlType type, Props shape, String label) {
             switch (type) {
@@ -393,6 +456,7 @@ public final class DialogReader {
             };
 
             body.values().forEach(entry -> entry.tiered().texts(true, collect));
+            body.values().stream().flatMap(Body::walk).forEach(layer -> layer.tiered().texts(true, collect));
             inputs.values().forEach(entry -> entry.tiered().texts(true, collect));
             buttons.values().forEach(entry -> entry.texts(true, collect));
 
@@ -455,11 +519,14 @@ public final class DialogReader {
         }
 
         // Without Esc, the player needs something on screen that leaves the dialog.
-        private void checkEscape(Map<String, Tiered> buttons, @Nullable Tiered exit) {
+        private void checkEscape(Map<String, Body> body,
+                                 Map<String, Tiered> buttons,
+                                 @Nullable Tiered exit) {
             if (settings.canClose()
                     || settings.afterAction() == GuiSettings.Dialog.AfterAction.CLOSE
                     || exit != null
-                    || buttons.values().stream().anyMatch(DialogReader::leaves)) {
+                    || buttons.values().stream().anyMatch(DialogReader::leaves)
+                    || body.values().stream().flatMap(Body::walk).map(Layer::tiered).anyMatch(DialogReader::leaves)) {
                 return;
             }
 

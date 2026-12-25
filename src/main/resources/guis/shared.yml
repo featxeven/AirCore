@@ -15,7 +15,7 @@ defaults:
   # INVENTORY | DIALOG
   # A GUI without a 'dialog' section is drawn as an inventory when DIALOG
   # only comes from here, so DIALOG is safe for existing GUIs.
-  # Bedrock and Java clients older than 1.21.6 always use the inventory side.
+  # Bedrock and Java clients older than 1.21.11 always use the inventory side.
   renderer: INVENTORY
 
   # --- Shared by both renderers ---
@@ -62,7 +62,7 @@ defaults:
   prompt:
     # CHAT    - player types in chat
     # SIGN    - player writes on a sign (1.20+)
-    # DIALOG  - player writes in a dialog box (1.21.6+) < recommended
+    # DIALOG  - player writes in a dialog box (1.21.11+) < recommended
     type: DIALOG
     # Input method for clients that cannot show dialogs
     # (only used when prompt.type is DIALOG). CHAT or SIGN.

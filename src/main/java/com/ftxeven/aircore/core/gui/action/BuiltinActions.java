@@ -2,9 +2,13 @@ package com.ftxeven.aircore.core.gui.action;
 
 import com.ftxeven.aircore.core.action.CommonActions;
 import com.ftxeven.aircore.core.gui.GuiSession;
+import com.ftxeven.aircore.core.gui.config.DialogConfig;
 import com.ftxeven.aircore.core.gui.config.GuiSettings;
 import com.ftxeven.aircore.core.gui.nav.Navigation;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 // the actions every GUI has. A plugin adds its own to the same Actions
@@ -21,6 +25,7 @@ public final class BuiltinActions {
                 .register("refresh", (ctx, args) -> ctx.manager().refresh(ctx.viewer()))
                 .register("back", BuiltinActions::back)
                 .register("page", BuiltinActions::page)
+                .register("state", state())
                 .register("open", BuiltinActions::open);
     }
 
@@ -61,6 +66,23 @@ public final class BuiltinActions {
             session.page(next);
             ctx.manager().refresh(ctx.viewer());
         }
+    }
+
+    // [state] by:<key> to:<value|next|previous|first|last|N>, over what a dialog declares under 'dialog.state'
+    private static Action state() {
+        return new CyclerAction("state") {
+            @Override
+            protected String attributeFor(String key) {
+                return DialogConfig.stateAttribute(key.toLowerCase(Locale.ROOT));
+            }
+
+            @Override
+            protected @Nullable List<String> optionsFor(GuiSession session, String key) {
+                DialogConfig dialog = session.definition().dialog();
+
+                return dialog != null ? dialog.state().get(key.toLowerCase(Locale.ROOT)) : null;
+            }
+        };
     }
 
     // [open] gui:<id> <optional params>

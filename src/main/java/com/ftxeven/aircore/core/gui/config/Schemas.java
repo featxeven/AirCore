@@ -19,8 +19,8 @@ import java.util.regex.PatternSyntaxException;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-// every configurable field of an item, a dialog body entry, an input and a button, declared once. A field says its
-// key, its type and how it is read
+// every configurable field of an item, a dialog body entry, a canvas layer, an input and a button, declared once.
+// A field says its key, its type and how it is read
 public final class Schemas {
 
     private Schemas() {
@@ -147,14 +147,21 @@ public final class Schemas {
         public static final Field<Boolean> HIDDEN = Field.bool("hidden");
         // the name of something the screen draws, which an ITEM entry then starts from instead of a 'material'
         public static final Field<String> SOURCE = Field.text("source");
+        // '[width, height]' of a canvas, or of a layer on one
+        public static final Field<List<String>> SIZE = Field.lines("size");
+        // the resource pack's font that a canvas, or a layer on one, draws with
+        public static final Field<String> FONT = Field.alias("font");
 
         public static final Schema TEXT_SCHEMA = Schema.of(TEXT, WIDTH, HIDDEN).typed();
         public static final Schema ITEM_SCHEMA = ItemFields.APPEARANCE
                 .plus(ITEM_WIDTH, HEIGHT, DESCRIPTION, SHOW_DECORATIONS, HIDDEN, SOURCE)
                 .typed();
+        public static final Schema CANVAS_SCHEMA = new Schema(
+                List.of(SIZE, FONT, HIDDEN), Set.of("template", "priority", "type", "layers"));
 
-        // what a body template may hold: either kind of entry can start from it
-        public static final Set<String> KEYS = Stream.concat(TEXT_SCHEMA.keys().stream(), ITEM_SCHEMA.keys().stream())
+        // what a body template may hold: any kind of entry can start from it
+        public static final Set<String> KEYS = Stream.of(TEXT_SCHEMA, ITEM_SCHEMA, CANVAS_SCHEMA)
+                .flatMap(schema -> schema.keys().stream())
                 .collect(Collectors.toUnmodifiableSet());
 
         private BodyFields() {
@@ -178,6 +185,37 @@ public final class Schemas {
                             : null,
                     reader.range(block, "width", 1, 1024, where)
             );
+        }
+    }
+
+    // one layer of a CANVAS. What it shares with body entries and buttons is declared there
+    public static final class LayerFields {
+
+        public static final Field<List<String>> AT = Field.lines("at");
+        // the character(s) of an image in the resource pack's font, as wide as 'size' says
+        public static final Field<String> GLYPH = Field.alias("glyph");
+        public static final Field<DialogConfig.Align> ALIGN = Field.custom("align", (reader, sec, key, label) ->
+                reader.sections().enumOr(sec, key, DialogConfig.Align.class, DialogConfig.Align.LEFT, key, label));
+        public static final Field<List<String>> REPEAT = Field.lines("repeat");
+        public static final Field<List<String>> GAP = Field.lines("gap");
+
+        public static final Schema SCHEMA = new Schema(List.of(
+                AT,
+                BodyFields.SIZE,
+                GLYPH,
+                BodyFields.TEXT,
+                ALIGN,
+                BodyFields.FONT,
+                REPEAT,
+                GAP,
+                ButtonFields.TOOLTIP,
+                ButtonFields.ACTIONS,
+                ButtonFields.COOLDOWN,
+                ButtonFields.COOLDOWN_MESSAGE,
+                ButtonFields.HIDDEN
+        ), Set.of("template", "priority", "layers"));
+
+        private LayerFields() {
         }
     }
 

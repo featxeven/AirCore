@@ -11,6 +11,7 @@ import java.math.RoundingMode;
 import java.util.*;
 import java.util.function.Function;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 // A dialog as it stands at one moment: what is shown (priority and hidden settled, placeholders and input values
 // worked out) and the rules each input applies to whatever comes back for it
@@ -47,20 +48,14 @@ public record ResolvedDialog(String guiId,
         return Collections.unmodifiableMap(new LinkedHashMap<>(map));
     }
 
-    // The button shown at this position of the dialog's 'buttons' (-1 is the 'exit' button), or null when it is
-    // not shown right now
-    public @Nullable Button button(int index) {
-        if (index < 0) {
-            return exit;
-        }
-
-        for (Button button : buttons) {
-            if (button.index() == index) {
-                return button;
-            }
-        }
-
-        return null;
+    // The button or canvas layer a click came from, or null when it is not shown right now
+    public @Nullable Click click(String id) {
+        return Stream.concat(
+                        Stream.concat(buttons.stream(), Stream.ofNullable(exit)),
+                        body.stream().flatMap(Body::clicks))
+                .filter(click -> click.id().equals(id))
+                .findFirst()
+                .orElse(null);
     }
 
     // What the client answered, as the value each input of this dialog now holds, by key
@@ -95,11 +90,41 @@ public record ResolvedDialog(String guiId,
         return errors;
     }
 
+    // Clicks
+
+    // what a click on the dialog runs: a footer button's, or a canvas layer's
+    public sealed interface Click {
+
+        String id();
+
+        String name();
+
+        List<String> actions();
+
+        double cooldown();
+
+        @Nullable String cooldownMessage();
+
+        default boolean validate() {
+            return false;
+        }
+
+        // the placeholders of its own copy, on top of the dialog's
+        default Map<String, String> vars() {
+            return Map.of();
+        }
+    }
+
     // Body
 
     public sealed interface Body {
 
         String name();
+
+        // what can be clicked inside the entry itself
+        default Stream<Click> clicks() {
+            return Stream.empty();
+        }
 
         record Text(String name,
                     List<String> lines,
@@ -117,9 +142,53 @@ public record ResolvedDialog(String guiId,
         ) implements Body {
         }
 
+        // 'layers' are in the order they are painted
+        record Canvas(String name,
+                      int width,
+                      int height,
+                      String font,
+                      List<Layer> layers
+        ) implements Body {
+            public Canvas {
+                layers = List.copyOf(layers);
+            }
+
+            @Override
+            public Stream<Click> clicks() {
+                return layers.stream()
+                        .filter(layer -> !layer.actions().isEmpty())
+                        .map(Click.class::cast);
+            }
+        }
+
         record Description(List<String> lines,
                            int width
         ) {
+        }
+    }
+
+    // one thing painted on a canvas, at its place on it
+    public record Layer(String id,
+                        String name,
+                        int x,
+                        int y,
+                        int width,
+                        int height,
+                        @Nullable String glyph,
+                        List<String> text,
+                        DialogConfig.Align align,
+                        @Nullable String font,
+                        List<String> tooltip,
+                        List<String> actions,
+                        double cooldown,
+                        @Nullable String cooldownMessage,
+                        Map<String, String> vars
+    ) implements Click {
+        public Layer {
+            text = List.copyOf(text);
+            tooltip = List.copyOf(tooltip);
+            actions = List.copyOf(actions);
+            vars = Map.copyOf(vars);
         }
     }
 
@@ -356,8 +425,8 @@ public record ResolvedDialog(String guiId,
 
     // Buttons
 
-    public record Button(String name,
-                         int index,
+    public record Button(String id,
+                         String name,
                          String label,
                          List<String> tooltip,
                          int width,
@@ -368,7 +437,9 @@ public record ResolvedDialog(String guiId,
                          boolean validate,
                          double cooldown,
                          @Nullable String cooldownMessage
-    ) {
+    ) implements Click {
+        public static final String EXIT = "exit";
+
         public Button {
             tooltip = List.copyOf(tooltip);
             actions = List.copyOf(actions);
@@ -382,7 +453,7 @@ public record ResolvedDialog(String guiId,
         // whether a click has to reach the server. A button with nothing to run, check or time just leaves it to
         // 'after-action'. 'exit' always reports, because the dialog closes once its actions are done
         public boolean reported() {
-            return !clientSide() && (index < 0 || !actions.isEmpty() || validate || cooldown > 0);
+            return !clientSide() && (id.equals(EXIT) || !actions.isEmpty() || validate || cooldown > 0);
         }
     }
 }
