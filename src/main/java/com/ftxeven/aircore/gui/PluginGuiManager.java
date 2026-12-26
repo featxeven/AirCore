@@ -1,5 +1,7 @@
 package com.ftxeven.aircore.gui;
 
+import com.ftxeven.aircore.command.Feedback;
+import com.ftxeven.aircore.command.player.PlayerLookup;
 import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.core.animation.AnimationManager;
 import com.ftxeven.aircore.core.command.argument.Targets;
@@ -29,9 +31,8 @@ import com.ftxeven.aircore.service.ServiceManager;
 import com.ftxeven.aircore.service.holding.HoldingKind;
 import com.ftxeven.aircore.service.inventory.InventoryHandle;
 import com.ftxeven.aircore.service.inventory.InventoryKind;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import com.ftxeven.aircore.util.TimeFormatter;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.Nullable;
@@ -74,7 +75,12 @@ public final class PluginGuiManager {
                                                     ServiceManager services,
                                                     ModuleManager modules,
                                                     AnimationManager animations) {
-        GuiManager guis = GuiManager.builder(plugin, messenger, animations)
+        Targets targets = new Targets(
+                new PlayerLookup(services.profiles(), configs::main),
+                () -> configs.commands().selectors(),
+                new Feedback(configs, messenger, services));
+
+        GuiManager guis = GuiManager.builder(plugin, messenger, animations, targets)
                 .hooks(hooks)
                 .heads(new PlayerHeadResolver(services.profiles()))
                 .players(name -> services.profiles().findByName(name).map(PlayerProfile::uuid).orElse(null))
@@ -91,11 +97,6 @@ public final class PluginGuiManager {
 
         guis.onStaleClick((viewer, session) -> messenger.send(viewer,
                 Message.of(configs.lang().get("errors.general.stale-entry"), session.placeholders())));
-
-        guis.recipientsBy(token -> token.equalsIgnoreCase(
-                configs.commands().selectors().get(Targets.Selector.ALL))
-                ? List.copyOf(Bukkit.getOnlinePlayers())
-                : Optional.ofNullable(Bukkit.getPlayerExact(token)).stream().toList());
 
         PluginGuiManager manager = new PluginGuiManager(
                 guis, configs, services, modules, messenger, plugin.getLogger());

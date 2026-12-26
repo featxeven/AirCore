@@ -5,7 +5,7 @@ import com.ftxeven.aircore.core.command.CommandDispatcher;
 import com.ftxeven.aircore.core.message.Messenger;
 import com.ftxeven.aircore.core.message.Messenger.Message;
 import com.ftxeven.aircore.service.ServiceManager;
-import com.ftxeven.aircore.util.Placeholders;
+import com.ftxeven.aircore.core.message.Placeholders;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;

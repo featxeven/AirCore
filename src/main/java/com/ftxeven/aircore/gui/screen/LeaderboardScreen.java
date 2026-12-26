@@ -27,6 +27,8 @@ import java.util.Objects;
 // A ranked list, whole or searched
 public final class LeaderboardScreen extends GuiScreen {
 
+    private static final String ENTRY_LIST = "entry";
+
     private final boolean search;
 
     private LeaderboardScreen(PluginGuiManager guis, boolean search) {
@@ -74,13 +76,13 @@ public final class LeaderboardScreen extends GuiScreen {
         GuiPlaceholders.formatBoard(session.placeholders(), configs, ranking, board,
                 viewer.getUniqueId(), modules.economy());
 
-        int pageSize = layout.slots(Area.ENTRY).size();
+        int size = pageSize(session, ENTRY_LIST, Area.ENTRY);
 
-        if (pageSize == 0) {
+        if (size == 0) {
             return;
         }
 
-        PageResult<Entry> page = PageResult.of(matching(ranking, query), session.page(), pageSize);
+        PageResult<Entry> page = PageResult.of(matching(ranking, query), session.page(), size);
 
         session.page(page.page());
         session.totalPages(page.totalPages());
@@ -90,12 +92,16 @@ public final class LeaderboardScreen extends GuiScreen {
 
     @Override
     public void render(Player viewer, GuiSession session) {
-        LayoutConfig layout = layout(session);
-        Tiered template = layout.template(Template.ENTRY);
+        drawList(viewer, session, ENTRY_LIST, Area.ENTRY);
+    }
+
+    @Override
+    public List<RenderEntry> entries(Player viewer, GuiSession session, String name) {
+        Tiered template = layout(session).template(Template.ENTRY);
         PageResult<?> page = session.attribute(SessionKeys.PAGE_RESULT, PageResult.class);
 
-        if (template == null || page == null) {
-            return;
+        if (!name.equals(ENTRY_LIST) || template == null || page == null) {
+            return List.of();
         }
 
         List<RenderEntry> entries = new ArrayList<>(page.items().size());
@@ -115,7 +121,7 @@ public final class LeaderboardScreen extends GuiScreen {
             }
         }
 
-        drawEntries(viewer, session, entries, layout.slots(Area.ENTRY).iterator());
+        return entries;
     }
 
     private static List<Entry> matching(Ranking ranking, String query) {

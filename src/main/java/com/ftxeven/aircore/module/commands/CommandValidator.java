@@ -237,17 +237,17 @@ final class CommandValidator {
                            Set<String> errors) {
         checkRefs(List.of(raw), args, errors);
 
-        ActionEngine.Line line = ActionEngine.Line.target(raw);
+        ActionEngine.Call call = ActionEngine.Call.target(raw);
 
-        if (line == null) {
+        if (call == null) {
             return; // the engine reports it
         }
 
-        switch (line.key()) {
-            case "console" -> checkConsole(line.args(), args, errors);
-            case "open" -> checkOpen(line.args(), errors);
-            case "variable" -> checkVariable(line.args(), sender, errors);
-            case "announce" -> checkAnnounce(line.args(), errors);
+        switch (call.key()) {
+            case "console" -> checkConsole(call.args(), args, errors);
+            case "open" -> checkOpen(call.args(), errors);
+            case "variable" -> checkVariable(call.args(), sender, errors);
+            case "announce" -> checkAnnounce(call.args(), errors);
             default -> {
             }
         }

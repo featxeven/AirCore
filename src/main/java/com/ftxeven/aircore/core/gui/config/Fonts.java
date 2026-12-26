@@ -1,6 +1,6 @@
 package com.ftxeven.aircore.core.gui.config;
 
-import com.ftxeven.aircore.util.Placeholders;
+import com.ftxeven.aircore.core.message.Placeholders;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.Nullable;

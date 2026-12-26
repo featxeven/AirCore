@@ -5,7 +5,7 @@ import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.core.gui.OpenOptions;
 import com.ftxeven.aircore.core.action.ActionArgs;
 import com.ftxeven.aircore.core.gui.action.ActionContext;
-import com.ftxeven.aircore.util.Placeholders;
+import com.ftxeven.aircore.core.message.Placeholders;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 

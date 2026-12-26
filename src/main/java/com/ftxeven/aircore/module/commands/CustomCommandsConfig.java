@@ -1,9 +1,9 @@
 package com.ftxeven.aircore.module.commands;
 
 import com.ftxeven.aircore.config.ConfigFolder;
-import com.ftxeven.aircore.config.MapLists;
 import com.ftxeven.aircore.core.action.ActionList;
 import com.ftxeven.aircore.core.command.argument.Targets.Selector;
+import com.ftxeven.aircore.core.config.SectionValues;
 import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.service.item.ItemMatcher;
 import org.bukkit.command.CommandSender;
@@ -24,8 +24,8 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-import static com.ftxeven.aircore.config.SectionValues.orEmpty;
-import static com.ftxeven.aircore.config.SectionValues.stringOrList;
+import static com.ftxeven.aircore.core.config.SectionValues.orEmpty;
+import static com.ftxeven.aircore.core.config.SectionValues.stringOrList;
 
 public final class CustomCommandsConfig {
 
@@ -141,7 +141,7 @@ public final class CustomCommandsConfig {
         boolean optional = false;
 
         for (int i = 0; i < raw.size(); i++) {
-            ArgDef arg = readArg(MapLists.toSection(raw.get(i)), i + 1, errors);
+            ArgDef arg = readArg(SectionValues.toSection(raw.get(i)), i + 1, errors);
 
             if (arg == null) {
                 continue;
@@ -249,7 +249,7 @@ public final class CustomCommandsConfig {
 
         for (int i = 0; i < raw.size(); i++) {
             Requirement requirement =
-                    readRequirement(MapLists.toSection(raw.get(i)), "requirement #" + (i + 1), errors);
+                    readRequirement(SectionValues.toSection(raw.get(i)), "requirement #" + (i + 1), errors);
 
             if (requirement != null) {
                 requirements.add(requirement);
@@ -326,7 +326,7 @@ public final class CustomCommandsConfig {
 
             match = material.isEmpty() ? new ItemMatcher.Rules(Map.of()) : ItemMatcher.Rules.material(material);
         } else {
-            ConfigurationSection sec = MapLists.toSection(raw);
+            ConfigurationSection sec = SectionValues.toSection(raw);
             match = ItemMatcher.Rules.read(sec::get);
             amount = sec.getInt("amount", 1);
         }

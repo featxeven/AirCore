@@ -1,4 +1,4 @@
-package com.ftxeven.aircore.config;
+package com.ftxeven.aircore.core.config;
 
 import org.bukkit.plugin.java.JavaPlugin;
 

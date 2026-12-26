@@ -1,7 +1,7 @@
 package com.ftxeven.aircore.module.placeholders;
 
 import com.ftxeven.aircore.config.ConfigFolder;
-import com.ftxeven.aircore.config.MapLists;
+import com.ftxeven.aircore.core.config.SectionValues;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.Nullable;
@@ -14,10 +14,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.UnaryOperator;
 
-import static com.ftxeven.aircore.config.SectionValues.integer;
-import static com.ftxeven.aircore.config.SectionValues.orEmpty;
-import static com.ftxeven.aircore.config.SectionValues.string;
-import static com.ftxeven.aircore.config.SectionValues.stringList;
+import static com.ftxeven.aircore.core.config.SectionValues.integer;
+import static com.ftxeven.aircore.core.config.SectionValues.orEmpty;
+import static com.ftxeven.aircore.core.config.SectionValues.string;
+import static com.ftxeven.aircore.core.config.SectionValues.stringList;
 
 public final class PlaceholdersConfig {
 
@@ -46,12 +46,12 @@ public final class PlaceholdersConfig {
 
         return new Placeholder(
                 sec.getMapList("args").stream()
-                        .map(MapLists::toSection)
+                        .map(SectionValues::toSection)
                         .map(arg -> new Arg(string(arg, "name", ""), string(arg, "default", "")))
                         .toList(),
                 integer(sec, "cache", 0),
                 sec.getMapList("entries").stream()
-                        .map(MapLists::toSection)
+                        .map(SectionValues::toSection)
                         .map(entry -> readEntry(entry, key))
                         .toList());
     }
@@ -91,7 +91,7 @@ public final class PlaceholdersConfig {
         }
 
         return new Choice(sec.getMapList("random").stream()
-                .map(MapLists::toSection)
+                .map(SectionValues::toSection)
                 .map(option -> new Option(
                         integer(option, "weight", 1),
                         stringList(option, "conditions"),
@@ -148,7 +148,7 @@ public final class PlaceholdersConfig {
             length = number.intValue();
             suffix = "";
         } else {
-            ConfigurationSection sec = MapLists.toSection(value);
+            ConfigurationSection sec = SectionValues.toSection(value);
             length = integer(sec, "length", 32);
             suffix = string(sec, "suffix", "");
         }

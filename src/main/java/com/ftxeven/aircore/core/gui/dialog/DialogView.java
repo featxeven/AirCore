@@ -4,7 +4,7 @@ import com.ftxeven.aircore.core.gui.GuiManager;
 import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.core.gui.ScreenView;
 import com.ftxeven.aircore.core.gui.render.DynamicRenderer;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import net.kyori.adventure.key.Key;
@@ -118,7 +118,7 @@ public final class DialogView implements ScreenView {
                                          Map<String, String> errors,
                                          DialogBuilder.ClickRoute route) {
         ResolvedDialog resolved = resolver.resolve(viewer, source, carried, errors);
-        Dialog dialog = builder.build(viewer, source, resolved, route);
+        Dialog dialog = builder.build(viewer, resolved, route);
 
         if (dialog == null) {
             return null;
@@ -155,7 +155,7 @@ public final class DialogView implements ScreenView {
         }
 
         session.refreshTask(Scheduler.runEntityTimer(
-                viewer, () -> resend(viewer, session), interval, interval).orElse(null));
+                viewer, () -> resend(viewer, session), interval, interval));
     }
 
     // keeps the generation, so that a click already on its way still counts
@@ -187,13 +187,13 @@ public final class DialogView implements ScreenView {
         send(viewer, session, state.values(), Map.of(), generation);
     }
 
-    // The session's dialog, with what its screen draws behind the body.
+    // The session's dialog, with the lists its screen holds
     private @Nullable DialogSource source(Player viewer,
                                           GuiSession session) {
         DynamicRenderer screen = manager.dynamicRenderer(session.definition().id());
 
         return DialogSource.of(session, screen != null
-                ? name -> screen.entry(viewer, session, name)
+                ? name -> screen.entries(viewer, session, name)
                 : name -> null);
     }
 

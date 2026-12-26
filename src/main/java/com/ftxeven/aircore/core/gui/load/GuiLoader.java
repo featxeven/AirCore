@@ -1,6 +1,6 @@
 package com.ftxeven.aircore.core.gui.load;
 
-import com.ftxeven.aircore.config.ResourceExtractor;
+import com.ftxeven.aircore.core.config.ResourceExtractor;
 import com.ftxeven.aircore.core.gui.config.*;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -396,7 +396,7 @@ public final class GuiLoader {
             return Map.of();
         }
 
-        int pageCount = base.settings().inventory().pages();
+        int pageLimit = base.settings().pageLimit(base.settings().renderer());
         Map<Integer, Layer> built = new LinkedHashMap<>();
 
         for (String pageKey : sec.getKeys(false)) {
@@ -418,9 +418,9 @@ public final class GuiLoader {
                     continue;
                 }
 
-                if (pageCount > 1 && page > pageCount) {
-                    logger.warning("Page " + page + " in " + describe(id, label) + " is beyond the GUI's "
-                            + pageCount + " pages (inventory.pages), it won't show there");
+                if (pageLimit > 0 && page > pageLimit) {
+                    logger.warning("Page " + page + " in " + describe(id, label) + " is beyond the GUI's 'pages: "
+                            + pageLimit + "', it won't show there");
                 }
 
                 Layer beneath = built.getOrDefault(page, base);
@@ -431,9 +431,9 @@ public final class GuiLoader {
 
         Map<Integer, GuiConfig> pages = new LinkedHashMap<>();
 
-        // a page keeps the dialog of what it is laid over: only inventories have pages
         built.forEach((page, layer) -> pages.put(page, new GuiConfig(
-                id, layer.settings(), layer.items(), layer.layoutSec(), base.dialog(), Map.of(), Map.of())));
+                id, layer.settings(), layer.items(), layer.layoutSec(),
+                layer.dialog() != null ? layer.dialog() : base.dialog(), Map.of(), Map.of())));
 
         return pages;
     }

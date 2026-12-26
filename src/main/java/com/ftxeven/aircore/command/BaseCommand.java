@@ -17,7 +17,7 @@ import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.service.ServiceManager;
 import com.ftxeven.aircore.core.message.Messenger;
 import com.ftxeven.aircore.core.message.MiniText;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;

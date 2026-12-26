@@ -23,7 +23,7 @@ import com.ftxeven.aircore.module.teleport.TeleportModule;
 import com.ftxeven.aircore.module.variables.VariablesModule;
 import com.ftxeven.aircore.service.ServiceManager;
 import com.ftxeven.aircore.core.message.Messenger;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Listener;
@@ -199,15 +199,16 @@ public final class ModuleManager {
                 GroupResolver.create(plugin),
                 conditions,
                 targets,
-                actions(conditions, services),
+                actions(conditions, services, targets),
                 new Countdowns());
     }
 
     // the one engine behind every module's actions: a key registered on it works in any YAML file
     private ActionEngine<SenderScope> actions(ConditionEvaluator conditions,
-                                              ServiceManager services) {
+                                              ServiceManager services,
+                                              Targets targets) {
         ActionEngine<SenderScope> actions = new ActionEngine<>(conditions, plugin.getLogger());
-        CommonActions.ALL.forEach(actions::register);
+        CommonActions.all(targets).forEach(actions::register);
 
         // %target% and %target_realname% inside an 'each' block
         actions.members((scope, name) -> {

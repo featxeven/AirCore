@@ -14,7 +14,7 @@ import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.service.Denial;
 import com.ftxeven.aircore.service.ServiceManager;
 import com.ftxeven.aircore.service.holding.HoldingKind;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;

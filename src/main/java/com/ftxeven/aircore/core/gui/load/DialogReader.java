@@ -11,7 +11,7 @@ import com.ftxeven.aircore.core.gui.config.Schemas.ItemFields;
 import com.ftxeven.aircore.core.gui.config.Schemas.LayerFields;
 import com.ftxeven.aircore.core.gui.config.SharedConfig.TemplateKind;
 import com.ftxeven.aircore.core.message.Lines;
-import com.ftxeven.aircore.util.Placeholders;
+import com.ftxeven.aircore.core.message.Placeholders;
 import org.bukkit.configuration.ConfigurationSection;
 import org.jetbrains.annotations.Nullable;
 
@@ -217,6 +217,8 @@ public final class DialogReader {
 
             Tiered tiered = reader.tiered(resolved, TemplateKind.BODY, schema, label);
 
+            checkSource(tiered, label);
+
             if (type == BodyType.TEXT && tiered.base().get(BodyFields.TEXT) == null) {
                 reader.fail(label + " is a TEXT entry without 'text'");
             }
@@ -250,6 +252,8 @@ public final class DialogReader {
             reader.sections().warnUnknown(resolved, LayerFields.SCHEMA.keys(), label);
 
             Tiered tiered = reader.tiered(resolved, TemplateKind.LAYER, LayerFields.SCHEMA, label);
+
+            checkSource(tiered, label);
 
             for (Props shape : tiered.variants()) {
                 checkLayer(shape, label);
@@ -296,6 +300,7 @@ public final class DialogReader {
 
             Tiered tiered = reader.tiered(resolved, TemplateKind.BUTTON, schema, label);
 
+            checkSource(tiered, label);
             checkButton(tiered, label);
 
             return tiered;
@@ -328,6 +333,29 @@ public final class DialogReader {
                                String label) {
             if (!NAME.matcher(name).matches()) {
                 reader.fail(label + ": '" + name + "' can only hold letters, digits and '_'");
+            }
+        }
+
+        // the page size is read off 'source' and its 'repeat' before anything is resolved, so no tier or placeholder
+        // may change them
+        private void checkSource(Tiered element,
+                                 String label) {
+            Props base = element.base();
+            List<Props> shapes = element.variants();
+
+            if (shapes.stream().allMatch(shape -> shape.get(BodyFields.SOURCE) == null)) {
+                return;
+            }
+
+            boolean fixed = shapes.stream().allMatch(shape ->
+                    Objects.equals(shape.get(BodyFields.SOURCE), base.get(BodyFields.SOURCE))
+                            && Objects.equals(shape.get(BodyFields.REPEAT), base.get(BodyFields.REPEAT)));
+
+            if (!fixed || !Stream.concat(
+                            Stream.of(base.get(BodyFields.SOURCE)),
+                            base.get(BodyFields.REPEAT, List.of()).stream())
+                    .allMatch(DialogConfig::literal)) {
+                reader.fail(label + " has a 'source', so it and 'repeat' can't be set by a tier or hold placeholders");
             }
         }
 
@@ -408,8 +436,8 @@ public final class DialogReader {
 
         private void checkButton(Tiered button,
                                  String label) {
-            if (button.base().get(ButtonFields.LABEL) == null) {
-                reader.fail(label + " has no 'label'");
+            if (button.base().get(ButtonFields.LABEL) == null && button.base().get(BodyFields.SOURCE) == null) {
+                reader.fail(label + " has no 'label', and no 'source' to take one from");
             }
 
             for (Props shape : button.variants()) {

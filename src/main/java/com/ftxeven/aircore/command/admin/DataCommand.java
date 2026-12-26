@@ -8,7 +8,7 @@ import com.ftxeven.aircore.transfer.backend.TransferTask;
 import com.ftxeven.aircore.transfer.importer.ImportSource;
 import com.ftxeven.aircore.transfer.importer.ImportSources;
 import com.ftxeven.aircore.transfer.importer.ImportTask;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;

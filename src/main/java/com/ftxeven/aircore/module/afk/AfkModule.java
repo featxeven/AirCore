@@ -7,8 +7,8 @@ import com.ftxeven.aircore.module.ModuleContext;
 import com.ftxeven.aircore.module.PluginModule;
 import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.service.Outcome;
-import com.ftxeven.aircore.util.Cooldowns;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Cooldowns;
+import com.ftxeven.aircore.core.util.Scheduler;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -71,8 +71,7 @@ public final class AfkModule implements PluginModule, Listener {
     public void join(Player player) {
         State state = state(player.getUniqueId());
 
-        Scheduler.runEntityTimer(player, () -> tick(player, state), 20L, 20L)
-                .ifPresent(timer -> state.timer = timer);
+        state.timer = Scheduler.runEntityTimer(player, () -> tick(player, state), 20L, 20L);
     }
 
     @Override

@@ -3,7 +3,7 @@ package com.ftxeven.aircore.core.command;
 import com.destroystokyo.paper.event.server.AsyncTabCompleteEvent;
 import com.ftxeven.aircore.core.command.CommandHandler.Invocation;
 import com.ftxeven.aircore.core.command.tabcomplete.TabSources;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandMap;

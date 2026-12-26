@@ -1,7 +1,7 @@
 package com.ftxeven.aircore.module.teleport;
 
 import com.ftxeven.aircore.model.TeleportType;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;

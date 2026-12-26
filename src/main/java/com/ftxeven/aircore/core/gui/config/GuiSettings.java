@@ -24,7 +24,7 @@ public record GuiSettings(Renderer renderer,
                     true,
                     0,
                     false,
-                    1,
+                    0,
                     false,
                     -1,
                     List.of(),
@@ -36,7 +36,8 @@ public record GuiSettings(Renderer renderer,
                     true,
                     Dialog.AfterAction.NONE,
                     200,
-                    -1),
+                    -1,
+                    0),
             new Prompt(
                     PromptType.DIALOG,
                     PromptType.CHAT)
@@ -45,6 +46,11 @@ public record GuiSettings(Renderer renderer,
     // Whether the GUI is on, for the renderer it is set to use
     public boolean enabled() {
         return renderer == Renderer.DIALOG ? dialog.enabled() : inventory.enabled();
+    }
+
+    // the most pages the GUI can have when 'shownAs' draws it, 0 for no limit
+    public int pageLimit(Renderer shownAs) {
+        return shownAs == Renderer.DIALOG ? dialog.pages() : inventory.pages();
     }
 
     // -1 is off, and so is anything else below 1: the scheduler would refuse it as a period
@@ -90,7 +96,8 @@ public record GuiSettings(Renderer renderer,
                          boolean canClose,
                          AfterAction afterAction,
                          int actionTimeout,
-                         int refreshInterval
+                         int refreshInterval,
+                         int pages
     ) {
         public Dialog {
             refreshInterval = period(refreshInterval);

@@ -11,8 +11,8 @@ import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.service.Denial;
 import com.ftxeven.aircore.service.Outcome;
 import com.ftxeven.aircore.service.player.BlockService;
-import com.ftxeven.aircore.util.Cooldowns;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Cooldowns;
+import com.ftxeven.aircore.core.util.Scheduler;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -147,7 +147,7 @@ public final class TeleportRequests {
             return allowed;
         }
 
-        everyoneCooldowns.hit(anchor.getUniqueId());
+        everyoneCooldowns.start(anchor.getUniqueId());
 
         for (Player target : Bukkit.getOnlinePlayers()) {
             if (check(anchor, target).ok()) {
@@ -244,7 +244,7 @@ public final class TeleportRequests {
                      boolean bulk) {
         Request request = new Request(sender.getUniqueId(), target.getUniqueId(), type);
 
-        cooldowns.hit(new Pair(request.sender(), request.target()));
+        cooldowns.start(new Pair(request.sender(), request.target()));
         store(request);
 
         if (toggled(target, PlayerProfile.Toggles::tpAutoAccept, false)) {

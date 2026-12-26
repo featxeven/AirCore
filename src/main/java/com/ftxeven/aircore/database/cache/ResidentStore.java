@@ -1,6 +1,6 @@
 package com.ftxeven.aircore.database.cache;
 
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.jetbrains.annotations.Nullable;
 
 import java.time.Duration;

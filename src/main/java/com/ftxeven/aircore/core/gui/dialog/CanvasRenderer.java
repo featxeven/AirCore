@@ -4,7 +4,7 @@ import com.ftxeven.aircore.core.gui.config.Fonts;
 import com.ftxeven.aircore.core.gui.render.Items;
 import com.ftxeven.aircore.core.message.Lines;
 import com.ftxeven.aircore.core.message.Messenger;
-import com.ftxeven.aircore.util.Placeholders;
+import com.ftxeven.aircore.core.message.Placeholders;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
@@ -98,8 +98,7 @@ final class CanvasRenderer {
 
         for (int i = 0; i < layers.size(); i++) {
             ResolvedDialog.Layer layer = layers.get(i);
-            Map<String, String> placeholders = new HashMap<>(dialog.display());
-            placeholders.putAll(layer.vars());
+            Map<String, String> placeholders = dialog.display(layer.vars());
 
             draw(painting, layer, placeholders);
 
@@ -191,12 +190,10 @@ final class CanvasRenderer {
 
         ResolvedDialog.Sourced sourced = layer.sourced();
 
-        if (sourced == null) {
-            return null;
-        }
-
-        Items.Resolved resolved = sourced.resolved();
-        return items.build(resolved.props(), painting.viewer(), sourced.entry().placeholders(), resolved.flagResolver(), dialog.trimLore(), "GUI '" + dialog.guiId() + "', layer '" + layer.name() + "'", dialog.openTick(), sourced.entry().baseItem());
+        return sourced != null
+                ? DialogBuilder.stack(items, painting.viewer(), dialog, sourced,
+                "GUI '" + dialog.guiId() + "', layer '" + layer.name() + "'")
+                : null;
     }
 
     // where the box's rows of hitbox glyphs start, each a line tall. They start over wherever a box over it begins or
@@ -361,10 +358,8 @@ final class CanvasRenderer {
                               ResolvedDialog dialog,
                               List<String> lines,
                               Map<String, String> placeholders) {
-        List<String> expanded = Lines.expand(viewer, lines, placeholders);
-
         return Component.join(JoinConfiguration.newlines(),
-                (dialog.trimLore() ? Lines.trim(expanded) : expanded).stream()
+                Lines.expand(viewer, lines, placeholders, dialog.trimLore()).stream()
                         .map(line -> messenger.render(line, dialog.openTick()))
                         .toList());
     }

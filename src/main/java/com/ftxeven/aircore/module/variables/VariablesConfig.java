@@ -1,8 +1,8 @@
 package com.ftxeven.aircore.module.variables;
 
 import com.ftxeven.aircore.config.ConfigFolder;
-import com.ftxeven.aircore.config.MapLists;
 import com.ftxeven.aircore.core.action.ActionList;
+import com.ftxeven.aircore.core.config.SectionValues;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.Nullable;
@@ -16,11 +16,11 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
-import static com.ftxeven.aircore.config.SectionValues.enumOr;
-import static com.ftxeven.aircore.config.SectionValues.integer;
-import static com.ftxeven.aircore.config.SectionValues.orEmpty;
-import static com.ftxeven.aircore.config.SectionValues.string;
-import static com.ftxeven.aircore.config.SectionValues.stringList;
+import static com.ftxeven.aircore.core.config.SectionValues.enumOr;
+import static com.ftxeven.aircore.core.config.SectionValues.integer;
+import static com.ftxeven.aircore.core.config.SectionValues.orEmpty;
+import static com.ftxeven.aircore.core.config.SectionValues.string;
+import static com.ftxeven.aircore.core.config.SectionValues.stringList;
 
 public final class VariablesConfig {
 
@@ -64,7 +64,7 @@ public final class VariablesConfig {
         Map<String, String> capture = new LinkedHashMap<>();
 
         for (Map<?, ?> raw : sec.getMapList("capture")) {
-            ConfigurationSection field = MapLists.toSection(raw);
+            ConfigurationSection field = SectionValues.toSection(raw);
             capture.put(string(field, "name", ""), string(field, "method", ""));
         }
 

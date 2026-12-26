@@ -1,8 +1,7 @@
 package com.ftxeven.aircore.core.message;
 
 import com.ftxeven.aircore.core.animation.AnimationManager;
-import com.ftxeven.aircore.util.Placeholders;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.format.TextDecoration;

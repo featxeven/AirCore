@@ -13,7 +13,7 @@ import com.ftxeven.aircore.module.announcements.AnnouncementsModule;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.CommandDef;
 import com.ftxeven.aircore.module.economy.EconomyModule;
 import com.ftxeven.aircore.module.variables.VariablesModule;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.permissions.Permission;

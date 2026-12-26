@@ -6,8 +6,8 @@ import com.ftxeven.aircore.module.Countdowns;
 import com.ftxeven.aircore.module.ModuleContext;
 import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.service.Outcome;
-import com.ftxeven.aircore.util.Cooldowns;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Cooldowns;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
@@ -154,6 +154,7 @@ final class Teleporter {
     }
 
     // on the mover's thread
+    // on the mover's thread
     private void move(Teleport teleport,
                       Location landing) {
         Player mover = teleport.mover;
@@ -162,7 +163,7 @@ final class Teleporter {
             remember(mover);
         }
 
-        immunity.hit(mover.getUniqueId());
+        immunity.start(mover.getUniqueId());
 
         mover.teleportAsync(landing, PlayerTeleportEvent.TeleportCause.PLUGIN).thenAccept(moved -> {
             if (moved) {

@@ -1,9 +1,9 @@
 package com.ftxeven.aircore.config;
 
-import com.ftxeven.aircore.core.animation.AnimationTag;
+import com.ftxeven.aircore.core.animation.AnimationManager;
 import com.ftxeven.aircore.core.message.ReferenceExpander;
 import com.ftxeven.aircore.core.message.MiniText;
-import com.ftxeven.aircore.util.Placeholders;
+import com.ftxeven.aircore.core.message.Placeholders;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -19,7 +19,7 @@ public final class LangConfig {
 
     public static final String DEFAULT_LANG = "en_US";
 
-    private static final Pattern ANIMATION = AnimationTag.PATTERN;
+    private static final Pattern ANIMATION = AnimationManager.TAG;
 
     private final JavaPlugin plugin;
     private final AnimationsConfig animations;

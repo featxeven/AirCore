@@ -11,8 +11,8 @@ import com.ftxeven.aircore.database.repository.PersistentBossbarRepository;
 import com.ftxeven.aircore.database.repository.PersistentBossbarRepository.State;
 import com.ftxeven.aircore.module.ModuleContext;
 import com.ftxeven.aircore.module.announcements.AnnouncementsConfig.Announcement;
-import com.ftxeven.aircore.util.Placeholders;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.message.Placeholders;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
@@ -140,9 +140,9 @@ final class PersistentBossBars {
     }
 
     private static boolean stores(String raw) {
-        ActionEngine.Line line = ActionEngine.Line.target(raw);
+        ActionEngine.Call call = ActionEngine.Call.target(raw);
 
-        return line != null && line.key().equals(ACTION);
+        return call != null && call.key().equals(ACTION);
     }
 
     // where a stored bar is in its life

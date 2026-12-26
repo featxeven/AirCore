@@ -1,7 +1,7 @@
 package com.ftxeven.aircore.core.gui.load;
 
-import com.ftxeven.aircore.config.MapLists;
 import com.ftxeven.aircore.core.condition.ExprEvaluator;
+import com.ftxeven.aircore.core.config.SectionValues;
 import com.ftxeven.aircore.core.gui.config.*;
 import com.ftxeven.aircore.core.gui.config.Props.Field;
 import com.ftxeven.aircore.core.gui.config.Props.Schema;
@@ -198,7 +198,7 @@ public final class ConfigReader {
                              TemplateKind kind,
                              Schema schema,
                              String label) {
-        return MapLists.<Tier>parseAll(raw, (entry, index) -> {
+        return SectionValues.<Tier>parseAll(raw, (entry, index) -> {
             List<String> conditions = entry.getStringList("conditions");
 
             if (conditions.isEmpty()) {

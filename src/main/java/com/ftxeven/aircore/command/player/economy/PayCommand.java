@@ -9,7 +9,7 @@ import com.ftxeven.aircore.gui.SessionKeys;
 import com.ftxeven.aircore.module.economy.EconomyModule;
 import com.ftxeven.aircore.module.economy.Payments;
 import com.ftxeven.aircore.service.Outcome;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 

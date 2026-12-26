@@ -2,7 +2,7 @@ package com.ftxeven.aircore.core.gui.action;
 
 import com.ftxeven.aircore.core.action.ActionHandler;
 import com.ftxeven.aircore.core.gui.nav.Navigation;
-import com.ftxeven.aircore.util.Placeholders;
+import com.ftxeven.aircore.core.message.Placeholders;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;

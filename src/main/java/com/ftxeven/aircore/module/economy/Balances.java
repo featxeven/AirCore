@@ -6,7 +6,7 @@ import com.ftxeven.aircore.model.PlayerProfile;
 import com.ftxeven.aircore.permission.OfflinePermissions;
 import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.service.ServiceManager;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
@@ -223,7 +223,7 @@ public final class Balances {
         } else if (Scheduler.runEntity(online, () -> {
             bypasses.put(owner, read(online));
             done.complete(null);
-        }).isEmpty()) {
+        }) == null) {
             done.complete(null);
         }
 

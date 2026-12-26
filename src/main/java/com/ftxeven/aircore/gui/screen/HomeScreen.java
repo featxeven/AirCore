@@ -27,7 +27,6 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,8 +44,9 @@ public final class HomeScreen extends GuiScreen {
     public static final String SLOT_USED = "used";
     public static final String SLOT_FAVORITE = "favorite";
 
-    // The name a dialog body asks for the home with ('source: home')
-    private static final String SOURCE_HOME = "home";
+    // the names of this screen's lists, as a dialog writes them in 'source'
+    private static final String HOME_LIST = "home";
+    private static final String ICON_LIST = "icon";
 
     public enum Type {
         BROWSE,
@@ -77,24 +77,19 @@ public final class HomeScreen extends GuiScreen {
 
     @Override
     public void render(Player viewer, GuiSession session) {
-        switch (type) {
-            case BROWSE, SEARCH -> renderList(viewer, session);
-            case CONFIRM -> renderHome(viewer, session);
-            case CUSTOMIZE -> {
-                renderHome(viewer, session);
-                renderIcons(viewer, session);
-            }
-        }
+        drawList(viewer, session, HOME_LIST, Area.HOME);
+        drawList(viewer, session, ICON_LIST, Area.ICON);
     }
 
     @Override
-    protected @Nullable Featured featured(Player viewer, GuiSession session) {
-        Tiered template = layout(session).template(Template.HOME);
-        Home home = session.attribute(SessionKeys.HOME, Home.class);
-
-        return template != null && home != null
-                ? new Featured(SOURCE_HOME, homeEntry(viewer, session, owner(viewer, session), template, home))
-                : null;
+    public List<RenderEntry> entries(Player viewer, GuiSession session, String name) {
+        return switch (name) {
+            case HOME_LIST -> type == Type.BROWSE || type == Type.SEARCH
+                    ? listedHomes(viewer, session)
+                    : featuredHome(viewer, session);
+            case ICON_LIST -> type == Type.CUSTOMIZE ? iconEntries(viewer, session) : List.of();
+            default -> List.of();
+        };
     }
 
     // Lists
@@ -108,15 +103,15 @@ public final class HomeScreen extends GuiScreen {
         }
 
         LayoutConfig layout = layout(session);
-        int pageSize = layout.slots(Area.HOME).size();
+        int size = pageSize(session, HOME_LIST, Area.HOME);
 
-        if (pageSize == 0) {
+        if (size == 0) {
             return;
         }
 
         HomesModule homes = modules.homes();
         PageResult<Home> result = queryClamped(session,
-                page -> homes.query(homeQuery(session, owner, pageSize, page, search)));
+                page -> homes.query(homeQuery(session, owner, size, page, search)));
 
         session.attribute(SessionKeys.PAGE_RESULT, result);
         session.totalPages(result.totalPages());
@@ -124,7 +119,7 @@ public final class HomeScreen extends GuiScreen {
         session.placeholders().put("total", String.valueOf(homes.count(owner)));
 
         // counts ignore the world and icon filters themselves
-        HomeFacetCounts counts = homes.facets(homeQuery(session, owner, pageSize, session.page(), search)
+        HomeFacetCounts counts = homes.facets(homeQuery(session, owner, size, session.page(), search)
                 .withoutWorld()
                 .withoutIcons());
 
@@ -135,16 +130,15 @@ public final class HomeScreen extends GuiScreen {
         GuiCyclers.write(session, configs, layout, GuiCyclers.HOME_SORT, null);
     }
 
-    private void renderList(Player viewer, GuiSession session) {
-        LayoutConfig layout = layout(session);
-        Set<Integer> slots = layout.slots(Area.HOME);
+    // the homes of the page, then, when browsing, tiles for homes that could still be made in the room left
+    private List<RenderEntry> listedHomes(Player viewer, GuiSession session) {
         PageResult<?> result = session.attribute(SessionKeys.PAGE_RESULT, PageResult.class);
 
-        if (slots.isEmpty() || result == null) {
-            return;
+        if (result == null) {
+            return List.of();
         }
 
-        Tiered template = layout.template(Template.HOME);
+        Tiered template = layout(session).template(Template.HOME);
         UUID owner = owner(viewer, session);
         List<RenderEntry> entries = new ArrayList<>(result.items().size());
 
@@ -156,18 +150,19 @@ public final class HomeScreen extends GuiScreen {
             }
         }
 
-        Iterator<Integer> free = drawEntries(viewer, session, entries, slots.iterator());
-
         if (type == Type.BROWSE) {
-            drawAvailableSlots(viewer, session, owner, free);
+            int room = pageSize(session, HOME_LIST, Area.HOME) - entries.size();
+            entries.addAll(freeSlots(session, owner, room));
         }
+
+        return entries;
     }
 
-    private void drawAvailableSlots(Player viewer, GuiSession session, UUID owner, Iterator<Integer> free) {
+    private List<RenderEntry> freeSlots(GuiSession session, UUID owner, int room) {
         LayoutConfig.AvailableSlots available = layout(session).availableSlots();
 
-        if (!available.enabled() || !free.hasNext()) {
-            return;
+        if (!available.enabled() || room <= 0) {
+            return List.of();
         }
 
         Player online = Bukkit.getPlayer(owner);
@@ -178,12 +173,10 @@ public final class HomeScreen extends GuiScreen {
                 ? Integer.MAX_VALUE
                 : Math.max(0, limit - modules.homes().count(owner));
 
-        if (remaining > 0) {
-            RenderEntry tile = new RenderEntry(available.template(), null, session.placeholders(),
-                    session.flagResolver(), null, SLOT_AVAILABLE);
+        RenderEntry tile = new RenderEntry(available.template(), null, session.placeholders(),
+                session.flagResolver(), null, SLOT_AVAILABLE);
 
-            drawEntries(viewer, session, Collections.nCopies(remaining, tile), free);
-        }
+        return Collections.nCopies(Math.min(remaining, room), tile);
     }
 
     private HomeQuery homeQuery(GuiSession session,
@@ -258,12 +251,13 @@ public final class HomeScreen extends GuiScreen {
                 : GuiPlaceholders.homeIcon(configs.filter(), null));
     }
 
-    private void renderHome(Player viewer, GuiSession session) {
-        Featured featured = featured(viewer, session);
+    private List<RenderEntry> featuredHome(Player viewer, GuiSession session) {
+        Tiered template = layout(session).template(Template.HOME);
+        Home home = session.attribute(SessionKeys.HOME, Home.class);
 
-        if (featured != null) {
-            drawEntries(viewer, session, List.of(featured.entry()), layout(session).slots(Area.HOME).iterator());
-        }
+        return template != null && home != null
+                ? List.of(homeEntry(viewer, session, owner(viewer, session), template, home))
+                : List.of();
     }
 
     // Icon picker
@@ -273,8 +267,8 @@ public final class HomeScreen extends GuiScreen {
 
         LayoutConfig layout = layout(session);
         List<FilterConfig.HomeIcon> icons = icons(session, layout);
-        int pageSize = layout.slots(Area.ICON).size();
-        int pages = pageSize > 0 ? Math.max(1, Math.ceilDiv(icons.size(), pageSize)) : 1;
+        int size = pageSize(session, ICON_LIST, Area.ICON);
+        int pages = size > 0 ? Math.max(1, Math.ceilDiv(icons.size(), size)) : 1;
         int total = configs.filter().homeIcons().size();
 
         session.totalPages(pages);
@@ -289,21 +283,21 @@ public final class HomeScreen extends GuiScreen {
         GuiCyclers.write(session, configs, layout, GuiCyclers.HOME_ICON, counts);
     }
 
-    private void renderIcons(Player viewer, GuiSession session) {
+    private List<RenderEntry> iconEntries(Player viewer, GuiSession session) {
         LayoutConfig layout = layout(session);
         Tiered template = layout.template(Template.ICON);
-        Set<Integer> slots = layout.slots(Area.ICON);
+        int size = pageSize(session, ICON_LIST, Area.ICON);
 
-        if (template == null || slots.isEmpty()) {
-            return;
+        if (template == null || size == 0) {
+            return List.of();
         }
 
         UUID owner = owner(viewer, session);
         Home home = session.attribute(SessionKeys.HOME, Home.class);
 
-        List<RenderEntry> entries = icons(session, layout).stream()
-                .skip((long) (session.page() - 1) * slots.size())
-                .limit(slots.size())
+        return icons(session, layout).stream()
+                .skip((long) (session.page() - 1) * size)
+                .limit(size)
                 .map(icon -> {
                     Map<String, String> specific = new LinkedHashMap<>(GuiPlaceholders.icon(configs.filter(), icon));
                     specific.putAll(GuiPlaceholders.iconGridState(icon, home, viewer));
@@ -313,11 +307,11 @@ public final class HomeScreen extends GuiScreen {
                             null,
                             GuiPlaceholders.combine(session, specific),
                             GuiFlags.forIcon(viewer, configs.filter(), owner, home, icon,
-                                    name -> modules.homes().find(owner, name)));
+                                    name -> modules.homes().find(owner, name)),
+                            icon.id(),
+                            null);
                 })
                 .toList();
-
-        drawEntries(viewer, session, entries, slots.iterator());
     }
 
     private List<FilterConfig.HomeIcon> icons(GuiSession session, LayoutConfig layout) {

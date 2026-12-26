@@ -1,6 +1,6 @@
 package com.ftxeven.aircore.service.confirmation;
 
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
@@ -27,8 +27,7 @@ public final class ConfirmationService {
         ScheduledTask timer = null;
 
         if (timeoutSeconds >= 0) {
-            timer = Scheduler.runEntityLater(player, () -> expire(key), timeoutSeconds * 20L)
-                    .orElse(null);
+            timer = Scheduler.runEntityLater(player, () -> expire(key), timeoutSeconds * 20L);
 
             if (timer == null) {
                 return; // the player is already gone

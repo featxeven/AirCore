@@ -2,7 +2,7 @@ package com.ftxeven.aircore.database.repository.sql;
 
 import com.ftxeven.aircore.database.repository.KitRepository;
 import com.ftxeven.aircore.model.Kit;
-import com.ftxeven.aircore.util.ItemSerializer;
+import com.ftxeven.aircore.core.util.ItemSerializer;
 import org.bukkit.inventory.ItemStack;
 
 import javax.sql.DataSource;

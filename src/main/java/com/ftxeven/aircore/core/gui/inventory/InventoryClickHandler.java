@@ -7,7 +7,7 @@ import com.ftxeven.aircore.core.gui.action.Actions;
 import com.ftxeven.aircore.core.gui.config.ItemConfig;
 import com.ftxeven.aircore.core.gui.render.Items;
 import com.ftxeven.aircore.core.message.Lines;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;

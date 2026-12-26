@@ -4,7 +4,7 @@ import com.ftxeven.aircore.core.cache.WriteBehind;
 import com.ftxeven.aircore.database.repository.CooldownRepository;
 import com.ftxeven.aircore.model.Cooldown;
 import com.ftxeven.aircore.model.CooldownScope;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 
 import java.time.Instant;
 import java.util.Optional;

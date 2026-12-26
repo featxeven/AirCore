@@ -5,7 +5,7 @@ import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.service.Outcome;
 import com.ftxeven.aircore.service.text.ProfanityService;
 import com.ftxeven.aircore.service.text.TextRules;
-import com.ftxeven.aircore.util.Cooldowns;
+import com.ftxeven.aircore.core.util.Cooldowns;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
@@ -76,7 +76,7 @@ final class ChatGuard {
 
     void startCooldown(Player player) {
         if (!player.hasPermission(Permissions.Bypass.CHAT_COOLDOWN)) {
-            cooldowns.hit(player.getUniqueId());
+            cooldowns.start(player.getUniqueId());
         }
     }
 

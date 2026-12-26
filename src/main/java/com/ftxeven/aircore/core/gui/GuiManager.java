@@ -29,7 +29,7 @@ import com.ftxeven.aircore.core.gui.render.Items;
 import com.ftxeven.aircore.core.gui.render.MaterialResolver;
 import com.ftxeven.aircore.core.message.Messenger;
 import com.ftxeven.aircore.core.message.Messenger.Message;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import io.papermc.paper.dialog.DialogResponseView;
 import net.kyori.adventure.key.Key;
 import org.bukkit.Bukkit;
@@ -259,7 +259,8 @@ public final class GuiManager {
     // Shared by both renderers before either shows anything: page count and pagination placeholders
     public void prepare(Player viewer,
                         GuiSession session) {
-        int fixedPages = session.baseDefinition().settings().inventory().pages();
+        // a screen that holds a list counts its own pages, any other GUI has as many as 'pages' says
+        int fixedPages = session.baseDefinition().settings().pageLimit(session.renderer());
 
         if (fixedPages > 1) {
             session.totalPages(fixedPages);
@@ -336,7 +337,7 @@ public final class GuiManager {
             Player player = Bukkit.getPlayer(uuid);
 
             if (player == null
-                    || Scheduler.runEntity(player, () -> close(player), () -> disconnect(uuid)).isEmpty()) {
+                    || Scheduler.runEntity(player, () -> close(player), () -> disconnect(uuid)) == null) {
                 disconnect(uuid);
             }
         }
@@ -433,7 +434,7 @@ public final class GuiManager {
                                String key,
                                double seconds,
                                @Nullable String message) {
-        double remaining = session.checkAndStartCooldown(key, seconds, System.currentTimeMillis());
+        double remaining = session.checkAndStartCooldown(key, seconds);
 
         if (remaining <= 0) {
             return false;

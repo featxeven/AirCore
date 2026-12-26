@@ -51,6 +51,18 @@ public record ResolvedDialog(String guiId,
         return Collections.unmodifiableMap(new LinkedHashMap<>(map));
     }
 
+    // 'display' with the placeholders of one copy on top
+    public Map<String, String> display(Map<String, String> vars) {
+        if (vars.isEmpty()) {
+            return display;
+        }
+
+        Map<String, String> merged = new HashMap<>(display);
+        merged.putAll(vars);
+
+        return merged;
+    }
+
     // Whether the dialog can be sent again on its own. The client only takes a whole dialog and says nothing of what
     // it does with it, so there has to be nothing typed to lose, no button that opens a screen over it, and no way to
     // leave it that the server doesn't hear of
@@ -118,23 +130,29 @@ public record ResolvedDialog(String guiId,
 
         @Nullable String cooldownMessage();
 
+        // the placeholders of its own copy, on top of the dialog's
+        Map<String, String> vars();
+
+        // the screen entry a click is about: taken by its own 'source', or by that of what it is inside
+        @Nullable Sourced about();
+
         default boolean validate() {
             return false;
         }
 
-        // the placeholders of its own copy, on top of the dialog's
-        default Map<String, String> vars() {
-            return Map.of();
+        // whether its actions may read what the inputs hold
+        default boolean readsInputs() {
+            return false;
         }
 
         // the screen entry it stands for, when it stands for one that can be told apart
         default @Nullable String entryId() {
-            return null;
+            return about() != null ? about().entry().entryId() : null;
         }
 
         // what answers the '=flag' prefixes of its actions, 'dialogs' being what the rest of the dialog answers to
         default Function<String, String> flags(Function<String, String> dialogs) {
-            return dialogs;
+            return about() != null ? about().entry().flags() : dialogs;
         }
     }
 
@@ -151,17 +169,21 @@ public record ResolvedDialog(String guiId,
 
         record Text(String name,
                     List<String> lines,
-                    int width
+                    int width,
+                    Map<String, String> vars
         ) implements Body {
         }
 
+        // 'sourced' is the screen entry whose item this one starts from
         record Item(String name,
                     Props fields,
                     @Nullable Description description,
                     boolean showDecorations,
                     boolean showTooltip,
                     int width,
-                    int height
+                    int height,
+                    Map<String, String> vars,
+                    @Nullable Sourced sourced
         ) implements Body {
         }
 
@@ -190,13 +212,14 @@ public record ResolvedDialog(String guiId,
         }
     }
 
-    // what a layer with 'source' stands for: the screen's entry, as it was just resolved
+    // what an element with 'source' stands for: the screen's entry, as it was just resolved
     public record Sourced(RenderEntry entry,
                           Items.Resolved resolved
     ) {
     }
 
-    // one thing painted on a canvas, at its place on it
+    // one thing painted on a canvas, at its place on it. 'sourced' is the entry the layer took itself, which is what
+    // it shows on hover
     public record Layer(String id,
                         String name,
                         int x,
@@ -212,7 +235,8 @@ public record ResolvedDialog(String guiId,
                         double cooldown,
                         @Nullable String cooldownMessage,
                         Map<String, String> vars,
-                        @Nullable Sourced sourced
+                        @Nullable Sourced sourced,
+                        @Nullable Sourced about
     ) implements Click {
         public Layer {
             text = List.copyOf(text);
@@ -229,16 +253,6 @@ public record ResolvedDialog(String guiId,
         public boolean overlaps(Layer other) {
             return x < other.x + other.width && other.x < x + width
                     && y < other.y + other.height && other.y < y + height;
-        }
-
-        @Override
-        public @Nullable String entryId() {
-            return sourced != null ? sourced.entry().entryId() : null;
-        }
-
-        @Override
-        public Function<String, String> flags(Function<String, String> dialogs) {
-            return sourced != null ? sourced.entry().flags() : dialogs;
         }
     }
 
@@ -481,18 +495,22 @@ public record ResolvedDialog(String guiId,
                          List<String> tooltip,
                          int width,
                          List<String> actions,
+                         boolean readsInputs,
                          @Nullable String url,
                          @Nullable String copy,
                          @Nullable String suggest,
                          boolean validate,
                          double cooldown,
-                         @Nullable String cooldownMessage
+                         @Nullable String cooldownMessage,
+                         Map<String, String> vars,
+                         @Nullable Sourced about
     ) implements Click {
         public static final String EXIT = "exit";
 
         public Button {
             tooltip = List.copyOf(tooltip);
             actions = List.copyOf(actions);
+            vars = frozen(vars);
         }
 
         // 'url', 'copy' and 'suggest' are carried out by the client

@@ -1,15 +1,17 @@
 package com.ftxeven.aircore.core.gui;
 
+import com.ftxeven.aircore.core.gui.config.DialogConfig;
 import com.ftxeven.aircore.core.gui.config.GuiConfig;
 import com.ftxeven.aircore.core.gui.config.GuiSettings;
 import com.ftxeven.aircore.core.gui.config.ItemConfig;
+import com.ftxeven.aircore.core.gui.dialog.DialogResolver;
 import com.ftxeven.aircore.core.gui.dialog.DialogState;
 import com.ftxeven.aircore.core.gui.inventory.Surface;
 import com.ftxeven.aircore.core.gui.inventory.LiveContainer;
 import com.ftxeven.aircore.core.gui.nav.BackLink;
 import com.ftxeven.aircore.core.gui.nav.ScreenKey;
 import com.ftxeven.aircore.core.gui.render.Items;
-import com.ftxeven.aircore.util.Cooldowns;
+import com.ftxeven.aircore.core.util.Cooldowns;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import net.kyori.adventure.text.Component;
 import org.bukkit.inventory.Inventory;
@@ -351,13 +353,26 @@ public final class GuiSession {
         public static final Pagination SINGLE = new Pagination(1, 1);
     }
 
+    // how many entries of the list 'name' one page holds: the 'slots' an inventory has for it, or the places the
+    // dialog repeats for it
+    public int pageSize(String name,
+                        int slots) {
+        if (renderer == GuiSettings.Renderer.INVENTORY) {
+            return slots;
+        }
+
+        DialogConfig config = baseDefinition.dialog();
+
+        return config != null ? DialogResolver.places(config, name) : 0;
+    }
+
     public int page() {
         Integer page = attribute(ATTR_PAGE, Integer.class);
-        return page != null ? Math.max(1, page) : 1;
+        return page != null ? limited(page) : 1;
     }
 
     public void page(int page) {
-        attribute(ATTR_PAGE, Math.max(1, page));
+        attribute(ATTR_PAGE, limited(page));
     }
 
     public int totalPages() {
@@ -366,7 +381,13 @@ public final class GuiSession {
     }
 
     public void totalPages(int totalPages) {
-        attribute(ATTR_TOTAL_PAGES, Math.max(1, totalPages));
+        attribute(ATTR_TOTAL_PAGES, limited(totalPages));
+    }
+
+    // at least 1, and no more than the 'pages' setting allows
+    private int limited(int pages) {
+        int limit = baseDefinition.settings().pageLimit(renderer);
+        return Math.max(1, limit > 0 ? Math.min(pages, limit) : pages);
     }
 
     public Pagination pagination() {
@@ -404,9 +425,8 @@ public final class GuiSession {
     }
 
     public double checkAndStartCooldown(String itemKey,
-                                        double cooldown,
-                                        long nowMillis) {
-        return cooldowns.checkAndStart(itemKey, cooldown, nowMillis);
+                                        double cooldown) {
+        return cooldowns.checkAndStart(itemKey, cooldown);
     }
 
     void inheritCooldowns(GuiSession previous) {

@@ -1,7 +1,7 @@
 package com.ftxeven.aircore.module;
 
 import com.ftxeven.aircore.module.ActivityRules.Trigger;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;

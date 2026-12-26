@@ -43,7 +43,8 @@ public final class SettingsReader {
             "can-close",
             "after-action",
             "action-timeout",
-            "refresh-interval"
+            "refresh-interval",
+            "pages"
     );
 
     private static final Set<String> PROMPT_GROUP_KEYS = Set.of("type", "fallback");
@@ -154,7 +155,9 @@ public final class SettingsReader {
                 only(group, "action-timeout", inherited.actionTimeout(),
                         (sec, key) -> atLeastOne(sec.getInt(key), inherited.actionTimeout(), "dialog.action-timeout", context)),
                 only(group, "refresh-interval", inherited.refreshInterval(),
-                        (sec, key) -> sec.getInt(key))
+                        (sec, key) -> sec.getInt(key)),
+                only(group, "pages", inherited.pages(),
+                        (sec, key) -> atLeastOne(sec.getInt(key), inherited.pages(), "dialog.pages", context))
         );
     }
 

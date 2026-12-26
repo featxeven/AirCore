@@ -1,9 +1,9 @@
 package com.ftxeven.aircore.gui.action;
 
 import com.ftxeven.aircore.command.player.PlayerLookup;
+import com.ftxeven.aircore.core.action.ActionHandler;
 import com.ftxeven.aircore.core.gui.GuiManager;
 import com.ftxeven.aircore.core.gui.GuiSession;
-import com.ftxeven.aircore.core.gui.action.Action;
 import com.ftxeven.aircore.core.action.ActionArgs;
 import com.ftxeven.aircore.core.gui.action.ActionContext;
 import com.ftxeven.aircore.core.gui.action.Actions;
@@ -15,7 +15,7 @@ import com.ftxeven.aircore.gui.PluginGuiManager;
 import com.ftxeven.aircore.gui.SessionKeys;
 import com.ftxeven.aircore.gui.render.GuiCyclers;
 import com.ftxeven.aircore.gui.screen.LeaderboardScreen;
-import com.ftxeven.aircore.util.Placeholders;
+import com.ftxeven.aircore.core.message.Placeholders;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -54,7 +54,7 @@ public final class GuiActions {
     }
 
     // '[filter] by:world|icon|category to:...' and '[sort] by:home|value to:...'
-    private static Action cycler(PluginGuiManager guis, GuiCyclers.Kind kind) {
+    private static ActionHandler<ActionContext> cycler(PluginGuiManager guis, GuiCyclers.Kind kind) {
         return new CyclerAction(kind.name().toLowerCase(Locale.ROOT)) {
             @Override
             protected @Nullable String attributeFor(String dimension) {
@@ -74,13 +74,13 @@ public final class GuiActions {
     }
 
     // '[search_<what>] <navigation params, query:<answer>>'
-    private static Action search(String prompt, String guiId) {
+    private static ActionHandler<ActionContext> search(String prompt, String guiId) {
         return new PromptAction(prompt, guiId, "query",
                 (context, answer) -> Optional.of(Map.of(SessionKeys.SEARCH_QUERY, answer.trim())));
     }
 
-    private static Action searchLeaderboard(PluginGuiManager guis) {
-        Action prompt = new PromptAction("search-leaderboard", GuiIds.LEADERBOARD_SEARCH, "query",
+    private static ActionHandler<ActionContext> searchLeaderboard(PluginGuiManager guis) {
+        ActionHandler<ActionContext> prompt = new PromptAction("search-leaderboard", GuiIds.LEADERBOARD_SEARCH, "query",
                 (context, answer) -> board(guis, context).map(board -> Map.<String, Object>of(
                         SessionKeys.LEADERBOARD, board,
                         SessionKeys.SEARCH_QUERY, answer.trim())));

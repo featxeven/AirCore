@@ -9,7 +9,7 @@ import com.ftxeven.aircore.core.gui.config.ItemConfig;
 import com.ftxeven.aircore.core.gui.render.DynamicRenderer;
 import com.ftxeven.aircore.core.gui.render.Items;
 import com.ftxeven.aircore.core.message.Messenger;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlot;
@@ -296,7 +296,7 @@ public final class InventoryView implements ScreenView {
                 animated.forEach(item -> drawStatic(viewer, session, item));
                 flush(viewer, session.surface());
             }
-        }, interval, interval).orElse(null));
+        }, interval, interval));
     }
 
     private void autoRefresh(Player viewer,
@@ -312,7 +312,7 @@ public final class InventoryView implements ScreenView {
             if (session.active() && !session.awaitingPrompt()) {
                 manager.refresh(viewer);
             }
-        }, interval, interval).orElse(null));
+        }, interval, interval));
     }
 
     // Helpers

@@ -7,7 +7,7 @@ import com.ftxeven.aircore.model.PlayerProfile;
 import com.ftxeven.aircore.permission.OfflinePermissions;
 import com.ftxeven.aircore.permission.PermissionTiers;
 import com.ftxeven.aircore.permission.Permissions;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.bukkit.entity.Player;
 import org.bukkit.permissions.Permissible;
 

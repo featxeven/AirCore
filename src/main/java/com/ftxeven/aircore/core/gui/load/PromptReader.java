@@ -178,7 +178,7 @@ public final class PromptReader {
                 : null;
     }
 
-    // a prompt's dialog is never sent again on its own
+    // a prompt's dialog is never sent again on its own, and has no pages
     private GuiSettings.Dialog settings(String title,
                                         boolean canClose) {
         GuiSettings.Dialog base = shared.defaults().dialog();
@@ -190,7 +190,8 @@ public final class PromptReader {
                 canClose,
                 GuiSettings.Dialog.AfterAction.NONE,
                 base.actionTimeout(),
-                -1
+                -1,
+                0
         );
     }
 

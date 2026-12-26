@@ -1,7 +1,7 @@
 package com.ftxeven.aircore.core.command.argument;
 
 import com.ftxeven.aircore.core.command.CommandDispatcher;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;

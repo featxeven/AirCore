@@ -7,7 +7,7 @@ import com.ftxeven.aircore.module.ModuleContext;
 import com.ftxeven.aircore.module.variables.VariablesConfig.CustomEvent;
 import com.ftxeven.aircore.module.variables.VariablesConfig.Hook;
 import com.ftxeven.aircore.module.variables.VariablesConfig.VariableDefinition;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;

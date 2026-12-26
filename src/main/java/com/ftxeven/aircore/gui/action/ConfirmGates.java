@@ -1,6 +1,6 @@
 package com.ftxeven.aircore.gui.action;
 
-import com.ftxeven.aircore.core.gui.action.Action;
+import com.ftxeven.aircore.core.action.ActionHandler;
 import com.ftxeven.aircore.core.gui.action.ActionContext;
 import com.ftxeven.aircore.core.gui.action.Actions;
 import com.ftxeven.aircore.service.Denial;
@@ -51,7 +51,7 @@ final class ConfirmGates {
 
     void register(Actions actions,
                   String key,
-                  Action action,
+                  ActionHandler<? super ActionContext> action,
                   Gate gate) {
         actions.registerConfirmable(key, action, (context, raw) -> {
             switch (gate.check(context, GuiActions.args(context, raw))) {

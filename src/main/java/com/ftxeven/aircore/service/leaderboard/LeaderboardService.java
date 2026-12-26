@@ -10,7 +10,7 @@ import com.ftxeven.aircore.model.Variable;
 import com.ftxeven.aircore.service.player.BalanceService;
 import com.ftxeven.aircore.service.player.ProfileService;
 import com.ftxeven.aircore.service.player.SessionService;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.jetbrains.annotations.Nullable;
 

@@ -1,7 +1,7 @@
 package com.ftxeven.aircore.module.economy.worth;
 
 import com.ftxeven.aircore.config.BaseConfig;
-import com.ftxeven.aircore.config.MapLists;
+import com.ftxeven.aircore.core.config.SectionValues;
 import com.ftxeven.aircore.service.item.ItemMatcher;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -72,7 +72,7 @@ public final class WorthItemsConfig extends BaseConfig {
         List<Rule> read = new ArrayList<>();
 
         for (int i = 0; i < raw.size(); i++) {
-            ConfigurationSection entry = MapLists.toSection(raw.get(i));
+            ConfigurationSection entry = SectionValues.toSection(raw.get(i));
             ItemMatcher.Rules match = ItemMatcher.Rules.read(entry::get);
 
             if (match.isEmpty() || !(entry.get("worth") instanceof Number worth) || worth.doubleValue() < 0) {

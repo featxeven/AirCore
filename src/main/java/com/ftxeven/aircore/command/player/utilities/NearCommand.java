@@ -4,7 +4,7 @@ import com.ftxeven.aircore.command.BaseCommand;
 import com.ftxeven.aircore.config.MainConfig;
 import com.ftxeven.aircore.core.command.argument.Targets.LiveTarget;
 import com.ftxeven.aircore.permission.Permissions;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;

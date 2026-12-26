@@ -4,7 +4,7 @@ import com.ftxeven.aircore.core.command.argument.DurationUnits;
 import com.ftxeven.aircore.core.message.Lines;
 import com.ftxeven.aircore.core.message.Messenger;
 import com.ftxeven.aircore.core.message.Messenger.Message;
-import com.ftxeven.aircore.util.Placeholders;
+import com.ftxeven.aircore.core.message.Placeholders;
 import org.bukkit.command.CommandSender;
 import org.jetbrains.annotations.Nullable;
 

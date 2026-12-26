@@ -4,7 +4,7 @@ import com.ftxeven.aircore.core.cache.WriteBehind;
 import com.ftxeven.aircore.database.repository.PlayerInventoryRepository;
 import com.ftxeven.aircore.model.PlayerInventory;
 import com.ftxeven.aircore.util.ItemStacks;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
@@ -279,8 +279,7 @@ public final class InventoryService {
                 CompletableFuture<T> result = new CompletableFuture<>();
                 Runnable gone = () -> result.completeExceptionally(new IllegalStateException("Target went offline"));
 
-                if (Scheduler.runEntity(live.player(), () -> result.complete(online.apply(live.player())), gone)
-                        .isEmpty()) {
+                if (Scheduler.runEntity(live.player(), () -> result.complete(online.apply(live.player())), gone) == null) {
                     gone.run();
                 }
 
@@ -361,7 +360,7 @@ public final class InventoryService {
                     1L);
         };
 
-        if (Scheduler.runEntity(live.player(), task, retry).isEmpty()) {
+        if (Scheduler.runEntity(live.player(), task, retry) == null && !result.isDone()) {
             retry.run();
         }
 

@@ -406,10 +406,10 @@ public final class VariablesModule implements PluginModule, Listener, Leaderboar
             context.actions().check(actions, warn);
             actions.walk(node -> {
                 if (node instanceof ActionList.Line(String raw)) {
-                    ActionEngine.Line line = ActionEngine.Line.target(raw);
+                    ActionEngine.Call call = ActionEngine.Call.target(raw);
 
-                    if (line != null && line.key().equals("variable")) {
-                        problem(line.args(), variable.key())
+                    if (call != null && call.key().equals("variable")) {
+                        problem(call.args(), variable.key())
                                 .ifPresent(found -> warn.accept("[variable] " + found));
                     }
                 }

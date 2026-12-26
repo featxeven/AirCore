@@ -1,8 +1,8 @@
 package com.ftxeven.aircore.module.afk;
 
 import com.ftxeven.aircore.config.BaseConfig;
-import com.ftxeven.aircore.config.MapLists;
 import com.ftxeven.aircore.core.action.ActionList;
+import com.ftxeven.aircore.core.config.SectionValues;
 import com.ftxeven.aircore.module.ActivityRules;
 import com.ftxeven.aircore.service.text.TextRules;
 import org.bukkit.configuration.ConfigurationSection;
@@ -96,7 +96,7 @@ public final class AfkConfig extends BaseConfig {
         List<Step> read = new ArrayList<>();
 
         for (Map<?, ?> raw : yaml.getMapList("actions-after")) {
-            ConfigurationSection step = MapLists.toSection(raw);
+            ConfigurationSection step = SectionValues.toSection(raw);
             int seconds = step.getInt("seconds", -1);
             ActionList actions = ActionList.read(step.get("actions"), error ->
                     plugin.getLogger().warning(fileName() + " actions-after: " + error));

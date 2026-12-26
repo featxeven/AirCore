@@ -1,7 +1,7 @@
 package com.ftxeven.aircore.module;
 
 import com.ftxeven.aircore.model.Position;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -52,8 +52,7 @@ public final class Countdowns implements PluginModule, Listener {
         Running running = new Running(Position.of(player.getLocation()), rules, task, seconds);
         active.put(uuid, running);
 
-        Scheduler.runEntityTimer(player, () -> step(uuid, running, repeat), 20L, 20L)
-                .ifPresent(timer -> running.timer = timer);
+        running.timer = Scheduler.runEntityTimer(player, () -> step(uuid, running, repeat), 20L, 20L);
         task.tick(seconds);
     }
 

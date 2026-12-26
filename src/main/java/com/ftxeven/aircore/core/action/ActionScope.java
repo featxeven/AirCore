@@ -2,7 +2,7 @@ package com.ftxeven.aircore.core.action;
 
 import com.ftxeven.aircore.core.message.Messenger;
 import com.ftxeven.aircore.core.message.Messenger.Message;
-import com.ftxeven.aircore.util.Placeholders;
+import com.ftxeven.aircore.core.message.Placeholders;
 import org.bukkit.command.CommandSender;
 
 import java.util.Map;

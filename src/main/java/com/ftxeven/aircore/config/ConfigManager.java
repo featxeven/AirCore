@@ -1,5 +1,6 @@
 package com.ftxeven.aircore.config;
 
+import com.ftxeven.aircore.core.config.ResourceExtractor;
 import com.ftxeven.aircore.module.afk.AfkConfig;
 import com.ftxeven.aircore.module.announcements.AnnouncementsConfig;
 import com.ftxeven.aircore.module.chat.ChatConfig;

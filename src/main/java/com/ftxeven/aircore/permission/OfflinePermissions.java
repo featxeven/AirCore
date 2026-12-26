@@ -1,6 +1,7 @@
 package com.ftxeven.aircore.permission;
 
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
+import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import net.milkbowl.vault.permission.Permission;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
@@ -9,6 +10,7 @@ import org.bukkit.plugin.RegisteredServiceProvider;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 public final class OfflinePermissions {
@@ -22,13 +24,17 @@ public final class OfflinePermissions {
         Player online = Bukkit.getPlayer(uuid);
 
         if (online != null) {
-            // falls back to the async lookup if the player left before the task ran
-            boolean scheduled = Scheduler.runEntity(online,
-                            () -> callback.accept(online.hasPermission(node)),
-                            () -> resolveAsync(uuid, node, callback))
-                    .isPresent();
+            AtomicBoolean ran = new AtomicBoolean();
 
-            if (scheduled) {
+            // falls back to the async lookup if the player left before the task ran
+            ScheduledTask task = Scheduler.runEntity(online,
+                    () -> {
+                        ran.set(true);
+                        callback.accept(online.hasPermission(node));
+                    },
+                    () -> resolveAsync(uuid, node, callback));
+
+            if (task != null || ran.get()) {
                 return;
             }
         }

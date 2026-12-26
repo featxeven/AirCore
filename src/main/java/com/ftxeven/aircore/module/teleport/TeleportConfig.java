@@ -1,7 +1,7 @@
 package com.ftxeven.aircore.module.teleport;
 
 import com.ftxeven.aircore.config.BaseConfig;
-import com.ftxeven.aircore.config.MapLists;
+import com.ftxeven.aircore.core.config.SectionValues;
 import com.ftxeven.aircore.model.TeleportType;
 import com.ftxeven.aircore.module.ActivityRules;
 import org.bukkit.configuration.ConfigurationSection;
@@ -96,7 +96,7 @@ public final class TeleportConfig extends BaseConfig {
         List<CountdownOverride> read = new ArrayList<>();
 
         for (Map<?, ?> raw : sec.getMapList("overrides")) {
-            ConfigurationSection entry = MapLists.toSection(raw);
+            ConfigurationSection entry = SectionValues.toSection(raw);
 
             if (!(entry.get("duration") instanceof Number duration) || duration.intValue() < 0) {
                 plugin.getLogger().warning("A countdown override in " + fileName()

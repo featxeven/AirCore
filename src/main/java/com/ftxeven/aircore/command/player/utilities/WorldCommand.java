@@ -2,7 +2,7 @@ package com.ftxeven.aircore.command.player.utilities;
 
 import com.ftxeven.aircore.command.BaseCommand;
 import com.ftxeven.aircore.core.command.argument.DurationUnits;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import com.ftxeven.aircore.util.TimeFormatter;
 import org.bukkit.Bukkit;
 import org.bukkit.World;

@@ -14,8 +14,7 @@ import com.ftxeven.aircore.module.ModuleManager;
 import com.ftxeven.aircore.module.economy.vault.VaultEconomyProvider;
 import com.ftxeven.aircore.service.ServiceManager;
 import com.ftxeven.aircore.core.message.Messenger;
-import com.ftxeven.aircore.util.Placeholders;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import com.ftxeven.aircore.util.Version;
 import org.bstats.bukkit.Metrics;
 import org.bukkit.Bukkit;
@@ -86,7 +85,7 @@ public final class AirCore extends JavaPlugin {
 
         hooks = new HookRegistry(this);
 
-        animations = new AnimationManager(this, configs.animations()::animations);
+        animations = new AnimationManager(getLogger(), configs.animations()::animations);
         animations.start();
 
         messenger = new Messenger(getLogger(), animations);
@@ -128,7 +127,7 @@ public final class AirCore extends JavaPlugin {
         commands = new CommandManager(this);
         commands.registerAll();
 
-        if (Placeholders.papiEnabled()) {
+        if (getServer().getPluginManager().isPluginEnabled("PlaceholderAPI")) {
             placeholders = new AirCoreExpansion(this);
             placeholders.register();
         }

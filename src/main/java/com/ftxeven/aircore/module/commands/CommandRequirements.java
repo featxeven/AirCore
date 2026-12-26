@@ -6,7 +6,7 @@ import com.ftxeven.aircore.module.commands.CustomCommandsConfig.Requirement;
 import com.ftxeven.aircore.module.economy.Balances;
 import com.ftxeven.aircore.module.economy.EconomyModule;
 import com.ftxeven.aircore.service.item.ItemMatcher;
-import com.ftxeven.aircore.util.ItemWithdrawal;
+import com.ftxeven.aircore.core.util.ItemWithdrawal;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -99,7 +99,7 @@ final class CommandRequirements {
         }
 
         if (items != null) {
-            items.take();
+            items.commit();
         }
 
         return true;

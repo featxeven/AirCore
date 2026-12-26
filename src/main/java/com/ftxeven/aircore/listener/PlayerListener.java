@@ -9,7 +9,7 @@ import com.ftxeven.aircore.module.ModuleManager;
 import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.service.ServiceManager;
 import com.ftxeven.aircore.service.player.ProfileService;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import com.ftxeven.aircore.util.Version;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.GameMode;

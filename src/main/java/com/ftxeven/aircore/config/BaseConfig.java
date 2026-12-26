@@ -1,5 +1,6 @@
 package com.ftxeven.aircore.config;
 
+import com.ftxeven.aircore.core.config.SectionValues;
 import com.ftxeven.aircore.service.text.TextRules;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;

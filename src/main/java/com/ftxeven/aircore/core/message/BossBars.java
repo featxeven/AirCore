@@ -1,7 +1,7 @@
 package com.ftxeven.aircore.core.message;
 
 import com.ftxeven.aircore.core.animation.AnimationManager;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import net.kyori.adventure.bossbar.BossBar;
 import org.bukkit.Bukkit;

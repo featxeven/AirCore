@@ -3,7 +3,7 @@ package com.ftxeven.aircore.module.chat;
 import com.ftxeven.aircore.module.ModuleContext;
 import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.service.player.PlayerNames;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;

@@ -9,7 +9,7 @@ import com.ftxeven.aircore.core.gui.dialog.ResolvedDialog;
 import com.ftxeven.aircore.core.gui.load.PromptReader;
 import com.ftxeven.aircore.core.message.Messenger;
 import com.ftxeven.aircore.core.message.Messenger.Message;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import io.papermc.paper.dialog.DialogResponseView;
 import io.papermc.paper.event.packet.UncheckedSignChangeEvent;
 import io.papermc.paper.event.player.AsyncChatEvent;

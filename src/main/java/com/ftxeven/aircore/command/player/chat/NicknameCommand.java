@@ -2,7 +2,7 @@ package com.ftxeven.aircore.command.player.chat;
 
 import com.ftxeven.aircore.command.BaseCommand;
 import com.ftxeven.aircore.service.Outcome;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.bukkit.command.CommandSender;
 
 public final class NicknameCommand extends BaseCommand {

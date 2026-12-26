@@ -6,7 +6,7 @@ import com.ftxeven.aircore.core.command.argument.Targets.Access;
 import com.ftxeven.aircore.database.repository.PlayerRepository;
 import com.ftxeven.aircore.gui.GuiIds;
 import com.ftxeven.aircore.module.economy.EconomyConfig;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 

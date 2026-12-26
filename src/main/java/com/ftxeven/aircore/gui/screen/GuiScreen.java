@@ -2,10 +2,10 @@ package com.ftxeven.aircore.gui.screen;
 
 import com.ftxeven.aircore.config.ConfigManager;
 import com.ftxeven.aircore.core.gui.GuiSession;
-import com.ftxeven.aircore.core.gui.inventory.RenderEntry;
 import com.ftxeven.aircore.core.gui.render.DynamicRenderer;
 import com.ftxeven.aircore.gui.PluginGuiManager;
 import com.ftxeven.aircore.gui.config.LayoutConfig;
+import com.ftxeven.aircore.gui.config.LayoutConfig.Area;
 import com.ftxeven.aircore.gui.render.GuiPlaceholders;
 import com.ftxeven.aircore.module.ModuleManager;
 import com.ftxeven.aircore.service.ServiceManager;
@@ -14,7 +14,6 @@ import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Iterator;
-import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -33,16 +32,6 @@ public abstract class GuiScreen implements DynamicRenderer {
         this.modules = guis.modules();
     }
 
-    // The one thing a screen is about. 'source' is the name a dialog body asks for it by ('source: <name>')
-    protected record Featured(String source,
-                              RenderEntry entry) {
-    }
-
-    // Null on a screen that isn't about one thing
-    protected @Nullable Featured featured(Player viewer, GuiSession session) {
-        return null;
-    }
-
     // %target% and friends, on a screen about another player
     @Override
     public void prepare(Player viewer, GuiSession session) {
@@ -51,13 +40,6 @@ public abstract class GuiScreen implements DynamicRenderer {
 
     @Override
     public void render(Player viewer, GuiSession session) {
-    }
-
-    @Override
-    public final @Nullable RenderEntry entry(Player viewer, GuiSession session, String source) {
-        Featured featured = featured(viewer, session);
-
-        return featured != null && featured.source().equals(source) ? featured.entry() : null;
     }
 
     protected LayoutConfig layout(GuiSession session) {
@@ -69,12 +51,15 @@ public abstract class GuiScreen implements DynamicRenderer {
         return GuiPlaceholders.resolveOwner(session.target(), viewer);
     }
 
-    // returns the slots left over
-    protected Iterator<Integer> drawEntries(Player viewer,
-                                            GuiSession session,
-                                            List<RenderEntry> entries,
-                                            Iterator<Integer> slots) {
-        return guis.guis().inventories().drawEntries(viewer, session, entries, slots);
+    // how many entries of the list 'name' one page holds, an inventory having the slots of 'area' for it
+    protected int pageSize(GuiSession session, String name, Area area) {
+        return session.pageSize(name, layout(session).slots(area).size());
+    }
+
+    // draws the list 'name' into the slots of 'area'
+    protected void drawList(Player viewer, GuiSession session, String name, Area area) {
+        guis.guis().inventories().drawEntries(viewer, session, entries(viewer, session, name),
+                layout(session).slots(area).iterator());
     }
 
     // a real item, drawn as it is over whatever the file puts in that slot

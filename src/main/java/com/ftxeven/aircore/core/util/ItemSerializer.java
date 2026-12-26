@@ -1,10 +1,18 @@
-package com.ftxeven.aircore.util;
+package com.ftxeven.aircore.core.util;
 
 import org.bukkit.inventory.ItemStack;
+import org.jetbrains.annotations.Nullable;
 
-import java.io.*;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 
+// items as bytes, for storage. An array is its size, then per slot a length and the item, or -1 for an empty slot
 public final class ItemSerializer {
+
+    private static final int EMPTY = -1;
 
     private ItemSerializer() {
     }
@@ -17,14 +25,14 @@ public final class ItemSerializer {
         return ItemStack.deserializeBytes(data);
     }
 
-    public static byte[] serializeAll(ItemStack[] items) {
+    public static byte[] serializeAll(@Nullable ItemStack[] items) {
         try (ByteArrayOutputStream buffer = new ByteArrayOutputStream();
              DataOutputStream out = new DataOutputStream(buffer)) {
             out.writeInt(items.length);
 
             for (ItemStack item : items) {
-                if (item == null || item.getType().isAir()) {
-                    out.writeInt(-1);
+                if (item == null || item.isEmpty()) {
+                    out.writeInt(EMPTY);
                     continue;
                 }
 
@@ -39,19 +47,18 @@ public final class ItemSerializer {
         }
     }
 
-    public static ItemStack[] deserializeAll(byte[] data) {
+    public static @Nullable ItemStack[] deserializeAll(byte[] data) {
         try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(data))) {
             ItemStack[] items = new ItemStack[in.readInt()];
 
             for (int i = 0; i < items.length; i++) {
                 int length = in.readInt();
-                if (length < 0) {
-                    continue;
-                }
 
-                byte[] bytes = new byte[length];
-                in.readFully(bytes);
-                items[i] = deserialize(bytes);
+                if (length != EMPTY) {
+                    byte[] bytes = new byte[length];
+                    in.readFully(bytes);
+                    items[i] = deserialize(bytes);
+                }
             }
 
             return items;

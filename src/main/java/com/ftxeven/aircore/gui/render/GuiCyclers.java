@@ -7,7 +7,7 @@ import com.ftxeven.aircore.database.query.HomeSort;
 import com.ftxeven.aircore.gui.SessionKeys;
 import com.ftxeven.aircore.gui.config.LayoutConfig;
 import com.ftxeven.aircore.module.economy.worth.WorthCalculator;
-import com.ftxeven.aircore.util.Placeholders;
+import com.ftxeven.aircore.core.message.Placeholders;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.LinkedHashMap;

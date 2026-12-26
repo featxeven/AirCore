@@ -10,7 +10,7 @@ import com.ftxeven.aircore.model.Kit;
 import com.ftxeven.aircore.module.kits.KitMessages;
 import com.ftxeven.aircore.module.kits.KitsModule;
 import com.ftxeven.aircore.service.Outcome;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 

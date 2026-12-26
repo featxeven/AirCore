@@ -9,7 +9,7 @@ import com.ftxeven.aircore.module.ModuleContext;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.ArgType;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.CommandDef;
 import com.ftxeven.aircore.module.commands.CustomCommandsConfig.Requirement;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.bukkit.command.CommandSender;
 import org.jetbrains.annotations.Nullable;
 

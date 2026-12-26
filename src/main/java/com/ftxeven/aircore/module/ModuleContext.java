@@ -97,7 +97,6 @@ public record ModuleContext(AirCore plugin,
     public SenderScope scope(CommandSender sender,
                              String origin) {
         SenderScope scope = new SenderScope(sender, messenger, logger(), origin)
-                .recipientsBy(this::recipients)
                 .put(values -> services.names().cached(sender).writeTo(values, "player"));
 
         if (sender instanceof Player player) {
@@ -108,12 +107,5 @@ public record ModuleContext(AirCore plugin,
         }
 
         return scope;
-    }
-
-    // 'to:' follows the configured ALL selector
-    private List<Player> recipients(String token) {
-        return targets.matches(Targets.Selector.ALL, token)
-                ? List.copyOf(Bukkit.getOnlinePlayers())
-                : Optional.ofNullable(Bukkit.getPlayerExact(token)).stream().toList();
     }
 }

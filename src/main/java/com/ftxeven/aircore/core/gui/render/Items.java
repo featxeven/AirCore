@@ -9,7 +9,7 @@ import com.ftxeven.aircore.core.gui.config.Schemas.ItemFields;
 import com.ftxeven.aircore.core.gui.config.Tiered;
 import com.ftxeven.aircore.core.message.Lines;
 import com.ftxeven.aircore.core.message.Messenger;
-import com.ftxeven.aircore.util.Placeholders;
+import com.ftxeven.aircore.core.message.Placeholders;
 import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
 import org.bukkit.Color;
@@ -102,7 +102,6 @@ public final class Items {
     }
 
     // Stage 2.
-
     public ItemStack build(Props props,
                            Player viewer,
                            Map<String, String> placeholders,
@@ -161,9 +160,7 @@ public final class Items {
         List<String> lore = props.get(ItemFields.LORE);
 
         if (lore != null) {
-            List<String> expanded = Lines.expand(viewer, Lines.gate(lore, flagResolver), placeholders);
-
-            meta.lore((trimLore ? Lines.trim(expanded) : expanded).stream()
+            meta.lore(Lines.expand(viewer, Lines.gate(lore, flagResolver), placeholders, trimLore).stream()
                     .map(line -> messenger.render(line, startTick))
                     .toList());
         }

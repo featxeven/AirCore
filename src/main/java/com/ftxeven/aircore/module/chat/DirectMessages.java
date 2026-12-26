@@ -8,7 +8,7 @@ import com.ftxeven.aircore.permission.Permissions;
 import com.ftxeven.aircore.service.Outcome;
 import com.ftxeven.aircore.service.player.BlockService;
 import com.ftxeven.aircore.service.text.PlayerText;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;

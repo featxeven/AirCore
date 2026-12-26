@@ -1,6 +1,6 @@
 package com.ftxeven.aircore.core.gui.config;
 
-import com.ftxeven.aircore.config.MapLists;
+import com.ftxeven.aircore.core.config.SectionValues;
 import com.ftxeven.aircore.core.gui.config.DialogConfig.Multiline;
 import com.ftxeven.aircore.core.gui.config.DialogConfig.NumberKind;
 import com.ftxeven.aircore.core.gui.config.DialogConfig.Validate;
@@ -132,7 +132,7 @@ public final class Schemas {
 
             reader.sections().warnUnknown(block, Set.of("interval", "loop", "frames"), label + " animation");
 
-            List<Props> frames = MapLists.parseAll(block.getMapList("frames"), (entry, index) -> {
+            List<Props> frames = SectionValues.parseAll(block.getMapList("frames"), (entry, index) -> {
                 String where = label + " animation frame #" + index;
                 ConfigurationSection frame = reader.extend(entry, TemplateKind.ITEM, where);
 
@@ -161,17 +161,19 @@ public final class Schemas {
         public static final Field<DialogConfig.Description> DESCRIPTION = Field.custom("description", BodyFields::description);
         public static final Field<Boolean> SHOW_DECORATIONS = Field.bool("show-decorations");
         public static final Field<Boolean> HIDDEN = Field.bool("hidden");
-        // the name of something the screen draws: an ITEM entry starts from it instead of a 'material', a canvas
-        // layer takes its hover, its click and its placeholders from it
+        // a count of copies, or '[columns, rows]'
+        public static final Field<List<String>> REPEAT = Field.numbers("repeat", 1, 2);
+        // a list the screen holds, each copy taking the entry of its number. An ITEM entry starts from its item
+        // instead of a 'material', buttons and canvas layers take its click, hover and placeholders
         public static final Field<String> SOURCE = Field.text("source");
         // '[width, height]' of a canvas, or of a layer on one
         public static final Field<List<String>> SIZE = Field.numbers("size", 2, 2);
         // the resource pack's font that a canvas, or a layer on one, draws with
         public static final Field<Key> FONT = Field.font("font");
 
-        public static final Schema TEXT_SCHEMA = Schema.of(TEXT, WIDTH, HIDDEN).typed();
+        public static final Schema TEXT_SCHEMA = Schema.of(TEXT, WIDTH, HIDDEN, REPEAT, SOURCE).typed();
         public static final Schema ITEM_SCHEMA = ItemFields.APPEARANCE
-                .plus(ITEM_WIDTH, HEIGHT, DESCRIPTION, SHOW_DECORATIONS, HIDDEN, SOURCE)
+                .plus(ITEM_WIDTH, HEIGHT, DESCRIPTION, SHOW_DECORATIONS, HIDDEN, REPEAT, SOURCE)
                 .typed();
         public static final Schema CANVAS_SCHEMA = new Schema(
                 List.of(SIZE, FONT, HIDDEN), Set.of("template", "priority", "type", "layers"));
@@ -214,7 +216,6 @@ public final class Schemas {
         public static final Field<String> GLYPH = Field.alias("glyph");
         public static final Field<DialogConfig.Align> ALIGN = Field.custom("align", (reader, sec, key, label) ->
                 reader.sections().enumOr(sec, key, DialogConfig.Align.class, DialogConfig.Align.LEFT, key, label));
-        public static final Field<List<String>> REPEAT = Field.numbers("repeat", 1, 2);
         public static final Field<List<String>> GAP = Field.numbers("gap", 1, 2);
 
         public static final Schema SCHEMA = new Schema(List.of(
@@ -224,7 +225,7 @@ public final class Schemas {
                 BodyFields.TEXT,
                 ALIGN,
                 BodyFields.FONT,
-                REPEAT,
+                BodyFields.REPEAT,
                 GAP,
                 BodyFields.SOURCE,
                 ButtonFields.TOOLTIP,
@@ -392,11 +393,15 @@ public final class Schemas {
                 VALIDATE,
                 COOLDOWN,
                 COOLDOWN_MESSAGE,
-                HIDDEN
+                HIDDEN,
+                BodyFields.REPEAT,
+                BodyFields.SOURCE
         );
 
-        // the footer button only leaves the dialog: the client carries out nothing for it, and it has no cooldown
-        public static final Schema EXIT = SCHEMA.minus("cooldown", "cooldown-message", "url", "copy", "suggest");
+        // the footer button only leaves the dialog: the client carries out nothing for it, it has no cooldown, and
+        // there is only one of it
+        public static final Schema EXIT = SCHEMA.minus(
+                "cooldown", "cooldown-message", "url", "copy", "suggest", "repeat", "source");
 
         private ButtonFields() {
         }

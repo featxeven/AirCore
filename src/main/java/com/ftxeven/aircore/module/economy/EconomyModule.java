@@ -6,7 +6,7 @@ import com.ftxeven.aircore.module.PluginModule;
 import com.ftxeven.aircore.module.afk.AfkModule;
 import com.ftxeven.aircore.module.economy.vault.VaultEconomyProvider;
 import com.ftxeven.aircore.module.economy.worth.WorthCalculator;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;

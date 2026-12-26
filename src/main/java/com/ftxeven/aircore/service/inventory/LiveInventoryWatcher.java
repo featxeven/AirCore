@@ -1,7 +1,7 @@
 package com.ftxeven.aircore.service.inventory;
 
 import com.ftxeven.aircore.util.ItemStacks;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
@@ -77,7 +77,7 @@ final class LiveInventoryWatcher {
                 this::schedule,
                 PERIOD_TICKS,
                 PERIOD_TICKS
-        ).orElse(null);
+        );
 
         task = scheduled;
 

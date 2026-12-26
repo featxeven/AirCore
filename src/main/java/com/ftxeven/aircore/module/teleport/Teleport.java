@@ -3,7 +3,7 @@ package com.ftxeven.aircore.module.teleport;
 import com.ftxeven.aircore.model.Position;
 import com.ftxeven.aircore.model.TeleportType;
 import com.ftxeven.aircore.service.Outcome;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.command.CommandSender;
@@ -115,7 +115,7 @@ public final class Teleport {
         Player player = Bukkit.getPlayer(uuid);
 
         if (player == null || Scheduler.runEntity(
-                player, () -> found.complete(Outcome.success(player.getLocation())), gone).isEmpty()) {
+                player, () -> found.complete(Outcome.success(player.getLocation())), gone) == null) {
             gone.run();
         }
 

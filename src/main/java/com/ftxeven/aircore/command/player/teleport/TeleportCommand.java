@@ -5,7 +5,7 @@ import com.ftxeven.aircore.core.command.argument.Targets.Access;
 import com.ftxeven.aircore.module.teleport.Teleport;
 import com.ftxeven.aircore.module.teleport.TeleportMessages;
 import com.ftxeven.aircore.module.teleport.TeleportModule;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 

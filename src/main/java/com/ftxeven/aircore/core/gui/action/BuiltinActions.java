@@ -5,7 +5,6 @@ import com.ftxeven.aircore.core.action.CommonActions;
 import com.ftxeven.aircore.core.command.argument.Targets;
 import com.ftxeven.aircore.core.gui.GuiSession;
 import com.ftxeven.aircore.core.gui.config.DialogConfig;
-import com.ftxeven.aircore.core.gui.config.GuiSettings;
 import com.ftxeven.aircore.core.gui.nav.Navigation;
 import org.jetbrains.annotations.Nullable;
 
@@ -49,12 +48,6 @@ public final class BuiltinActions {
     private static void page(ActionContext ctx,
                              String args) {
         GuiSession session = ctx.session();
-
-        if (session.renderer() != GuiSettings.Renderer.INVENTORY) {
-            ctx.logger().warning("[page] only exists in inventory GUIs, ignoring it on " + ctx.origin());
-            return;
-        }
-
         String to = ActionArgs.parse(args).get("to");
 
         if (to == null) {

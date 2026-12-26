@@ -34,6 +34,7 @@ import java.util.regex.Pattern;
 public final class WorthScreen extends GuiScreen {
 
     private static final Pattern DIACRITICS = Pattern.compile("\\p{M}+");
+    private static final String WORTH_LIST = "worth";
 
     private final boolean search;
 
@@ -71,7 +72,7 @@ public final class WorthScreen extends GuiScreen {
         List<WorthCalculator.Entry> matching = matching(catalog, query);
 
         PageResult<WorthCalculator.Entry> page = PageResult.of(inCategory(session, layout, matching),
-                session.page(), Math.max(1, layout.slots(Area.WORTH).size()));
+                session.page(), Math.max(1, pageSize(session, WORTH_LIST, Area.WORTH)));
 
         session.page(page.page());
         session.totalPages(page.totalPages());
@@ -89,12 +90,16 @@ public final class WorthScreen extends GuiScreen {
 
     @Override
     public void render(Player viewer, GuiSession session) {
-        LayoutConfig layout = layout(session);
-        Tiered template = layout.template(Template.WORTH);
+        drawList(viewer, session, WORTH_LIST, Area.WORTH);
+    }
+
+    @Override
+    public List<RenderEntry> entries(Player viewer, GuiSession session, String name) {
+        Tiered template = layout(session).template(Template.WORTH);
         PageResult<?> page = session.attribute(SessionKeys.PAGE_RESULT, PageResult.class);
 
-        if (template == null || page == null) {
-            return;
+        if (!name.equals(WORTH_LIST) || template == null || page == null) {
+            return List.of();
         }
 
         List<RenderEntry> entries = new ArrayList<>(page.items().size());
@@ -115,7 +120,7 @@ public final class WorthScreen extends GuiScreen {
             }
         }
 
-        drawEntries(viewer, session, entries, layout.slots(Area.WORTH).iterator());
+        return entries;
     }
 
     private WorthCalculator.Sort sort(GuiSession session, LayoutConfig layout) {

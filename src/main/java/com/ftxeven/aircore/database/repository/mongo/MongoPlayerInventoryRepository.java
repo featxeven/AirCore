@@ -2,7 +2,7 @@ package com.ftxeven.aircore.database.repository.mongo;
 
 import com.ftxeven.aircore.database.repository.PlayerInventoryRepository;
 import com.ftxeven.aircore.model.PlayerInventory;
-import com.ftxeven.aircore.util.ItemSerializer;
+import com.ftxeven.aircore.core.util.ItemSerializer;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.UpdateOptions;

@@ -7,7 +7,7 @@ import com.ftxeven.aircore.database.cache.PlayerCache;
 import com.ftxeven.aircore.database.repository.PlayerRepository;
 import com.ftxeven.aircore.model.PlayerProfile;
 import com.ftxeven.aircore.model.Position;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.entity.Player;

@@ -2,8 +2,8 @@ package com.ftxeven.aircore.core.action;
 
 import com.ftxeven.aircore.core.condition.ConditionEvaluator;
 import com.ftxeven.aircore.core.message.Lines;
-import com.ftxeven.aircore.util.Scheduler;
-import com.ftxeven.aircore.util.WeightedRandom;
+import com.ftxeven.aircore.core.util.Scheduler;
+import com.ftxeven.aircore.core.util.WeightedRandom;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
@@ -92,11 +92,7 @@ public final class ActionEngine<C extends ActionScope> {
     // on the sender's thread, straight away when already there. A failed action is logged and the rest still run
     public CompletableFuture<Void> run(ActionList list,
                                        C context) {
-        boolean here = context.sender() instanceof Player player
-                ? Bukkit.isOwnedByCurrentRegion(player)
-                : Bukkit.isGlobalTickThread();
-
-        if (here) {
+        if (Scheduler.isTargetThread(context.sender())) {
             return walk(list, context, snapshot(context));
         }
 
@@ -244,7 +240,8 @@ public final class ActionEngine<C extends ActionScope> {
         List<String> line = List.of(delayed.line());
         long ticks = Math.max(1, Long.parseLong(delayed.ticks()));
 
-        later(context, () -> run(ActionList.of(line), context).thenRun(context::onSettled), ticks);
+        Scheduler.runTargetAwareLater(context.sender(),
+                () -> run(ActionList.of(line), context).thenRun(context::onSettled), ticks);
     }
 
     // each flag is asked once per run
@@ -285,19 +282,9 @@ public final class ActionEngine<C extends ActionScope> {
 
     private static CompletableFuture<Void> nextTick(ActionScope context) {
         CompletableFuture<Void> tick = new CompletableFuture<>();
-        later(context, () -> tick.complete(null), 1L);
+        Scheduler.runTargetAwareLater(context.sender(), () -> tick.complete(null), 1);
 
         return tick;
-    }
-
-    private static void later(ActionScope context,
-                              Runnable task,
-                              long ticks) {
-        if (context.sender() instanceof Player player) {
-            Scheduler.runEntityLater(player, task, ticks);
-        } else {
-            Scheduler.runGlobalLater(task, ticks);
-        }
     }
 
     // Types

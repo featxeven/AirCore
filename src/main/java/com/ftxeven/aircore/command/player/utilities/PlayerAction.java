@@ -2,7 +2,7 @@ package com.ftxeven.aircore.command.player.utilities;
 
 import com.ftxeven.aircore.command.Feedback;
 import com.ftxeven.aircore.gui.GuiIds;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;

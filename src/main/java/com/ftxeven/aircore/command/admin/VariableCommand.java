@@ -12,7 +12,7 @@ import com.ftxeven.aircore.module.variables.VariablesConfig.VariableDefinition;
 import com.ftxeven.aircore.module.variables.VariablesConfig.VariableScope;
 import com.ftxeven.aircore.module.variables.VariablesConfig.VariableType;
 import com.ftxeven.aircore.module.variables.VariablesModule;
-import com.ftxeven.aircore.util.Scheduler;
+import com.ftxeven.aircore.core.util.Scheduler;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;

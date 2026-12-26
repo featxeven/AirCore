@@ -4,7 +4,7 @@ import com.ftxeven.aircore.core.command.CommandSpec;
 import com.ftxeven.aircore.core.command.CommandSpec.TabEntry;
 import com.ftxeven.aircore.core.command.CommandSpec.TabPosition;
 import com.ftxeven.aircore.core.condition.ConditionEvaluator;
-import com.ftxeven.aircore.util.Placeholders;
+import com.ftxeven.aircore.core.message.Placeholders;
 import org.bukkit.command.CommandSender;
 import org.jetbrains.annotations.Nullable;
 
